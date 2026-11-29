@@ -11904,14 +11904,14 @@ kiro-cli whoami --format json</code></pre>
                 const insertions = Number(item.insertions) || 0;
                 const deletions = Number(item.deletions) || 0;
                 const fileSummary = `${item.files?.length || 0} file${item.files?.length === 1 ? '' : 's'} changed`;
-                const tooltipFiles = (item.files || []).map(file => `<li style="padding:2px 0;color:var(--text-primary);overflow-wrap:anywhere;">${escapeHtml(file)}</li>`).join('');
+                const tooltipFiles = (item.files || []).map(file => `<li style="padding:3px 0;color:var(--text-primary);overflow-wrap:anywhere;">${escapeHtml(file)}</li>`).join('');
                 return `<div style="padding:10px 11px;border:1px solid var(--border-color);border-radius:8px;background:var(--bg-card);">
                     <div class="github-batch-workspace-heading" style="position:relative;display:flex;align-items:center;gap:8px;margin-bottom:7px;">
-                        <strong tabindex="0" aria-describedby="github-batch-files-tooltip-${index}" style="min-width:0;flex:1;font-size:.78rem;color:var(--text-primary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:help;">${escapeHtml(item.projectName)}</strong>
-                        <span style="display:inline-flex;align-items:center;gap:6px;white-space:nowrap;font-size:.64rem;color:var(--text-muted);"><span>${escapeHtml(fileSummary)}</span>${insertions ? `<span style="color:#4ade80;">+${insertions}</span>` : ''}${deletions ? `<span style="color:#f87171;">-${deletions}</span>` : ''}</span>
+                        <strong tabindex="0" aria-describedby="github-batch-files-tooltip-${index}" style="min-width:0;max-width:42%;font-size:.78rem;color:var(--text-primary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:help;">${escapeHtml(item.projectName)}</strong>
+                        <span style="display:inline-flex;align-items:center;gap:6px;flex:none;white-space:nowrap;padding:2px 6px;border:1px solid rgba(148,163,184,.2);border-radius:5px;background:rgba(15,23,42,.55);font-size:.67rem;font-weight:600;color:#e2e8f0;"><span>${escapeHtml(fileSummary)}</span>${insertions ? `<span style="color:#4ade80;">+${insertions}</span>` : ''}${deletions ? `<span style="color:#fb7185;">-${deletions}</span>` : ''}</span>
+                        <span style="flex:1;"></span>
                         ${groupingEnabled ? `<span title="${escapeHtml(workspaceLabel)}" style="max-width:36%;overflow:hidden;text-overflow:ellipsis;font-size:.65rem;color:var(--text-muted);white-space:nowrap;">${escapeHtml(workspaceLabel)}</span>` : ''}
-                        <div id="github-batch-files-tooltip-${index}" class="github-batch-files-tooltip" role="tooltip" style="display:none;position:absolute;left:0;top:calc(100% + 5px);z-index:20;width:max-content;max-width:min(480px,80vw);max-height:210px;overflow:auto;box-sizing:border-box;padding:9px 11px;border:1px solid rgba(148,163,184,.35);border-radius:7px;background:#0b1019;box-shadow:0 10px 28px rgba(0,0,0,.42);font-size:.68rem;line-height:1.45;">
-                            <div style="display:flex;align-items:center;gap:9px;margin-bottom:5px;font-weight:700;color:var(--text-secondary);"><span>${escapeHtml(fileSummary)}</span>${insertions ? `<span style="color:#4ade80;">+${insertions}</span>` : ''}${deletions ? `<span style="color:#f87171;">-${deletions}</span>` : ''}</div>
+                        <div id="github-batch-files-tooltip-${index}" class="github-batch-files-tooltip" role="tooltip" style="display:none;position:absolute;left:0;top:calc(100% + 5px);z-index:20;width:max-content;max-width:min(480px,80vw);max-height:210px;overflow:auto;box-sizing:border-box;padding:7px 11px;border:1px solid rgba(148,163,184,.35);border-radius:7px;background:#0b1019;box-shadow:0 10px 28px rgba(0,0,0,.42);font-size:.68rem;line-height:1.45;">
                             <ul style="list-style:none;padding:0;margin:0;">${tooltipFiles}</ul>
                         </div>
                     </div>
@@ -11947,7 +11947,18 @@ kiro-cli whoami --format json</code></pre>
             list.querySelectorAll('.github-batch-workspace-heading').forEach(heading => {
                 const tooltip = heading.querySelector('.github-batch-files-tooltip');
                 if (!tooltip) return;
-                const show = () => { tooltip.style.display = 'block'; };
+                const show = () => {
+                    const listRect = list.getBoundingClientRect();
+                    const headingRect = heading.getBoundingClientRect();
+                    const belowSpace = Math.max(0, listRect.bottom - headingRect.bottom - 8);
+                    const aboveSpace = Math.max(0, headingRect.top - listRect.top - 8);
+                    const openAbove = aboveSpace > belowSpace;
+                    const availableSpace = openAbove ? aboveSpace : belowSpace;
+                    tooltip.style.top = openAbove ? 'auto' : 'calc(100% + 5px)';
+                    tooltip.style.bottom = openAbove ? 'calc(100% + 5px)' : 'auto';
+                    tooltip.style.maxHeight = `${Math.max(48, Math.min(210, availableSpace))}px`;
+                    tooltip.style.display = 'block';
+                };
                 const hide = () => { tooltip.style.display = 'none'; };
                 heading.addEventListener('mouseenter', show);
                 heading.addEventListener('mouseleave', hide);

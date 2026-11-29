@@ -15,6 +15,7 @@ Read this file only when relevant to the current task. When reading, reference t
 - Add a password-protected per-workspace discard action that restores/removes only the selected workspace's listed changed files.
 - Show the changed-file count and file paths in a tooltip when hovering over a workspace name in the batch review.
 - Replace the native file-list tooltip with a styled, scrollable popover and show changed file count plus Git line additions/deletions beside each workspace name.
+- Move the file summary directly beside each workspace name, increase its contrast, remove summary duplication from the tooltip, and flip the tooltip above rows when the bottom of the list has less room.
 
 ## [2026-11-28] - Repair Workspace Pinning and Layout Sizing
 
