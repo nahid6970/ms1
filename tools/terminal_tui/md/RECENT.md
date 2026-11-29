@@ -11,6 +11,7 @@ Read this file only when relevant to the current task. When reading, reference t
 - Added repository-root and relative-workspace metadata to the changed-files response.
 - Added an outer repository border enclosing its heading and all workspace commit rows in the batch review modal.
 - Render a sole workspace that matches the repository root as a normal row labeled Repository root, without a redundant repository group wrapper.
+- Replace batch commit/push text actions with consistently sized SVG buttons, keeping state and workspace names in tooltips and accessible labels.
 
 ## [2026-11-28] - Repair Workspace Pinning and Layout Sizing
 
