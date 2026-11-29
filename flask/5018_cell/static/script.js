@@ -834,7 +834,19 @@ function removeF10SyntaxPair(input, pair, anchor) {
 
     const content = raw.slice(pair.contentStart, pair.contentEnd);
     const nextValue = raw.slice(0, pair.start) + content + raw.slice(pair.end);
-    const nextEnd = pair.start + content.length;
+    const removedOpenLength = pair.contentStart - pair.start;
+    const removedCloseLength = pair.end - pair.contentEnd;
+    const mapOffsetAfterRemoval = (offset) => {
+        if (offset <= pair.start) return offset;
+        if (offset < pair.contentStart) return pair.start;
+        if (offset <= pair.contentEnd) return offset - removedOpenLength;
+        if (offset < pair.end) return pair.start + content.length;
+        return offset - removedOpenLength - removedCloseLength;
+    };
+    const baseStart = Number.isFinite(anchor.syntaxBaseStart) ? anchor.syntaxBaseStart : anchor.start;
+    const baseEnd = Number.isFinite(anchor.syntaxBaseEnd) ? anchor.syntaxBaseEnd : anchor.end;
+    const nextStart = mapOffsetAfterRemoval(baseStart);
+    const nextEnd = mapOffsetAfterRemoval(baseEnd);
     const cell = input.closest('td[data-row][data-col]');
     if (!cell) return;
 
@@ -842,14 +854,14 @@ function removeF10SyntaxPair(input, pair, anchor) {
     f10FormatterAnchor = {
         ...anchor,
         input,
-        start: pair.start,
+        start: nextStart,
         end: nextEnd,
-        syntaxBaseStart: pair.start,
+        syntaxBaseStart: nextStart,
         syntaxBaseEnd: nextEnd,
         selectedSyntaxRange: null,
         visibleStart: undefined,
         visibleEnd: undefined,
-        rawText: content,
+        rawText: nextValue.substring(nextStart, nextEnd),
         draftText: undefined
     };
     updateCell(parseInt(cell.dataset.row, 10), parseInt(cell.dataset.col, 10), nextValue, input);
