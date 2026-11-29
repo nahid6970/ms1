@@ -19,6 +19,7 @@ Read this file only when relevant to the current task. When reading, reference t
 - Limit file-list tooltip activation to the summary chip, with a hand cursor and visible hover state; hovering the workspace name no longer opens it.
 - Replace the repository group's full outline with a single left accent line and align grouped/standalone commit and discard button columns.
 - Render each repository heading on one line as its folder name followed by the full repository path.
+- Replace the browser-native discard password prompt and confirmation with a styled, masked-password in-app dialog.
 
 ## [2026-11-28] - Repair Workspace Pinning and Layout Sizing
 
