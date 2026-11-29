@@ -4247,7 +4247,7 @@
                         </div>
                         <div id="project-notification-test-status" role="status" style="font-size:.7rem;color:var(--text-muted);">When enabled, a desktop alert appears as soon as a completed check finds changes. The manager button also shows a red count badge.</div>
                         <label style="display:flex;align-items:flex-start;gap:7px;font-size:.76rem;color:var(--text-primary);"><input type="checkbox" id="settings-github-group-workspaces" style="accent-color:#a855f7;margin-top:2px;"> In AI Commit All, group workspaces that share the same Git repository</label>
-                        <div style="font-size:.68rem;color:var(--text-muted);margin-top:-8px;">Shows the repository once with each workspace folder beneath it. If one workspace is inside another, changes go to the deepest matching workspace so files are not included twice.</div>
+                        <div style="font-size:.68rem;color:var(--text-muted);margin-top:-8px;">Shows the repository once with each workspace folder beneath it. Changes go to the deepest matching workspace; files outside registered child workspaces are grouped into the parent workspace commit, which runs last.</div>
                     </div>
                 </div>
                 <!-- Tab 1: General Settings -->
@@ -12054,7 +12054,16 @@ kiro-cli whoami --format json</code></pre>
                     return;
                 }
                 if (groupedWorkspaces) {
-                    githubBatchCommitItems.sort((a, b) => (a.gitRoot || a.projectName).localeCompare(b.gitRoot || b.projectName) || a.workspaceRelativePath.localeCompare(b.workspaceRelativePath));
+                    const normalizedWorkspacePath = item => (item.workspaceRelativePath || '').replace(/\\/g, '/').replace(/^\.\/$|^\.$/, '').replace(/\/$/, '');
+                    githubBatchCommitItems.sort((a, b) => {
+                        const repoOrder = (a.gitRoot || a.projectName).localeCompare(b.gitRoot || b.projectName);
+                        if (repoOrder) return repoOrder;
+                        const pathA = normalizedWorkspacePath(a);
+                        const pathB = normalizedWorkspacePath(b);
+                        const depthA = pathA ? pathA.split('/').length : 0;
+                        const depthB = pathB ? pathB.split('/').length : 0;
+                        return depthB - depthA || pathA.localeCompare(pathB);
+                    });
                 }
                 document.getElementById('github-batch-commit-subtitle').textContent = `${githubBatchCommitItems.length} project${githubBatchCommitItems.length === 1 ? '' : 's'} with uncommitted changes. Review the messages, then commit and push individually or together.`;
                 renderGitHubBatchCommitItems();

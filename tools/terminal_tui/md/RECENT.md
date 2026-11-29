@@ -7,6 +7,7 @@ Read this file only when relevant to the current task. When reading, reference t
 
 - Added an opt-in Global Settings → Project Checks option to group AI Commit All review rows by Git root and show each workspace's folder path.
 - When workspaces are nested in one repository, assign each changed file to the deepest matching workspace so parent and child commits do not overlap; enabled-mode commits preserve unrelated staged changes.
+- Group files outside registered child workspaces into the parent workspace commit and order that commit after deeper workspace commits within the same repository.
 - Added repository-root and relative-workspace metadata to the changed-files response.
 
 ## [2026-11-28] - Repair Workspace Pinning and Layout Sizing
