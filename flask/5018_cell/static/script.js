@@ -1483,6 +1483,58 @@ function handleKeyboardShortcuts(e) {
         return; // Let the popup handle its own events
     }
 
+    // F3's outside-edit range is a visual overlay over the rendered cell, so
+    // the browser cannot copy/cut it as a native DOM selection. Use its raw
+    // source offsets while preserving native shortcuts for normal editing.
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && ['c', 'x'].includes(e.key.toLowerCase()) &&
+        f10FormatterAnchor && !isEditingCellElement(document.activeElement)) {
+        const input = getF10CurrentInput();
+        const start = input ? Math.max(0, Math.min(f10FormatterAnchor.start, input.value.length)) : 0;
+        const end = input ? Math.max(start, Math.min(f10FormatterAnchor.end, input.value.length)) : 0;
+        if (input && end > start) {
+            e.preventDefault();
+            e.stopPropagation();
+            e.stopImmediatePropagation();
+            const selectedText = input.value.substring(start, end);
+            const selectionAnchor = { ...f10FormatterAnchor, input, start, end, rawText: selectedText };
+            const isCut = e.key.toLowerCase() === 'x';
+            const copySelection = async () => {
+                try {
+                    if (navigator.clipboard && navigator.clipboard.writeText) {
+                        await navigator.clipboard.writeText(selectedText);
+                    } else {
+                        const textarea = document.createElement('textarea');
+                        textarea.value = selectedText;
+                        textarea.style.position = 'fixed';
+                        textarea.style.left = '-9999px';
+                        document.body.appendChild(textarea);
+                        textarea.select();
+                        const copied = document.execCommand('copy');
+                        textarea.remove();
+                        if (!copied) throw new Error('Clipboard copy failed');
+                    }
+                    if (isCut) {
+                        f10FormatterAnchor = selectionAnchor;
+                        if (input.value.substring(start, end) === selectedText) {
+                            applyF10RawEdit('', start, start);
+                            showToast('Selection cut', 'success');
+                        } else {
+                            showToast('F3 selection changed before it could be cut', 'warning');
+                        }
+                        clearF10SelectionMode();
+                    } else {
+                        showToast('Selection copied', 'success');
+                    }
+                } catch (error) {
+                    console.error('Could not copy F3 selection', error);
+                    showToast('Could not access clipboard', 'error');
+                }
+            };
+            copySelection();
+            return false;
+        }
+    }
+
     if (handleF10ActiveKey(e)) {
         return false;
     }
