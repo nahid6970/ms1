@@ -73,6 +73,7 @@ When the mouse is over rendered cell text and the cell is not being edited:
 - Use plain **Arrow** keys to move a collapsed selection. For a selected range, **Left** contracts its right edge and **Right** contracts its left edge. Shift does not expand the virtual F3 selection.
 - The F3 selection indicator shows the selected source range in brackets, with nearby Markdown syntax visible; hover it for the full source snippet.
 - When the selection is inside a supported Markdown format, link, or configured custom syntax, click either revealed syntax marker in the cell to include the whole wrapped span; click it again to restore the text-only selection. Applying that same format to the included span removes its wrapper.
+- Nested syntax markers are stacked by wrapper depth so each pair remains visible and clickable.
 - Hold **F3** for 400 ms or longer to open the Quick Formatter for the marked span.
 - The former **F10** hover-selection shortcut has been removed.
 

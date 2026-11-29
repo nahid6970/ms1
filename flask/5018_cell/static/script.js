@@ -762,7 +762,7 @@ function addF10SyntaxToggles(overlay, cell, selection, input, cellRect) {
     if (!preview) return;
     const selectedSyntax = selection.selectedSyntaxRange;
 
-    syntaxPairs.forEach(pair => {
+    syntaxPairs.forEach((pair, pairIndex) => {
         const range = getPreviewRangeForRawSelection(input, pair.contentStart, pair.contentEnd);
         if (!range) return;
         const rects = Array.from(range.getClientRects()).filter(rect => rect.width > 0 && rect.height > 0);
@@ -783,7 +783,7 @@ function addF10SyntaxToggles(overlay, cell, selection, input, cellRect) {
                 button.classList.add('selected');
             }
             button.style.left = `${Math.max(0, rect.left - cellRect.left + (side === 'close' ? rect.width : 0))}px`;
-            button.style.top = `${Math.max(0, rect.top - cellRect.top - 19)}px`;
+            button.style.top = `${Math.max(0, rect.top - cellRect.top - 19 - pairIndex * 22)}px`;
             button.addEventListener('mousedown', event => event.preventDefault());
             button.addEventListener('click', event => {
                 event.preventDefault();
