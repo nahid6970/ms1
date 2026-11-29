@@ -11899,11 +11899,25 @@ kiro-cli whoami --format json</code></pre>
                             ? '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 2.6-6.4L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>'
                             : '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M5 14v5h14v-5"/></svg>';
                 const actionDisabled = githubBatchCommitRunning || item.state === 'committing' || item.state === 'done' || !item.files?.length || (item.state !== 'push-failed' && !item.message?.trim());
+                const discardDisabled = githubBatchCommitRunning || ['committing', 'done', 'push-failed'].includes(item.state) || !item.files?.length;
                 const workspaceLabel = !item.workspaceRelativePath ? 'Repository root' : `Workspace · ${item.workspaceRelativePath}`;
+                const insertions = Number(item.insertions) || 0;
+                const deletions = Number(item.deletions) || 0;
+                const fileSummary = `${item.files?.length || 0} file${item.files?.length === 1 ? '' : 's'} changed`;
+                const tooltipFiles = (item.files || []).map(file => `<li style="padding:2px 0;color:var(--text-primary);overflow-wrap:anywhere;">${escapeHtml(file)}</li>`).join('');
                 return `<div style="padding:10px 11px;border:1px solid var(--border-color);border-radius:8px;background:var(--bg-card);">
-                    <div style="display:flex;align-items:center;gap:8px;margin-bottom:7px;"><strong style="min-width:0;flex:1;font-size:.78rem;color:var(--text-primary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(item.projectName)}</strong>${groupingEnabled ? `<span style="font-size:.65rem;color:var(--text-muted);white-space:nowrap;">${escapeHtml(workspaceLabel)}</span>` : ''}</div>
+                    <div class="github-batch-workspace-heading" style="position:relative;display:flex;align-items:center;gap:8px;margin-bottom:7px;">
+                        <strong tabindex="0" aria-describedby="github-batch-files-tooltip-${index}" style="min-width:0;flex:1;font-size:.78rem;color:var(--text-primary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:help;">${escapeHtml(item.projectName)}</strong>
+                        <span style="display:inline-flex;align-items:center;gap:6px;white-space:nowrap;font-size:.64rem;color:var(--text-muted);"><span>${escapeHtml(fileSummary)}</span>${insertions ? `<span style="color:#4ade80;">+${insertions}</span>` : ''}${deletions ? `<span style="color:#f87171;">-${deletions}</span>` : ''}</span>
+                        ${groupingEnabled ? `<span title="${escapeHtml(workspaceLabel)}" style="max-width:36%;overflow:hidden;text-overflow:ellipsis;font-size:.65rem;color:var(--text-muted);white-space:nowrap;">${escapeHtml(workspaceLabel)}</span>` : ''}
+                        <div id="github-batch-files-tooltip-${index}" class="github-batch-files-tooltip" role="tooltip" style="display:none;position:absolute;left:0;top:calc(100% + 5px);z-index:20;width:max-content;max-width:min(480px,80vw);max-height:210px;overflow:auto;box-sizing:border-box;padding:9px 11px;border:1px solid rgba(148,163,184,.35);border-radius:7px;background:#0b1019;box-shadow:0 10px 28px rgba(0,0,0,.42);font-size:.68rem;line-height:1.45;">
+                            <div style="display:flex;align-items:center;gap:9px;margin-bottom:5px;font-weight:700;color:var(--text-secondary);"><span>${escapeHtml(fileSummary)}</span>${insertions ? `<span style="color:#4ade80;">+${insertions}</span>` : ''}${deletions ? `<span style="color:#f87171;">-${deletions}</span>` : ''}</div>
+                            <ul style="list-style:none;padding:0;margin:0;">${tooltipFiles}</ul>
+                        </div>
+                    </div>
                     <div style="display:flex;align-items:center;gap:7px;"><input class="github-batch-commit-input" data-index="${index}" type="text" value="${escapeHtml(item.message || '')}" placeholder="Commit message…" aria-label="${escapeHtml(item.projectName)} commit message" ${locked || item.state === 'error' ? 'disabled' : ''} style="height:30px;flex:1;min-width:0;box-sizing:border-box;background:var(--bg-main);border:1px solid var(--border-color);border-radius:6px;padding:5px 9px;color:var(--text-primary);font:.72rem 'Fira Code',monospace;outline:none;">
-                    <button class="github-batch-commit-action" data-index="${index}" type="button" title="${escapeHtml(actionLabel)} · ${escapeHtml(item.projectName)}" aria-label="${escapeHtml(actionLabel)} · ${escapeHtml(item.projectName)}" ${actionDisabled ? 'disabled' : ''} style="width:34px;height:30px;box-sizing:border-box;flex:0 0 34px;display:inline-flex;align-items:center;justify-content:center;padding:0;border:1px solid ${item.state === 'push-failed' ? 'rgba(251,191,36,.55)' : 'rgba(34,197,94,.5)'};border-radius:6px;background:${item.state === 'push-failed' ? 'rgba(251,191,36,.1)' : 'rgba(34,197,94,.1)'};color:${item.state === 'push-failed' ? '#fbbf24' : '#4ade80'};cursor:pointer;${actionDisabled ? 'opacity:.55;' : ''}">${actionIcon}</button></div>
+                    <button class="github-batch-commit-action" data-index="${index}" type="button" title="${escapeHtml(actionLabel)} · ${escapeHtml(item.projectName)}" aria-label="${escapeHtml(actionLabel)} · ${escapeHtml(item.projectName)}" ${actionDisabled ? 'disabled' : ''} style="width:34px;height:30px;box-sizing:border-box;flex:0 0 34px;display:inline-flex;align-items:center;justify-content:center;padding:0;border:1px solid ${item.state === 'push-failed' ? 'rgba(251,191,36,.55)' : 'rgba(34,197,94,.5)'};border-radius:6px;background:${item.state === 'push-failed' ? 'rgba(251,191,36,.1)' : 'rgba(34,197,94,.1)'};color:${item.state === 'push-failed' ? '#fbbf24' : '#4ade80'};cursor:pointer;${actionDisabled ? 'opacity:.55;' : ''}">${actionIcon}</button>
+                    <button class="github-batch-discard-action" data-index="${index}" type="button" title="Discard ${escapeHtml(item.projectName)} changes" aria-label="Discard changes in ${escapeHtml(item.projectName)}" ${discardDisabled ? 'disabled' : ''} style="width:34px;height:30px;box-sizing:border-box;flex:0 0 34px;display:inline-flex;align-items:center;justify-content:center;padding:0;border:1px solid rgba(248,113,113,.48);border-radius:6px;background:rgba(248,113,113,.08);color:#f87171;cursor:pointer;${discardDisabled ? 'opacity:.5;' : ''}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="m19 6-1 14H6L5 6"/><path d="M10 11v5M14 11v5"/></svg></button></div>
                 </div>`;
             };
             if (groupingEnabled) {
@@ -11930,6 +11944,16 @@ kiro-cli whoami --format json</code></pre>
             } else {
                 list.innerHTML = githubBatchCommitItems.map(renderItem).join('');
             }
+            list.querySelectorAll('.github-batch-workspace-heading').forEach(heading => {
+                const tooltip = heading.querySelector('.github-batch-files-tooltip');
+                if (!tooltip) return;
+                const show = () => { tooltip.style.display = 'block'; };
+                const hide = () => { tooltip.style.display = 'none'; };
+                heading.addEventListener('mouseenter', show);
+                heading.addEventListener('mouseleave', hide);
+                heading.addEventListener('focusin', show);
+                heading.addEventListener('focusout', hide);
+            });
             list.querySelectorAll('.github-batch-commit-input').forEach(input => input.addEventListener('input', () => {
                 githubBatchCommitItems[Number(input.dataset.index)].message = input.value;
                 updateGitHubBatchCommitAllButton();
@@ -11940,7 +11964,39 @@ kiro-cli whoami --format json</code></pre>
                 }
             }));
             list.querySelectorAll('.github-batch-commit-action').forEach(button => button.addEventListener('click', () => runGitHubBatchCommitAction(Number(button.dataset.index))));
+            list.querySelectorAll('.github-batch-discard-action').forEach(button => button.addEventListener('click', () => discardGitHubBatchWorkspace(Number(button.dataset.index))));
             updateGitHubBatchCommitAllButton();
+        }
+
+        async function discardGitHubBatchWorkspace(index) {
+            if (githubBatchCommitRunning || !githubBatchCommitItems[index]) return;
+            const item = githubBatchCommitItems[index];
+            const password = window.prompt(`Enter the password to discard ${item.files.length} changed file${item.files.length === 1 ? '' : 's'} in "${item.projectName}".`);
+            if (password === null) return;
+            if (!window.confirm(`Permanently discard the listed changes for "${item.projectName}"? This cannot be undone.`)) return;
+
+            githubBatchCommitRunning = true;
+            renderGitHubBatchCommitItems();
+            setGitHubBatchCommitMessage(`Discarding changes in ${item.projectName}…`);
+            try {
+                const response = await fetch(`/api/project/${encodeURIComponent(item.projectName)}/git/discard-files`, {
+                    method:'POST', headers:{'Content-Type':'application/json'},
+                    body:JSON.stringify({password, files:item.files})
+                });
+                const data = await response.json();
+                if (!response.ok || data.error) throw new Error(data.error || 'Could not discard selected changes.');
+                await refreshGitHubBatchProjectStatus(item.projectName);
+                githubBatchCommitItems.splice(index, 1);
+                renderGitHubBatchCommitItems();
+                setGitHubBatchCommitMessage(githubBatchCommitItems.length
+                    ? `Discarded changes in ${item.projectName}. ${githubBatchCommitItems.length} workspace${githubBatchCommitItems.length === 1 ? '' : 's'} remain.`
+                    : `Discarded changes in ${item.projectName}. No workspace changes remain to review.`, '#34d399');
+            } catch (error) {
+                setGitHubBatchCommitMessage(error?.message || 'Could not discard selected changes.', '#f87171');
+            } finally {
+                githubBatchCommitRunning = false;
+                renderGitHubBatchCommitItems();
+            }
         }
 
         async function startGitHubBatchCommit() {
@@ -11995,13 +12051,19 @@ kiro-cli whoami --format json</code></pre>
                     const project = projectsToInspect[index];
                     setMainProgress(`Checking changed files: ${project.name} (${index + 1}/${projectsToInspect.length})…`);
                     let files = [];
+                    let fileStats = {};
                     let gitRoot = '';
                     let workspaceRelativePath = '';
                     try {
                         const filesResponse = await fetch(`/api/project/${encodeURIComponent(project.name)}/git/files`);
                         const filesData = await filesResponse.json();
                         if (!filesResponse.ok) throw new Error(filesData.error || 'Could not load changed files.');
-                        files = (filesData.files || []).map(file => file.path).filter(Boolean);
+                        const fileRecords = filesData.files || [];
+                        files = fileRecords.map(file => file.path).filter(Boolean);
+                        fileStats = Object.fromEntries(fileRecords.filter(file => file.path).map(file => [file.path, {
+                            insertions:Number(file.insertions) || 0,
+                            deletions:Number(file.deletions) || 0
+                        }]));
                         gitRoot = filesData.gitRoot || '';
                         workspaceRelativePath = filesData.workspaceRelativePath || '';
                     } catch (error) {
@@ -12009,7 +12071,7 @@ kiro-cli whoami --format json</code></pre>
                         continue;
                     }
                     if (!files.length) continue;
-                    const item = {projectName:project.name, files, gitRoot, workspaceRelativePath, message:'', state:'ready', detail:`${files.length} changed file${files.length === 1 ? '' : 's'}`};
+                    const item = {projectName:project.name, files, fileStats, gitRoot, workspaceRelativePath, insertions:0, deletions:0, message:'', state:'ready', detail:`${files.length} changed file${files.length === 1 ? '' : 's'}`};
                     githubBatchCommitItems.push(item);
                 }
                 const groupedWorkspaces = localStorage.getItem('github-group-workspaces') === 'true';
@@ -12024,13 +12086,20 @@ kiro-cli whoami --format json</code></pre>
                             const response = await fetch(`/api/project/${encodeURIComponent(project.name)}/git/files`);
                             const data = await response.json();
                             if (!response.ok || !data.gitRoot || !seedRepoRoots.has(data.gitRoot.toLowerCase())) continue;
-                            const files = (data.files || []).map(file => file.path).filter(Boolean);
+                            const fileRecords = data.files || [];
+                            const files = fileRecords.map(file => file.path).filter(Boolean);
                             if (!files.length) continue;
                             githubBatchCommitItems.push({
                                 projectName:project.name,
                                 files,
+                                fileStats:Object.fromEntries(fileRecords.filter(file => file.path).map(file => [file.path, {
+                                    insertions:Number(file.insertions) || 0,
+                                    deletions:Number(file.deletions) || 0
+                                }])),
                                 gitRoot:data.gitRoot,
                                 workspaceRelativePath:data.workspaceRelativePath || '',
+                                insertions:0,
+                                deletions:0,
                                 message:'',
                                 state:'ready',
                                 detail:`${files.length} changed file${files.length === 1 ? '' : 's'}`
@@ -12038,6 +12107,12 @@ kiro-cli whoami --format json</code></pre>
                             knownProjectNames.add(project.name.toLowerCase());
                         } catch (_) { /* Ignore workspaces that cannot be inspected. */ }
                     }
+                }
+                for (const item of githubBatchCommitItems) {
+                    item.insertions = item.files.reduce((total, file) => total + (Number(item.fileStats?.[file]?.insertions) || 0), 0);
+                    item.deletions = item.files.reduce((total, file) => total + (Number(item.fileStats?.[file]?.deletions) || 0), 0);
+                }
+                if (groupedWorkspaces) {
                     for (const item of githubBatchCommitItems) {
                         const ownPath = (item.workspaceRelativePath || '').replace(/\\/g, '/').replace(/^\.\/$|^\.$/, '').replace(/\/$/, '');
                         const nestedPaths = githubBatchCommitItems
@@ -12048,6 +12123,8 @@ kiro-cli whoami --format json</code></pre>
                             item.files = item.files.filter(file => !nestedPaths.some(path => file.replace(/\\/g, '/').startsWith(`${path}/`)));
                             item.detail = `${item.files.length} changed file${item.files.length === 1 ? '' : 's'} in this workspace`;
                         }
+                        item.insertions = item.files.reduce((total, file) => total + (Number(item.fileStats?.[file]?.insertions) || 0), 0);
+                        item.deletions = item.files.reduce((total, file) => total + (Number(item.fileStats?.[file]?.deletions) || 0), 0);
                     }
                     githubBatchCommitItems = githubBatchCommitItems.filter(item => item.files.length);
                 }

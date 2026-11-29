@@ -5211,6 +5211,32 @@ def api_git_changed_files(project):
         rel_path = os.path.relpath(path, git_root)
         pathspec = "." if rel_path == "." else rel_path
 
+        line_stats = {}
+        head_result = subprocess.run(
+            ["git", "rev-parse", "--verify", "HEAD"], cwd=git_root,
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+            encoding="utf-8", errors="replace", creationflags=cf, timeout=3
+        )
+        numstat_args = ["git", "diff", "--numstat"]
+        if head_result.returncode == 0:
+            numstat_args.append("HEAD")
+        numstat_args += ["--", pathspec]
+        numstat_result = subprocess.run(
+            numstat_args, cwd=git_root, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            text=True, encoding="utf-8", errors="replace", creationflags=cf, timeout=10
+        )
+        if numstat_result.returncode == 0:
+            for stat_line in numstat_result.stdout.splitlines():
+                parts = stat_line.split("\t", 2)
+                if len(parts) != 3:
+                    continue
+                try:
+                    added = 0 if parts[0] == "-" else int(parts[0])
+                    removed = 0 if parts[1] == "-" else int(parts[1])
+                except ValueError:
+                    continue
+                line_stats[parts[2].replace("\\", "/")] = (added, removed)
+
         res = subprocess.run(["git", "--icase-pathspecs", "status", "--porcelain", "-uall", "--", pathspec], cwd=git_root, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, creationflags=cf, timeout=3)
         files = []
         for line in res.stdout.splitlines():
@@ -5233,14 +5259,19 @@ def api_git_changed_files(project):
             file_path = os.path.normpath(os.path.join(git_root, fname.replace('/', os.sep)))
             size = 0
             binary = False
+            added_lines, removed_lines = line_stats.get(fname.replace("\\", "/"), (0, 0))
             try:
                 if os.path.commonpath([git_root, file_path]) == git_root and os.path.isfile(file_path):
                     size = os.path.getsize(file_path)
                     with open(file_path, 'rb') as changed_file:
-                        binary = b'\0' in changed_file.read(8192)
+                        file_bytes = changed_file.read(8192)
+                        binary = b'\0' in file_bytes
+                    if xy[0] == '?' and not binary and size <= 2 * 1024 * 1024:
+                        with open(file_path, 'r', encoding='utf-8', errors='replace') as changed_text:
+                            added_lines = len(changed_text.read().splitlines())
             except (OSError, ValueError):
                 pass
-            files.append({"path": fname, "label": label, "color": color, "size": size, "binary": binary})
+            files.append({"path": fname, "label": label, "color": color, "size": size, "binary": binary, "insertions": added_lines, "deletions": removed_lines})
         return jsonify({"files": files, "gitRoot": git_root, "workspacePath": path, "workspaceRelativePath": "" if rel_path == "." else rel_path.replace("\\", "/")})
     except Exception as e:
         return jsonify({"error": str(e)}), 500
@@ -6059,6 +6090,107 @@ def api_git_discard(project):
         return jsonify({"success": True, "output": out or "All changes discarded."})
     except Exception as e:
         return jsonify({"error": str(e)}), 500
+
+
+@app.route('/api/project/<project>/git/discard-files', methods=['POST'])
+def api_git_discard_files(project):
+    """Discard only explicitly selected changed files after password confirmation."""
+    data = request.get_json(silent=True) or {}
+    if data.get("password") != "1823":
+        return jsonify({"error": "Incorrect password."}), 403
+    files = data.get("files")
+    if not isinstance(files, list) or not files:
+        return jsonify({"error": "Select at least one changed file to discard."}), 400
+
+    projects_list = scan_projects()
+    proj = next((p for p in projects_list if p["name"].lower() == project.lower()), None)
+    if not proj:
+        return jsonify({"error": "Project not found"}), 404
+
+    path = os.path.abspath(os.path.normpath(proj["path"]))
+    cf = 0x08000000 if sys.platform == "win32" else 0
+    try:
+        root_result = subprocess.run(
+            ["git", "rev-parse", "--show-toplevel"], cwd=path,
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
+            creationflags=cf, timeout=5
+        )
+        if root_result.returncode:
+            return jsonify({"error": "Not a git repository."}), 400
+        git_root = os.path.abspath(os.path.normpath(root_result.stdout.strip()))
+
+        pathspecs = []
+        for file_path in files:
+            if not isinstance(file_path, str) or not file_path or file_path.startswith(("/", "\\")):
+                return jsonify({"error": "Invalid changed-file path."}), 400
+            relative = file_path.replace("\\", "/")
+            parts = relative.split("/")
+            if any(part in ("", ".", "..") for part in parts) or relative.startswith(":("):
+                return jsonify({"error": "Invalid changed-file path."}), 400
+            absolute_file = os.path.abspath(os.path.join(git_root, *parts))
+            try:
+                if os.path.commonpath([git_root, absolute_file]) != git_root or os.path.commonpath([path, absolute_file]) != path:
+                    return jsonify({"error": "A changed file is outside this workspace."}), 400
+            except ValueError:
+                return jsonify({"error": "A changed file is outside this workspace."}), 400
+            pathspecs.append(f":(literal){relative}")
+
+        index_result = subprocess.run(
+            ["git", "ls-files", "-z", "--", *pathspecs], cwd=git_root,
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
+            creationflags=cf, timeout=10
+        )
+        head_ref = subprocess.run(
+            ["git", "rev-parse", "--verify", "HEAD"], cwd=git_root,
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
+            creationflags=cf, timeout=5
+        )
+        head_result = subprocess.run(
+            ["git", "ls-tree", "-r", "-z", "--name-only", "HEAD", "--", *pathspecs], cwd=git_root,
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
+            creationflags=cf, timeout=10
+        ) if head_ref.returncode == 0 else None
+        if index_result.returncode or (head_result and head_result.returncode):
+            detail = (index_result.stderr or (head_result.stderr if head_result else "") or "Could not inspect tracked files.").strip()
+            return jsonify({"error": detail}), 500
+        index_paths = {name for name in index_result.stdout.split("\0") if name}
+        head_paths = {name for name in head_result.stdout.split("\0") if name} if head_result else set()
+        staged_additions = index_paths - head_paths
+        if staged_additions:
+            remove_index = subprocess.run(
+                ["git", "rm", "--cached", "-q", "--", *(f":(literal){name}" for name in staged_additions)],
+                cwd=git_root, capture_output=True, text=True, encoding="utf-8", errors="replace",
+                creationflags=cf, timeout=10
+            )
+            if remove_index.returncode:
+                detail = (remove_index.stderr or remove_index.stdout or "Could not unstage added files.").strip()
+                return jsonify({"error": detail}), 500
+        tracked_pathspecs = [f":(literal){name}" for name in head_paths]
+        restore_output = ""
+        if tracked_pathspecs:
+            restore_result = subprocess.run(
+                ["git", "restore", "--source=HEAD", "--staged", "--worktree", "--", *tracked_pathspecs],
+                cwd=git_root, capture_output=True, text=True, encoding="utf-8", errors="replace",
+                creationflags=cf, timeout=20
+            )
+            if restore_result.returncode:
+                detail = (restore_result.stderr or restore_result.stdout or "git restore failed.").strip()
+                return jsonify({"error": detail}), 500
+            restore_output = restore_result.stdout
+        clean_result = subprocess.run(
+            ["git", "clean", "-fd", "--", *pathspecs],
+            cwd=git_root, capture_output=True, text=True, encoding="utf-8", errors="replace",
+            creationflags=cf, timeout=20
+        )
+        if clean_result.returncode:
+            detail = (clean_result.stderr or clean_result.stdout or "git clean failed.").strip()
+            return jsonify({"error": detail}), 500
+        invalidate_git_status_cache(path)
+        return jsonify({"success": True, "discarded": len(files), "output": (restore_output + clean_result.stdout).strip()})
+    except subprocess.TimeoutExpired:
+        return jsonify({"error": "Discarding selected changes timed out."}), 504
+    except Exception as exc:
+        return jsonify({"error": str(exc)}), 500
 
 
 @app.route('/api/project/<project>/git/init', methods=['POST'])

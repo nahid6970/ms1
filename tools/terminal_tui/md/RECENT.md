@@ -12,6 +12,9 @@ Read this file only when relevant to the current task. When reading, reference t
 - Added an outer repository border enclosing its heading and all workspace commit rows in the batch review modal.
 - Render a sole workspace that matches the repository root as a normal row labeled Repository root, without a redundant repository group wrapper.
 - Replace batch commit/push text actions with consistently sized SVG buttons, keeping state and workspace names in tooltips and accessible labels.
+- Add a password-protected per-workspace discard action that restores/removes only the selected workspace's listed changed files.
+- Show the changed-file count and file paths in a tooltip when hovering over a workspace name in the batch review.
+- Replace the native file-list tooltip with a styled, scrollable popover and show changed file count plus Git line additions/deletions beside each workspace name.
 
 ## [2026-11-28] - Repair Workspace Pinning and Layout Sizing
 
