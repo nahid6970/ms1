@@ -464,6 +464,11 @@
             "kind": "Title",
             "id": "My TV Shows",
             "matching_strategy": "Legacy"
+        },
+        {
+            "kind": "Title",
+            "id": "T3 Code",
+            "matching_strategy": "Legacy"
         }
     ],
     "tray_and_multi_window_applications": [
@@ -626,6 +631,11 @@
             "kind": "Exe",
             "id": "T3 Code (Beta).exe",
             "matching_strategy": "Equals"
+        },
+        {
+            "kind": "Title",
+            "id": "T3 Code",
+            "matching_strategy": "Legacy"
         }
     ],
     "gui_settings": {
