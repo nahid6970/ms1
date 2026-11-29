@@ -11907,8 +11907,8 @@ kiro-cli whoami --format json</code></pre>
                 const tooltipFiles = (item.files || []).map(file => `<li style="padding:3px 0;color:var(--text-primary);overflow-wrap:anywhere;">${escapeHtml(file)}</li>`).join('');
                 return `<div style="padding:10px 11px;border:1px solid var(--border-color);border-radius:8px;background:var(--bg-card);">
                     <div class="github-batch-workspace-heading" style="position:relative;display:flex;align-items:center;gap:8px;margin-bottom:7px;">
-                        <strong tabindex="0" aria-describedby="github-batch-files-tooltip-${index}" style="min-width:0;max-width:42%;font-size:.78rem;color:var(--text-primary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:help;">${escapeHtml(item.projectName)}</strong>
-                        <span style="display:inline-flex;align-items:center;gap:6px;flex:none;white-space:nowrap;padding:2px 6px;border:1px solid rgba(148,163,184,.2);border-radius:5px;background:rgba(15,23,42,.55);font-size:.67rem;font-weight:600;color:#e2e8f0;"><span>${escapeHtml(fileSummary)}</span>${insertions ? `<span style="color:#4ade80;">+${insertions}</span>` : ''}${deletions ? `<span style="color:#fb7185;">-${deletions}</span>` : ''}</span>
+                        <strong style="min-width:0;max-width:42%;font-size:.78rem;color:var(--text-primary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(item.projectName)}</strong>
+                        <span class="github-batch-files-trigger" tabindex="0" aria-describedby="github-batch-files-tooltip-${index}" aria-label="${escapeHtml(`${fileSummary}${insertions ? `, ${insertions} additions` : ''}${deletions ? `, ${deletions} deletions` : ''}. Focus or hover to list changed files.`)}" style="display:inline-flex;align-items:center;gap:6px;flex:none;white-space:nowrap;padding:3px 7px;border:1px solid rgba(148,163,184,.32);border-radius:5px;background:rgba(15,23,42,.72);font-size:.68rem;font-weight:700;color:#f1f5f9;cursor:pointer;transition:background .15s,border-color .15s,box-shadow .15s;"><span>${escapeHtml(fileSummary)}</span>${insertions ? `<span style="color:#4ade80;">+${insertions}</span>` : ''}${deletions ? `<span style="color:#fb7185;">-${deletions}</span>` : ''}</span>
                         <span style="flex:1;"></span>
                         ${groupingEnabled ? `<span title="${escapeHtml(workspaceLabel)}" style="max-width:36%;overflow:hidden;text-overflow:ellipsis;font-size:.65rem;color:var(--text-muted);white-space:nowrap;">${escapeHtml(workspaceLabel)}</span>` : ''}
                         <div id="github-batch-files-tooltip-${index}" class="github-batch-files-tooltip" role="tooltip" style="display:none;position:absolute;left:0;top:calc(100% + 5px);z-index:20;width:max-content;max-width:min(480px,80vw);max-height:210px;overflow:auto;box-sizing:border-box;padding:7px 11px;border:1px solid rgba(148,163,184,.35);border-radius:7px;background:#0b1019;box-shadow:0 10px 28px rgba(0,0,0,.42);font-size:.68rem;line-height:1.45;">
@@ -11946,7 +11946,8 @@ kiro-cli whoami --format json</code></pre>
             }
             list.querySelectorAll('.github-batch-workspace-heading').forEach(heading => {
                 const tooltip = heading.querySelector('.github-batch-files-tooltip');
-                if (!tooltip) return;
+                const trigger = heading.querySelector('.github-batch-files-trigger');
+                if (!tooltip || !trigger) return;
                 const show = () => {
                     const listRect = list.getBoundingClientRect();
                     const headingRect = heading.getBoundingClientRect();
@@ -11954,16 +11955,29 @@ kiro-cli whoami --format json</code></pre>
                     const aboveSpace = Math.max(0, headingRect.top - listRect.top - 8);
                     const openAbove = aboveSpace > belowSpace;
                     const availableSpace = openAbove ? aboveSpace : belowSpace;
-                    tooltip.style.top = openAbove ? 'auto' : 'calc(100% + 5px)';
-                    tooltip.style.bottom = openAbove ? 'calc(100% + 5px)' : 'auto';
+                    tooltip.style.top = openAbove ? 'auto' : '100%';
+                    tooltip.style.bottom = openAbove ? '100%' : 'auto';
                     tooltip.style.maxHeight = `${Math.max(48, Math.min(210, availableSpace))}px`;
                     tooltip.style.display = 'block';
                 };
                 const hide = () => { tooltip.style.display = 'none'; };
-                heading.addEventListener('mouseenter', show);
+                trigger.addEventListener('mouseenter', () => {
+                    trigger.style.background = 'rgba(30,41,59,.95)';
+                    trigger.style.borderColor = 'rgba(96,165,250,.65)';
+                    trigger.style.boxShadow = '0 0 0 2px rgba(96,165,250,.12)';
+                    show();
+                });
+                trigger.addEventListener('mouseleave', event => {
+                    trigger.style.background = 'rgba(15,23,42,.72)';
+                    trigger.style.borderColor = 'rgba(148,163,184,.32)';
+                    trigger.style.boxShadow = 'none';
+                    if (!tooltip.contains(event.relatedTarget)) hide();
+                });
+                trigger.addEventListener('focus', show);
+                trigger.addEventListener('blur', hide);
+                tooltip.addEventListener('mouseenter', show);
+                tooltip.addEventListener('mouseleave', hide);
                 heading.addEventListener('mouseleave', hide);
-                heading.addEventListener('focusin', show);
-                heading.addEventListener('focusout', hide);
             });
             list.querySelectorAll('.github-batch-commit-input').forEach(input => input.addEventListener('input', () => {
                 githubBatchCommitItems[Number(input.dataset.index)].message = input.value;
