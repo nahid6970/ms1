@@ -25,6 +25,7 @@ Complete guide to all keyboard shortcuts available in the application.
 |----------|-------------|
 | **F3** | In edit mode, open the Quick Markdown Formatter; outside edit mode, quick-press to select the hovered word/span or hold to open the formatter |
 | **Ctrl+C / Ctrl+X** | Copy / cut the active F3-selected text outside edit mode |
+| **Ctrl+V** | Replace the active F3-selected text with plain clipboard text outside edit mode |
 | **F8** | Search word under cursor/selection and copy to clipboard |
 | **F9** | Swap two words separated by space/comma (with text selected) |
 | **Ctrl+S** | Save data (manual save) |
@@ -67,6 +68,7 @@ When the mouse is over rendered cell text and the cell is not being edited:
 - A quick **F3** press marks the hovered word for formatting.
 - Press **F3** on a second word in the same cell to extend the marked span.
 - Use **Ctrl+C** to copy the selected source text, or **Ctrl+X** to copy and remove it from the cell.
+- Use **Ctrl+V** to replace the selected text with plain clipboard text, including newlines.
 - Use **Ctrl+Arrow** to expand the active F3 selection.
 - Use plain **Arrow** keys to move a collapsed selection. For a selected range, **Left** contracts its right edge and **Right** contracts its left edge. Shift does not expand the virtual F3 selection.
 - Hold **F3** for 400 ms or longer to open the Quick Formatter for the marked span.

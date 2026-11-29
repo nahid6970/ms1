@@ -66,6 +66,7 @@ function initializeApp() {
     // Set up keyboard shortcuts
     document.addEventListener('keydown', handleKeyboardShortcuts, true); // Use capture phase
     document.addEventListener('keyup', handleKeyboardShortcutKeyUp, true);
+    document.addEventListener('paste', handleF3SelectionPaste, true);
 
     // Prevent scroll jump on Enter, Cut, and other operations in textareas
     document.addEventListener('beforeinput', e => {
@@ -1477,6 +1478,41 @@ function handleKeyboardShortcutKeyUp(e) {
 
     if (f3OutsidePress.timer) clearTimeout(f3OutsidePress.timer);
     f3OutsidePress = null;
+}
+
+function handleF3SelectionPaste(e) {
+    if (!f10FormatterAnchor || isEditingCellElement(document.activeElement)) return;
+
+    const activeElement = document.activeElement;
+    const target = e.target;
+    const isTextEntry = (element) => element && (
+        element.tagName === 'INPUT' || element.tagName === 'TEXTAREA' || element.isContentEditable
+    );
+    if (isTextEntry(activeElement) || isTextEntry(target)) return;
+
+    const input = getF10CurrentInput();
+    if (!input) return;
+    const start = Math.max(0, Math.min(f10FormatterAnchor.start, input.value.length));
+    const end = Math.max(start, Math.min(f10FormatterAnchor.end, input.value.length));
+    if (end <= start) return;
+
+    const clipboardText = e.clipboardData?.getData('text/plain');
+    if (clipboardText === undefined) return;
+
+    e.preventDefault();
+    e.stopPropagation();
+    e.stopImmediatePropagation();
+
+    f10FormatterAnchor = {
+        ...f10FormatterAnchor,
+        input,
+        start,
+        end,
+        rawText: input.value.substring(start, end)
+    };
+    const normalizedText = clipboardText.replace(/\r\n?/g, '\n');
+    applyF10RawEdit(normalizedText, start + normalizedText.length, start + normalizedText.length);
+    showToast('Selection replaced with clipboard text', 'success');
 }
 
 
