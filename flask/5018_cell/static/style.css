@@ -3270,6 +3270,29 @@ td input::-moz-selection {
     border-radius: 2px;
 }
 
+.f10-syntax-toggle {
+    position: absolute;
+    z-index: 1;
+    pointer-events: auto;
+    padding: 1px 4px;
+    border: 1px solid #1f6feb;
+    border-radius: 4px;
+    background: #fff7cc;
+    color: #7c2d12;
+    font: 11px/1.2 'JetBrains Mono', monospace;
+    box-shadow: 0 1px 4px rgba(15, 23, 42, 0.25);
+    cursor: pointer;
+}
+
+.f10-syntax-toggle.selected {
+    background: #1f6feb;
+    color: #fff;
+}
+
+.f10-syntax-toggle[data-side="open"] {
+    transform: translateX(-100%);
+}
+
 .f10-draft-overlay {
     position: absolute;
     z-index: 5;

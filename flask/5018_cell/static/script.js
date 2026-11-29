@@ -609,12 +609,20 @@ function updateF10ActiveIndicator() {
     }
 
     f10FormatterAnchor.input = liveInput;
+    const source = liveInput.value || '';
+    const start = Math.max(0, Math.min(f10FormatterAnchor.start, source.length));
+    const end = Math.max(start, Math.min(f10FormatterAnchor.end, source.length));
     const selectedText = f10FormatterAnchor.draftText !== undefined
         ? f10FormatterAnchor.draftText
-        : liveInput.value.substring(f10FormatterAnchor.start, f10FormatterAnchor.end);
-    const label = selectedText ? selectedText.replace(/\s+/g, ' ').trim() : 'cursor';
+        : source.substring(start, end);
+    const contextStart = Math.max(0, start - 28);
+    const contextEnd = Math.min(source.length, end + 28);
+    const before = source.slice(contextStart, start).replace(/\s+/g, ' ');
+    const selected = selectedText.replace(/\s+/g, ' ');
+    const after = source.slice(end, contextEnd).replace(/\s+/g, ' ');
     const mode = f10FormatterAnchor.draftText !== undefined ? 'F10 draft' : 'F10';
-    f10ActiveIndicator.textContent = `${mode} ${label.slice(0, 24)}${label.length > 24 ? '...' : ''}`;
+    f10ActiveIndicator.textContent = `${mode} ${contextStart > 0 ? '…' : ''}${before}⟦${selected || 'cursor'}⟧${after}${contextEnd < source.length ? '…' : ''}`;
+    f10ActiveIndicator.title = `Raw Markdown around selection:\n${source.slice(contextStart, contextEnd)}`;
 }
 
 function clearF10SelectionMode() {
@@ -677,6 +685,8 @@ function showF10SelectionHighlight(selection) {
             overlay.appendChild(marker);
         });
 
+        addF10SyntaxToggles(overlay, cell, selection, liveInput, cellRect);
+
         if (overlay.childNodes.length > 0) {
             cell.style.position = 'relative';
             cell.appendChild(overlay);
@@ -690,12 +700,120 @@ function showF10SelectionHighlight(selection) {
     }
 }
 
+function findF10EnclosingSyntax(raw, start, end) {
+    const syntaxPairs = [
+        { open: '**', close: '**', regex: /\*\*(.+?)\*\*/gs },
+        { open: '@@', close: '@@', regex: /@@(.+?)@@/gs },
+        { open: '__', close: '__', regex: /__(.+?)__/gs },
+        { open: '~~', close: '~~', regex: /~~(.+?)~~/gs },
+        { open: '==', close: '==', regex: /==(.+?)==/gs },
+        { open: '!!', close: '!!', regex: /!!(.+?)!!/gs },
+        { open: '??', close: '??', regex: /\?\?(.+?)\?\?/gs },
+        { open: '##', close: '##', regex: /##(.+?)##/gs },
+        { open: '`', close: '`', regex: /`([^`]+?)`/gs },
+        { open: '^', close: '^', regex: /\^(.+?)\^/gs },
+        { open: '~', close: '~', regex: /~([^~]+?)~/gs },
+        { open: '{link}', close: '{/}', regex: /\{link:[^}]*\}(.+?)\{\/\}/gs },
+        { open: '{style}', close: '{/}', regex: /\{(?:(?:fg|bg):[^}]+)(?:;(?:fg|bg):[^}]+)?\}(.+?)\{\/\}/gs },
+        { open: '#size#', close: '#/#', regex: /#[\d.]+#(.+?)#\/#/gs },
+        { open: '#R#', close: '#/#', regex: /#[A-Z]+#(.+?)#\/#/gs }
+    ];
+    const matches = [];
+    syntaxPairs.forEach(({ open, close, regex }) => {
+        regex.lastIndex = 0;
+        let match;
+        while ((match = regex.exec(raw)) !== null) {
+            const contentStart = match.index + match[0].indexOf(match[1]);
+            const contentEnd = contentStart + match[1].length;
+            if (start >= contentStart && end <= contentEnd) {
+                matches.push({
+                    start: match.index,
+                    end: match.index + match[0].length,
+                    contentStart,
+                    contentEnd,
+                    openText: raw.slice(match.index, contentStart),
+                    closeText: raw.slice(contentEnd, match.index + match[0].length),
+                    open,
+                    close
+                });
+            }
+            if (!match[0].length) regex.lastIndex++;
+        }
+    });
+    return matches.sort((a, b) => (a.end - a.start) - (b.end - b.start));
+}
+
+function addF10SyntaxToggles(overlay, cell, selection, input, cellRect) {
+    const baseStart = Number.isFinite(selection.syntaxBaseStart) ? selection.syntaxBaseStart : selection.start;
+    const baseEnd = Number.isFinite(selection.syntaxBaseEnd) ? selection.syntaxBaseEnd : selection.end;
+    const syntaxPairs = findF10EnclosingSyntax(input.value || '', baseStart, baseEnd);
+    if (!syntaxPairs.length) return;
+
+    const preview = cell.querySelector('.markdown-preview');
+    if (!preview) return;
+    const selectedSyntax = selection.selectedSyntaxRange;
+
+    syntaxPairs.forEach(pair => {
+        const range = getPreviewRangeForRawSelection(input, pair.contentStart, pair.contentEnd);
+        if (!range) return;
+        const rects = Array.from(range.getClientRects()).filter(rect => rect.width > 0 && rect.height > 0);
+        if (!rects.length) return;
+        const buttonSpecs = [
+            { text: pair.openText, rect: rects[0], side: 'open' },
+            { text: pair.closeText, rect: rects[rects.length - 1], side: 'close' }
+        ];
+        buttonSpecs.forEach(({ text, rect, side }) => {
+            if (!text) return;
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'f10-syntax-toggle';
+            button.dataset.side = side;
+            button.textContent = text;
+            button.title = `Click to ${selectedSyntax && selectedSyntax.start === pair.start && selectedSyntax.end === pair.end ? 'exclude' : 'include'} ${text} syntax and its pair`;
+            if (selectedSyntax && selectedSyntax.start === pair.start && selectedSyntax.end === pair.end) {
+                button.classList.add('selected');
+            }
+            button.style.left = `${Math.max(0, rect.left - cellRect.left + (side === 'close' ? rect.width : 0))}px`;
+            button.style.top = `${Math.max(0, rect.top - cellRect.top - 19)}px`;
+            button.addEventListener('mousedown', event => event.preventDefault());
+            button.addEventListener('click', event => {
+                event.preventDefault();
+                event.stopPropagation();
+                const anchor = f10FormatterAnchor;
+                if (!anchor || getF10CurrentInput(anchor) !== input) return;
+                const isSelected = anchor.selectedSyntaxRange &&
+                    anchor.selectedSyntaxRange.start === pair.start && anchor.selectedSyntaxRange.end === pair.end;
+                const nextStart = isSelected ? baseStart : pair.start;
+                const nextEnd = isSelected ? baseEnd : pair.end;
+                f10FormatterAnchor = {
+                    ...anchor,
+                    start: nextStart,
+                    end: nextEnd,
+                    rawText: input.value.substring(nextStart, nextEnd),
+                    syntaxBaseStart: baseStart,
+                    syntaxBaseEnd: baseEnd,
+                    selectedSyntaxRange: isSelected ? null : { start: pair.start, end: pair.end },
+                    visibleStart: findVisibleOffsetFromRaw(input.value, isSelected ? baseStart : pair.contentStart),
+                    visibleEnd: findVisibleOffsetFromRaw(input.value, isSelected ? baseEnd : pair.contentEnd),
+                    previewRange: getPreviewRangeForRawSelection(input, isSelected ? baseStart : pair.contentStart, isSelected ? baseEnd : pair.contentEnd)
+                };
+                showF10SelectionHighlight(f10FormatterAnchor);
+                updateF10ActiveIndicator();
+            });
+            overlay.appendChild(button);
+        });
+    });
+}
+
 function selectF10Match(index) {
     if (!f10FormatterAnchor || !f10FormatterAnchor.matches || !f10FormatterAnchor.matches[index]) return;
     
     const match = f10FormatterAnchor.matches[index];
     f10FormatterAnchor.start = match.start;
     f10FormatterAnchor.end = match.end;
+    f10FormatterAnchor.syntaxBaseStart = match.start;
+    f10FormatterAnchor.syntaxBaseEnd = match.end;
+    f10FormatterAnchor.selectedSyntaxRange = null;
     f10FormatterAnchor.rawText = f10FormatterAnchor.input.value.substring(match.start, match.end);
     
     // Attempt to get/create preview range for new single selection
@@ -1008,6 +1126,9 @@ function applyF10RawEdit(replacement, newStart, newEnd) {
         input,
         start: newStart,
         end: newEnd,
+        syntaxBaseStart: newStart,
+        syntaxBaseEnd: newEnd,
+        selectedSyntaxRange: null,
         visibleStart: undefined,
         visibleEnd: undefined,
         rawText: ''
@@ -1082,6 +1203,9 @@ function editF10Selection(replacement, collapsedAction = null) {
         input,
         start,
         end,
+        syntaxBaseStart: start,
+        syntaxBaseEnd: end,
+        selectedSyntaxRange: null,
         rawText: input.value.substring(start, end),
         matches: null
     };
@@ -1135,6 +1259,9 @@ function moveF10Selection(delta, extend = false) {
         ...f10FormatterAnchor,
         start: Math.min(start, end),
         end: Math.max(start, end),
+        syntaxBaseStart: Math.min(start, end),
+        syntaxBaseEnd: Math.max(start, end),
+        selectedSyntaxRange: null,
         visibleStart,
         visibleEnd
     };
@@ -1176,9 +1303,23 @@ function moveF10SelectionVertical(direction, extend = false) {
     if (extend) {
         const start = Math.min(f10FormatterAnchor.start, targetPos);
         const end = Math.max(f10FormatterAnchor.start, targetPos);
-        f10FormatterAnchor = { ...f10FormatterAnchor, start, end };
+        f10FormatterAnchor = {
+            ...f10FormatterAnchor,
+            start,
+            end,
+            syntaxBaseStart: start,
+            syntaxBaseEnd: end,
+            selectedSyntaxRange: null
+        };
     } else {
-        f10FormatterAnchor = { ...f10FormatterAnchor, start: targetPos, end: targetPos };
+        f10FormatterAnchor = {
+            ...f10FormatterAnchor,
+            start: targetPos,
+            end: targetPos,
+            syntaxBaseStart: targetPos,
+            syntaxBaseEnd: targetPos,
+            selectedSyntaxRange: null
+        };
     }
 
     f10FormatterAnchor.rawText = input.value.substring(f10FormatterAnchor.start, f10FormatterAnchor.end);
@@ -1413,6 +1554,7 @@ function openQuickFormatterFromF10Selection() {
         isContentEditable: false,
         start: f10FormatterAnchor.start,
         end: f10FormatterAnchor.end,
+        selectedSyntaxRange: f10FormatterAnchor.selectedSyntaxRange || null,
         noRefocus: true
     });
     return true;
@@ -1446,6 +1588,9 @@ function markF10SelectionFromHover() {
         colIndex: anchorCell ? parseInt(anchorCell.dataset.col) : undefined,
         start,
         end,
+        syntaxBaseStart: start,
+        syntaxBaseEnd: end,
+        selectedSyntaxRange: null,
         previewRange,
         rawText: hoverPick.input.value.substring(start, end),
         matches: sameAnchor ? null : hoverPick.matches
@@ -13321,10 +13466,16 @@ function applyQuickFormat(prefix, suffix, event) {
     const end = quickFormatterSelection.end;
     const selectedText = input.value.substring(start, end);
     const shouldRefocus = !quickFormatterSelection.noRefocus;
+    const unwrappedText = quickFormatterSelection.selectedSyntaxRange && prefix && suffix &&
+        selectedText.startsWith(prefix) && selectedText.endsWith(suffix) &&
+        selectedText.length >= prefix.length + suffix.length
+        ? selectedText.slice(prefix.length, selectedText.length - suffix.length)
+        : null;
+    const replacementText = unwrappedText !== null ? unwrappedText : prefix + selectedText + suffix;
 
     // Insert the markdown syntax
     const newText = input.value.substring(0, start) +
-        prefix + selectedText + suffix +
+        replacementText +
         input.value.substring(end);
 
     input.value = newText;
@@ -13334,7 +13485,7 @@ function applyQuickFormat(prefix, suffix, event) {
     input.dispatchEvent(changeEvent);
 
     // Set cursor position after the inserted text
-    const newCursorPos = start + prefix.length + selectedText.length + suffix.length;
+    const newCursorPos = start + replacementText.length;
     input.setSelectionRange(newCursorPos, newCursorPos);
     if (shouldRefocus) {
         input.focus();
