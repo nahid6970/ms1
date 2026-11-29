@@ -1077,11 +1077,18 @@ def open_edit_gui(item_cfg, category, index=None):
     font_size_le = QLineEdit(str(cur_font[1]) if len(cur_font) > 1 else "16"); font_size_le.setFixedWidth(60)
     font_weight_cb = QComboBox(); font_weight_cb.addItems(["bold", "normal"])
     font_weight_cb.setCurrentText(cur_font[2] if len(cur_font) > 2 else "bold")
+    font_override_chk = QCheckBox("OVERRIDE POPUP FONT")
+    font_override_chk.setChecked(item_cfg.get("font_override", False))
+    # Editing any font control opts this child out of the popup-wide font.
+    font_family_cb.currentTextChanged.connect(lambda _value: font_override_chk.setChecked(True))
+    font_size_le.textChanged.connect(lambda _value: font_override_chk.setChecked(True))
+    font_weight_cb.currentTextChanged.connect(lambda _value: font_override_chk.setChecked(True))
 
     f_row = QWidget(); f_lay = QHBoxLayout(f_row); f_lay.setContentsMargins(0,0,0,0); f_lay.setSpacing(10)
     f_lay.addWidget(font_size_le); f_lay.addWidget(QLabel("WEIGHT")); f_lay.addWidget(font_weight_cb); f_lay.addStretch()
 
     form_font.addRow("FAMILY", font_family_cb); form_font.addRow("SIZE", f_row)
+    form_font.addRow("", font_override_chk)
     left_layout.addWidget(grp_font)
 
     grp_pad = QGroupBox("SPACING"); form_pad = QFormLayout(); form_pad.setSpacing(6); grp_pad.setLayout(form_pad)
@@ -1222,6 +1229,15 @@ def open_edit_gui(item_cfg, category, index=None):
     pop_border_px_le = QLineEdit(str(first_bcfg.get("border_px", 1))); pop_border_px_le.setFixedWidth(40)
     pop_trans_chk = QCheckBox("TRANS"); pop_trans_chk.setChecked(first_bcfg.get("transparent_bg", False))
 
+    # Popup-wide child font is applied to all children. Individual child font
+    # settings can be changed afterward from that child's own settings.
+    popup_child_font = first_bcfg.get("child_font", get_default_font())
+    child_font_family_cb = QComboBox(); child_font_family_cb.addItems(QFontDatabase.families())
+    child_font_family_cb.setCurrentText(popup_child_font[0] if popup_child_font else "JetBrainsMono NFP")
+    child_font_size_le = QLineEdit(str(popup_child_font[1] if len(popup_child_font) > 1 else 16)); child_font_size_le.setFixedWidth(40)
+    child_font_weight_cb = QComboBox(); child_font_weight_cb.addItems(["bold", "normal"])
+    child_font_weight_cb.setCurrentText(popup_child_font[2] if len(popup_child_font) > 2 else "bold")
+
     row_pop = QWidget(); lay_p = QHBoxLayout(row_pop); lay_p.setContentsMargins(0,0,0,0); lay_p.setSpacing(10)
     lay_p.addWidget(QLabel("LIMIT")); lay_p.addWidget(row_limit_le)
     lay_p.addWidget(QLabel("GAP")); lay_p.addWidget(item_spacing_le)
@@ -1230,6 +1246,12 @@ def open_edit_gui(item_cfg, category, index=None):
     lay_p.addWidget(QLabel("PX")); lay_p.addWidget(pop_border_px_le)
     lay_p.addWidget(pop_trans_chk); lay_p.addStretch()
     pop_lay.addWidget(row_pop)
+    child_font_row = QWidget(); child_font_lay = QHBoxLayout(child_font_row)
+    child_font_lay.setContentsMargins(0, 0, 0, 0); child_font_lay.setSpacing(6)
+    child_font_lay.addWidget(QLabel("CHILD FONT")); child_font_lay.addWidget(child_font_family_cb, 1)
+    child_font_lay.addWidget(QLabel("SIZE")); child_font_lay.addWidget(child_font_size_le)
+    child_font_lay.addWidget(child_font_weight_cb)
+    pop_lay.addWidget(child_font_row)
 
     right_layout.addWidget(grp_pop)
 
@@ -1263,6 +1285,7 @@ def open_edit_gui(item_cfg, category, index=None):
         try:
             item_cfg["font"] = [font_family_cb.currentText(), int(font_size_le.text()), font_weight_cb.currentText()]
         except ValueError: pass
+        item_cfg["font_override"] = font_override_chk.isChecked()
         try: item_cfg["border"] = int(border_px_le.text())
         except ValueError: pass
         try: item_cfg["border_radius"] = int(border_radius_le.text())
@@ -1317,6 +1340,10 @@ def open_edit_gui(item_cfg, category, index=None):
                 try: new_bindings[bkey]["item_spacing"] = max(0, int(item_spacing_le.text()))
                 except: new_bindings[bkey]["item_spacing"] = 4
                 new_bindings[bkey]["compact_rows"] = compact_rows_chk.isChecked()
+                try:
+                    new_bindings[bkey]["child_font"] = [child_font_family_cb.currentText(), int(child_font_size_le.text()), child_font_weight_cb.currentText()]
+                except ValueError:
+                    new_bindings[bkey]["child_font"] = popup_child_font
                 new_bindings[bkey]["bg_color"] = _temp_colors["pop_bg"]
                 new_bindings[bkey]["transparent_bg"] = pop_trans_chk.isChecked()
                 new_bindings[bkey]["border_color"] = _temp_colors["pop_border"]
@@ -1449,7 +1476,7 @@ class AppEventFilter(QObject):
         return False
 
 class GenericPopup(QFrame):
-    def __init__(self, parent, category, anchor_widget, row_limit=10, border_color=None, border_px=1, bg_color=None, transparent_bg=False, item_spacing=4, compact_rows=False):
+    def __init__(self, parent, category, anchor_widget, row_limit=10, border_color=None, border_px=1, bg_color=None, transparent_bg=False, item_spacing=4, compact_rows=False, child_font=None):
         super().__init__(parent, Qt.WindowType.Tool | Qt.WindowType.FramelessWindowHint | Qt.WindowType.WindowStaysOnTopHint)
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
@@ -1459,6 +1486,7 @@ class GenericPopup(QFrame):
         self.anchor_widget = anchor_widget
         self.row_limit = max(1, row_limit)
         self.compact_rows = compact_rows
+        self.child_font = child_font
         bc = border_color or CP_RED
         bg = "transparent" if transparent_bg else (bg_color or "#1d2027")
         bpx = int(border_px)
@@ -1490,7 +1518,10 @@ class GenericPopup(QFrame):
         items = config.get(self.category, [])
         row, col = 0, 0
         for idx, cfg in enumerate(items):
-            w = create_dynamic_button(None, cfg, self.category, idx, compact=self.compact_rows)
+            child_cfg = dict(cfg)
+            if self.child_font and len(self.child_font) >= 2 and not child_cfg.get("font_override", False):
+                child_cfg["font"] = self.child_font
+            w = create_dynamic_button(None, child_cfg, self.category, idx, compact=self.compact_rows)
             self.layout.addWidget(w, row, col)
             col += 1
             if col >= self.row_limit: col = 0; row += 1
@@ -1507,7 +1538,7 @@ class GenericPopup(QFrame):
         self.layout.addWidget(add_bt, row, col)
         self.adjustSize()
 
-def open_popup_bar(category, anchor_widget, row_limit=10, border_color=None, border_px=1, bg_color=None, transparent_bg=False, item_spacing=4, compact_rows=False):
+def open_popup_bar(category, anchor_widget, row_limit=10, border_color=None, border_px=1, bg_color=None, transparent_bg=False, item_spacing=4, compact_rows=False, child_font=None):
     # Identify which popup this button belongs to
     parent_popup = None
     curr = anchor_widget.parent()
@@ -1539,7 +1570,7 @@ def open_popup_bar(category, anchor_widget, row_limit=10, border_color=None, bor
 
     config = load_config()
     offset = int(config.get("popup_y_offset", 2))
-    popup = GenericPopup(_main_window, category, anchor_widget, row_limit, border_color, border_px, bg_color, transparent_bg, item_spacing, compact_rows)
+    popup = GenericPopup(_main_window, category, anchor_widget, row_limit, border_color, bg_color=bg_color, transparent_bg=transparent_bg, item_spacing=item_spacing, compact_rows=compact_rows, child_font=child_font)
     gpos = anchor_widget.mapToGlobal(anchor_widget.rect().topLeft())
     cx = gpos.x() + anchor_widget.width() // 2 - popup.width() // 2
     
@@ -1600,7 +1631,7 @@ def create_dynamic_button(parent_layout, btn_cfg, category, index=None, compact=
         elif btn == Qt.MouseButton.RightButton: bkey = "Control-Button-3" if mods & Qt.KeyboardModifier.ControlModifier else "Button-3"
         if bkey and bkey in _bindings:
             action = _bindings[bkey]
-            if action.get("type") == "popup": open_popup_bar(action.get("cmd", "popup_bar"), _lbl, action.get("row_limit", 10), action.get("border_color"), action.get("border_px", 1), action.get("bg_color"), action.get("transparent_bg", False), action.get("item_spacing", 4), action.get("compact_rows", False))
+            if action.get("type") == "popup": open_popup_bar(action.get("cmd", "popup_bar"), _lbl, action.get("row_limit", 10), action.get("border_color"), action.get("border_px", 1), action.get("bg_color"), action.get("transparent_bg", False), action.get("item_spacing", 4), action.get("compact_rows", False), action.get("child_font", get_default_font()))
             else: handle_action(action, _cfg, bkey)
     
     lbl.mousePressEvent = mousePressEvent
