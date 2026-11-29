@@ -17,6 +17,7 @@ Read this file only when relevant to the current task. When reading, reference t
 - Replace the native file-list tooltip with a styled, scrollable popover and show changed file count plus Git line additions/deletions beside each workspace name.
 - Move the file summary directly beside each workspace name, increase its contrast, remove summary duplication from the tooltip, and flip the tooltip above rows when the bottom of the list has less room.
 - Limit file-list tooltip activation to the summary chip, with a hand cursor and visible hover state; hovering the workspace name no longer opens it.
+- Replace the repository group's full outline with a single left accent line and align grouped/standalone commit and discard button columns.
 
 ## [2026-11-28] - Repair Workspace Pinning and Layout Sizing
 

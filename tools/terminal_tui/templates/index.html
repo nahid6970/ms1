@@ -11936,8 +11936,8 @@ kiro-cli whoami --format json</code></pre>
                 list.innerHTML = groups.map(group => {
                     const soleWorkspaceIsRepoRoot = group.items.length === 1 && !group.items[0].item.workspaceRelativePath;
                     if (soleWorkspaceIsRepoRoot) return renderItem(group.items[0].item, group.items[0].index);
-                    return `<section style="padding:9px;border:1px solid rgba(168,85,247,.42);border-radius:10px;background:rgba(168,85,247,.025);display:flex;flex-direction:column;gap:8px;">
-                    <div style="padding:2px 2px 7px;border-bottom:1px solid rgba(168,85,247,.2);font-size:.68rem;color:#c4b5fd;"><strong>Repository</strong><div style="margin-top:3px;color:var(--text-muted);overflow-wrap:anywhere;">${escapeHtml(group.root)}</div></div>
+                    return `<section style="padding:0 0 0 10px;border-left:2px solid rgba(168,85,247,.72);display:flex;flex-direction:column;gap:8px;">
+                    <div style="padding:2px 2px 1px;font-size:.68rem;color:#c4b5fd;"><strong>Repository</strong><div style="margin-top:3px;color:var(--text-muted);overflow-wrap:anywhere;">${escapeHtml(group.root)}</div></div>
                     ${group.items.map(({item, index}) => renderItem(item, index)).join('')}
                 </section>`;
                 }).join('');
