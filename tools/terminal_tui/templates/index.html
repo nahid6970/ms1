@@ -4246,6 +4246,8 @@
                             <div style="font-size:.68rem;color:var(--text-muted);margin-top:5px;">Use 0 to check all Rclone projects at once; 1 checks sequentially.</div>
                         </div>
                         <div id="project-notification-test-status" role="status" style="font-size:.7rem;color:var(--text-muted);">When enabled, a desktop alert appears as soon as a completed check finds changes. The manager button also shows a red count badge.</div>
+                        <label style="display:flex;align-items:flex-start;gap:7px;font-size:.76rem;color:var(--text-primary);"><input type="checkbox" id="settings-github-group-workspaces" style="accent-color:#a855f7;margin-top:2px;"> In AI Commit All, group workspaces that share the same Git repository</label>
+                        <div style="font-size:.68rem;color:var(--text-muted);margin-top:-8px;">Shows the repository once with each workspace folder beneath it. If one workspace is inside another, changes go to the deepest matching workspace so files are not included twice.</div>
                     </div>
                 </div>
                 <!-- Tab 1: General Settings -->
@@ -11882,6 +11884,8 @@ kiro-cli whoami --format json</code></pre>
 
         function renderGitHubBatchCommitItems() {
             const list = document.getElementById('github-batch-commit-list');
+            const groupingEnabled = localStorage.getItem('github-group-workspaces') === 'true';
+            let previousRepo = null;
             list.innerHTML = githubBatchCommitItems.map((item, index) => {
                 const locked = githubBatchCommitRunning || ['committing', 'done', 'push-failed'].includes(item.state);
                 const actionLabel = item.state === 'committing' ? 'Working…'
@@ -11889,8 +11893,13 @@ kiro-cli whoami --format json</code></pre>
                     : item.state === 'push-failed' ? 'Retry Push'
                     : 'Commit & Push';
                 const actionDisabled = githubBatchCommitRunning || item.state === 'committing' || item.state === 'done' || !item.files?.length || (item.state !== 'push-failed' && !item.message?.trim());
-                return `<div style="padding:10px 11px;border:1px solid var(--border-color);border-radius:8px;background:var(--bg-card);">
-                    <div style="display:flex;align-items:center;gap:8px;margin-bottom:7px;"><strong style="min-width:0;flex:1;font-size:.78rem;color:var(--text-primary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(item.projectName)}</strong></div>
+                const repoKey = item.gitRoot || item.projectName;
+                const showRepoHeader = groupingEnabled && repoKey !== previousRepo;
+                previousRepo = repoKey;
+                const repoHeader = showRepoHeader ? `<div style="margin:${index ? '8px' : '0'} 0 2px;padding:7px 9px;border-left:2px solid #a855f7;background:rgba(168,85,247,.07);border-radius:4px;font-size:.68rem;color:#c4b5fd;"><strong>Repository</strong><div style="margin-top:2px;color:var(--text-muted);overflow-wrap:anywhere;">${escapeHtml(item.gitRoot || 'Repository path unavailable')}</div></div>` : '';
+                const workspacePath = item.workspaceRelativePath || '.';
+                return `${repoHeader}<div style="margin-left:${groupingEnabled ? '12px' : '0'};padding:10px 11px;border:1px solid var(--border-color);border-radius:8px;background:var(--bg-card);">
+                    <div style="display:flex;align-items:center;gap:8px;margin-bottom:7px;"><strong style="min-width:0;flex:1;font-size:.78rem;color:var(--text-primary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(item.projectName)}</strong>${groupingEnabled ? `<span style="font-size:.65rem;color:var(--text-muted);white-space:nowrap;">Workspace · ${escapeHtml(workspacePath)}</span>` : ''}</div>
                     <div style="display:flex;align-items:center;gap:7px;"><input class="github-batch-commit-input" data-index="${index}" type="text" value="${escapeHtml(item.message || '')}" placeholder="Commit message…" aria-label="${escapeHtml(item.projectName)} commit message" ${locked || item.state === 'error' ? 'disabled' : ''} style="flex:1;min-width:0;box-sizing:border-box;background:var(--bg-main);border:1px solid var(--border-color);border-radius:6px;padding:7px 9px;color:var(--text-primary);font:.72rem 'Fira Code',monospace;outline:none;">
                     <button class="github-batch-commit-action" data-index="${index}" type="button" ${actionDisabled ? 'disabled' : ''} style="padding:6px 10px;border:1px solid rgba(34,197,94,.5);border-radius:6px;background:rgba(34,197,94,.1);color:#4ade80;font-size:.68rem;font-weight:600;white-space:nowrap;cursor:pointer;${actionDisabled ? 'opacity:.55;' : ''}">${actionLabel}</button></div>
                 </div>`;
@@ -11960,20 +11969,74 @@ kiro-cli whoami --format json</code></pre>
                     const project = projectsToInspect[index];
                     setMainProgress(`Checking changed files: ${project.name} (${index + 1}/${projectsToInspect.length})…`);
                     let files = [];
+                    let gitRoot = '';
+                    let workspaceRelativePath = '';
                     try {
                         const filesResponse = await fetch(`/api/project/${encodeURIComponent(project.name)}/git/files`);
                         const filesData = await filesResponse.json();
                         if (!filesResponse.ok) throw new Error(filesData.error || 'Could not load changed files.');
                         files = (filesData.files || []).map(file => file.path).filter(Boolean);
+                        gitRoot = filesData.gitRoot || '';
+                        workspaceRelativePath = filesData.workspaceRelativePath || '';
                     } catch (error) {
                         inspectionErrors.push(`${project.name}: ${error?.message || 'Could not load changed files.'}`);
                         continue;
                     }
                     if (!files.length) continue;
-                    setMainProgress(`Generating commit message: ${project.name} (${index + 1}/${projectsToInspect.length})…`);
-                    const item = {projectName:project.name, files, message:'', state:'ready', detail:`${files.length} changed file${files.length === 1 ? '' : 's'}`};
+                    const item = {projectName:project.name, files, gitRoot, workspaceRelativePath, message:'', state:'ready', detail:`${files.length} changed file${files.length === 1 ? '' : 's'}`};
+                    githubBatchCommitItems.push(item);
+                }
+                const groupedWorkspaces = localStorage.getItem('github-group-workspaces') === 'true';
+                if (groupedWorkspaces) {
+                    // A nested workspace may not have its own GitHub remote saved. Discover
+                    // every registered workspace that shares one of the checked repo roots.
+                    const knownProjectNames = new Set(githubBatchCommitItems.map(item => item.projectName.toLowerCase()));
+                    const seedRepoRoots = new Set(githubBatchCommitItems.map(item => (item.gitRoot || '').toLowerCase()).filter(Boolean));
+                    for (const project of (projects || [])) {
+                        if (knownProjectNames.has(String(project.name || '').toLowerCase())) continue;
+                        try {
+                            const response = await fetch(`/api/project/${encodeURIComponent(project.name)}/git/files`);
+                            const data = await response.json();
+                            if (!response.ok || !data.gitRoot || !seedRepoRoots.has(data.gitRoot.toLowerCase())) continue;
+                            const files = (data.files || []).map(file => file.path).filter(Boolean);
+                            if (!files.length) continue;
+                            githubBatchCommitItems.push({
+                                projectName:project.name,
+                                files,
+                                gitRoot:data.gitRoot,
+                                workspaceRelativePath:data.workspaceRelativePath || '',
+                                message:'',
+                                state:'ready',
+                                detail:`${files.length} changed file${files.length === 1 ? '' : 's'}`
+                            });
+                            knownProjectNames.add(project.name.toLowerCase());
+                        } catch (_) { /* Ignore workspaces that cannot be inspected. */ }
+                    }
+                    for (const item of githubBatchCommitItems) {
+                        const ownPath = (item.workspaceRelativePath || '').replace(/\\/g, '/').replace(/^\.\/$|^\.$/, '').replace(/\/$/, '');
+                        const nestedPaths = githubBatchCommitItems
+                            .filter(other => other !== item && other.gitRoot === item.gitRoot)
+                            .map(other => (other.workspaceRelativePath || '').replace(/\\/g, '/').replace(/^\.\/$|^\.$/, '').replace(/\/$/, ''))
+                            .filter(path => path && path.length > ownPath.length && (!ownPath || path.startsWith(`${ownPath}/`)));
+                        if (nestedPaths.length) {
+                            item.files = item.files.filter(file => !nestedPaths.some(path => file.replace(/\\/g, '/').startsWith(`${path}/`)));
+                            item.detail = `${item.files.length} changed file${item.files.length === 1 ? '' : 's'} in this workspace`;
+                        }
+                    }
+                    githubBatchCommitItems = githubBatchCommitItems.filter(item => item.files.length);
+                }
+                if (!githubBatchCommitItems.length) {
+                    const message = document.getElementById('github-projects-message');
+                    message.style.display = 'block';
+                    message.style.color = '#34d399';
+                    message.textContent = 'All changed files belong to a more specific registered workspace; no parent-folder commits are needed.';
+                    return;
+                }
+                for (let index = 0; index < githubBatchCommitItems.length; index++) {
+                    const item = githubBatchCommitItems[index];
+                    setMainProgress(`Generating commit message: ${item.projectName} (${index + 1}/${githubBatchCommitItems.length})…`);
                     try {
-                        const suggestionResponse = await fetch(`/api/project/${encodeURIComponent(project.name)}/git/suggest-commit`, {
+                        const suggestionResponse = await fetch(`/api/project/${encodeURIComponent(item.projectName)}/git/suggest-commit`, {
                             method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({api_key:apiKey, model:apiModel, files:item.files})
                         });
                         const suggestionData = await suggestionResponse.json();
@@ -11982,7 +12045,6 @@ kiro-cli whoami --format json</code></pre>
                     } catch (error) {
                         item.detail = `${item.detail} · Suggestion failed: ${error?.message || 'AI error'}`;
                     }
-                    githubBatchCommitItems.push(item);
                 }
                 if (!githubBatchCommitItems.length) {
                     const message = document.getElementById('github-projects-message');
@@ -11990,6 +12052,9 @@ kiro-cli whoami --format json</code></pre>
                     message.style.color = inspectionErrors.length ? '#fbbf24' : '#34d399';
                     message.textContent = inspectionErrors.length ? `Could not inspect changes: ${inspectionErrors.join('; ')}` : 'All checked GitHub projects have a clean working tree.';
                     return;
+                }
+                if (groupedWorkspaces) {
+                    githubBatchCommitItems.sort((a, b) => (a.gitRoot || a.projectName).localeCompare(b.gitRoot || b.projectName) || a.workspaceRelativePath.localeCompare(b.workspaceRelativePath));
                 }
                 document.getElementById('github-batch-commit-subtitle').textContent = `${githubBatchCommitItems.length} project${githubBatchCommitItems.length === 1 ? '' : 's'} with uncommitted changes. Review the messages, then commit and push individually or together.`;
                 renderGitHubBatchCommitItems();
@@ -12052,7 +12117,7 @@ kiro-cli whoami --format json</code></pre>
                 renderGitHubBatchCommitItems();
                 const response = await fetch(`/api/project/${encodeURIComponent(item.projectName)}/git/commit`, {
                     method:'POST', headers:{'Content-Type':'application/json'},
-                    body:JSON.stringify({message, add_all:true, push:true, files:item.files})
+                    body:JSON.stringify({message, add_all:true, push:true, files:item.files, only_files:localStorage.getItem('github-group-workspaces') === 'true'})
                 });
                 const data = await response.json();
                 if (!response.ok || data.error) throw new Error(data.error || 'Commit failed.');
@@ -15478,6 +15543,7 @@ kiro-cli whoami --format json</code></pre>
             document.getElementById('settings-github-check-concurrency').value = localStorage.getItem('github-check-concurrency') ?? '1';
             document.getElementById('settings-rclone-check-concurrency').value = localStorage.getItem('rclone-check-concurrency') ?? '1';
             document.getElementById('settings-github-manual-check-all').checked = localStorage.getItem('github-manual-check-all') === 'true';
+            document.getElementById('settings-github-group-workspaces').checked = localStorage.getItem('github-group-workspaces') === 'true';
             document.getElementById('settings-github-notifications-enabled').checked = localStorage.getItem('github-notifications-enabled') === 'true';
             document.getElementById('settings-rclone-notifications-enabled').checked = localStorage.getItem('rclone-notifications-enabled') === 'true';
             document.getElementById('settings-github-tray-notifications-enabled').checked = localStorage.getItem('github-tray-notifications-enabled') === 'true';
@@ -15771,6 +15837,7 @@ kiro-cli whoami --format json</code></pre>
             localStorage.setItem('github-check-concurrency', String(githubCheckConcurrency));
             localStorage.setItem('rclone-check-concurrency', String(rcloneCheckConcurrency));
             localStorage.setItem('github-manual-check-all', document.getElementById('settings-github-manual-check-all').checked);
+            localStorage.setItem('github-group-workspaces', document.getElementById('settings-github-group-workspaces').checked);
             localStorage.setItem('github-notifications-enabled', document.getElementById('settings-github-notifications-enabled').checked);
             localStorage.setItem('rclone-notifications-enabled', document.getElementById('settings-rclone-notifications-enabled').checked);
             localStorage.setItem('github-tray-notifications-enabled', document.getElementById('settings-github-tray-notifications-enabled').checked);

@@ -5241,7 +5241,7 @@ def api_git_changed_files(project):
             except (OSError, ValueError):
                 pass
             files.append({"path": fname, "label": label, "color": color, "size": size, "binary": binary})
-        return jsonify({"files": files})
+        return jsonify({"files": files, "gitRoot": git_root, "workspacePath": path, "workspaceRelativePath": "" if rel_path == "." else rel_path.replace("\\", "/")})
     except Exception as e:
         return jsonify({"error": str(e)}), 500
 
@@ -5348,6 +5348,7 @@ def api_git_commit(project):
     add_all  = data.get("add_all", True)
     do_push  = data.get("push", False)
     files    = data.get("files", [])  # optional list of specific file paths to stage
+    only_files = bool(data.get("only_files", False))
 
     if not message:
         return jsonify({"error": "Commit message is required"}), 400
@@ -5376,7 +5377,12 @@ def api_git_commit(project):
             if res_add.returncode != 0:
                 return jsonify({"error": f"git add failed: {(res_add.stderr or '').strip()}"}), 500
 
-        res_commit = subprocess.run(["git", "commit", "-m", message], cwd=git_root, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, creationflags=cf, timeout=15)
+        commit_command = ["git", "commit"]
+        if only_files and files:
+            commit_command += ["--only", "-m", message, "--"] + files
+        else:
+            commit_command += ["-m", message]
+        res_commit = subprocess.run(commit_command, cwd=git_root, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, creationflags=cf, timeout=15)
         if res_commit.returncode != 0:
             err = (res_commit.stderr or "").strip() or (res_commit.stdout or "").strip()
             return jsonify({"error": f"git commit failed: {err}"}), 500
