@@ -1112,15 +1112,15 @@ function moveF10Selection(delta, extend = false) {
             end = moveF10RawBoundary(input.value, end, 1);
         }
     } else if (visibleStart !== visibleEnd) {
-        // Without Shift, remove one character from the inside-facing edge.
-        // This lets the user contract the highlighted range instead of
-        // collapsing it to a caret in one keypress.
+        // Plain arrows contract the opposite edge: Left trims the right end,
+        // and Right trims the left end. This keeps the arrow's direction from
+        // pulling the selection boundary toward the pressed key.
         if (delta < 0) {
-            visibleStart = Math.min(visibleEnd, visibleStart + 1);
-            start = moveF10RawBoundary(input.value, start, 1);
-        } else {
             visibleEnd = Math.max(visibleStart, visibleEnd - 1);
             end = moveF10RawBoundary(input.value, end, -1);
+        } else {
+            visibleStart = Math.min(visibleEnd, visibleStart + 1);
+            start = moveF10RawBoundary(input.value, start, 1);
         }
     } else {
         visibleStart = visibleEnd = Math.max(0, visibleStart + delta);
