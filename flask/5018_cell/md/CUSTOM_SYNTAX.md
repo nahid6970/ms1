@@ -30,3 +30,6 @@ The integrated color picker features a split-pane design:
 
 ## Storage
 Custom syntaxes are saved to the server (`/api/custom-syntaxes`) and persist across sessions.
+
+## F3 Selection
+When F3 selects rendered text wrapped in a configured custom syntax, the syntax markers appear as clickable controls beside the in-cell selection. Click either marker to include the complete wrapped text and both markers in the selection; click either marker again to return to the original text-only selection. This also works when custom syntax is nested with built-in Markdown formats. Nested marker controls are stacked so each pair can be selected independently.
