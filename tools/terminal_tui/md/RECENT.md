@@ -21,6 +21,7 @@ Read this file only when relevant to the current task. When reading, reference t
 - Render each repository heading on one line as its folder name followed by the full repository path.
 - Replace the browser-native discard password prompt and confirmation with a styled, masked-password in-app dialog.
 - Add a per-workspace diff icon beside the changed-file summary and support path-scoped tracked/untracked diffs in the existing Git diff viewer.
+- Increase workspace-name emphasis with a blue accent, heavier weight, and subtle text glow.
 
 ## [2026-11-28] - Repair Workspace Pinning and Layout Sizing
 
