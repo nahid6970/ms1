@@ -3437,29 +3437,28 @@
             <form id="theme-customization-form" onsubmit="handleSaveTheme(event)">
                 <!-- Top Section: Workspace Details -->
                 <div style="margin-bottom: 14px; border-bottom: 1px solid var(--border-color); padding-bottom: 12px; display: flex; flex-direction: column; gap: 8px;">
-                    <div class="form-group" style="flex-direction: row; align-items: center; justify-content: space-between; margin-bottom: 0; gap: 12px;">
-                        <label for="theme-proj-name" style="font-size: 0.8rem; font-weight: 500; width: 60px; flex: 0 0 60px;">Name</label>
+                    <div class="form-group" style="display:grid;grid-template-columns:104px minmax(0,1fr);align-items:center;margin-bottom:0;gap:12px;">
+                        <label for="theme-proj-name" style="font-size:0.8rem;font-weight:500;margin:0;">Name</label>
                         <input type="text" id="theme-proj-name" class="form-input" required autocomplete="off" style="flex: 1; height: 28px; padding: 4px 8px; font-size: 0.8rem;">
                     </div>
-                    <div class="form-group" style="flex-direction: row; align-items: center; justify-content: space-between; margin-bottom: 0; gap: 12px;">
-                        <label for="theme-proj-path" style="font-size: 0.8rem; font-weight: 500; width: 100px; flex: 0 0 100px;">Windows path</label>
+                    <div class="form-group" style="display:grid;grid-template-columns:104px minmax(0,1fr);align-items:center;margin-bottom:0;gap:12px;">
+                        <label for="theme-proj-path" style="font-size:0.8rem;font-weight:500;margin:0;">Windows path</label>
                         <input type="text" id="theme-proj-path" class="form-input" autocomplete="off" style="flex: 1; height: 28px; padding: 4px 8px; font-size: 0.8rem;">
                     </div>
-                    <div class="form-group" style="flex-direction: row; align-items: center; justify-content: space-between; margin-bottom: 0; gap: 12px;">
-                        <label for="theme-proj-android-path" style="font-size: 0.8rem; font-weight: 500; width: 100px; flex: 0 0 100px;">Android path</label>
+                    <div class="form-group" style="display:grid;grid-template-columns:104px minmax(0,1fr);align-items:center;margin-bottom:0;gap:12px;">
+                        <label for="theme-proj-android-path" style="font-size:0.8rem;font-weight:500;margin:0;">Android path</label>
                         <input type="text" id="theme-proj-android-path" class="form-input" placeholder="e.g. /data/data/com.termux/files/home/project" autocomplete="off" style="flex: 1; height: 28px; padding: 4px 8px; font-size: 0.8rem;">
                     </div>
-                    <div class="form-group" style="flex-direction: row; align-items: center; justify-content: space-between; margin-bottom: 0; gap: 12px;">
-                        <label for="theme-proj-category" style="font-size: 0.8rem; font-weight: 500; width: 60px; flex: 0 0 60px;">Category</label>
+                    <div class="form-group" style="display:grid;grid-template-columns:104px minmax(0,1fr);align-items:center;margin-bottom:0;gap:12px;">
+                        <label for="theme-proj-category" style="font-size:0.8rem;font-weight:500;margin:0;">Category</label>
                         <input type="text" id="theme-proj-category" list="theme-proj-category-list" class="form-input" placeholder="e.g. Tools, Personal, Work" autocomplete="off" style="flex: 1; height: 28px; padding: 4px 8px; font-size: 0.8rem;">
                         <datalist id="theme-proj-category-list"></datalist>
                     </div>
-                    <div class="form-group" style="flex-direction: row; align-items: center; justify-content: space-between; margin-bottom: 0; gap: 8px;">
-                        <label for="theme-proj-git-remote" style="font-size: 0.8rem; font-weight: 500; width: 60px; flex: 0 0 60px;">Git</label>
-                        <input type="text" id="theme-proj-git-remote" class="form-input" placeholder="https://github.com/user/repo.git or git@github.com:user/repo.git" autocomplete="off" style="flex: 1; min-width: 0; height: 28px; padding: 4px 8px; font-size: 0.8rem;">
-                        <button type="button" id="workspace-git-sync-btn" class="git-remote-btn" title="Fetch remote changes, or restore the workspace if its folder is missing" onclick="syncWorkspaceGitRemote(contextProject?.name, this)" style="flex: 0 0 auto; padding: 7px 10px; white-space: nowrap;">
-                            <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0 4-4m-4 4-4-4"/><path d="M5 17v3h14v-3"/></svg>
-                            <span>Fetch / Restore</span>
+                    <div class="form-group" style="display:grid;grid-template-columns:104px minmax(0,1fr) 32px;align-items:center;margin-bottom:0;gap:8px;">
+                        <label for="theme-proj-git-remote" style="font-size:0.8rem;font-weight:500;margin:0;">Git</label>
+                        <input type="text" id="theme-proj-git-remote" class="form-input" placeholder="https://github.com/user/repo.git or git@github.com:user/repo.git" autocomplete="off" style="width:100%;min-width:0;box-sizing:border-box;height:28px;padding:4px 8px;font-size:0.8rem;">
+                        <button type="button" id="workspace-git-sync-btn" class="git-remote-btn" title="Fetch remote changes or restore this workspace" aria-label="Fetch remote changes or restore this workspace" onclick="syncWorkspaceGitRemote(contextProject?.name, this)" style="width:32px;height:28px;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;flex:none;padding:0;">
+                            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 15.5A4.5 4.5 0 0 1 6 6.75a6 6 0 0 1 11.5 1.5A4 4 0 0 1 18 16"/><path d="M12 12v8m0 0-3-3m3 3 3-3"/></svg>
                         </button>
                     </div>
                     <div class="form-group" style="flex-direction: row; align-items: center; gap: 8px; margin-bottom: 0;">

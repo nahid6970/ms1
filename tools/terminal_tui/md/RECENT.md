@@ -3,6 +3,11 @@
 All sessions recorded here — no archiving, full history in one place.
 Read this file only when relevant to the current task. When reading, reference the last 5 sessions max.
 
+## [2026-11-30] - Align Workspace Customization Fields
+
+- Align Name, Windows path, Android path, Category, and Git remote inputs to a shared label/input grid.
+- Replace the Fetch / Restore text button with an accessible icon-only cloud-fetch button.
+
 ## [2026-11-29] - Group GitHub Batch Commits by Repository
 
 - Added an opt-in Global Settings → Project Checks option to group AI Commit All review rows by Git root and show each workspace's folder path.
