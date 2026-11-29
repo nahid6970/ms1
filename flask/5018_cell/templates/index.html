@@ -610,13 +610,13 @@
 
                     <div class="settings-item" style="margin-top: 20px;">
                         <div class="settings-item-header">
-                            <label for="hideF10DropdownToggle" class="settings-label">Hide F10 Match Dropdown (#f10MatchDropdown)</label>
+                            <label for="hideF10DropdownToggle" class="settings-label">Hide F3 Match Dropdown (#f10MatchDropdown)</label>
                             <label class="toggle-switch">
                                 <input type="checkbox" id="hideF10DropdownToggle" onchange="toggleHideF10Dropdown(this.checked)">
                                 <span class="toggle-slider"></span>
                             </label>
                         </div>
-                        <p class="settings-description">Hide the floating match selection dropdown menu when activating F10 formatter.</p>
+                        <p class="settings-description">Hide the floating list of repeated-word matches when selecting text with F3 outside edit mode.</p>
                     </div>
 
                     <div class="settings-item" style="margin-top: 20px;">
@@ -1246,9 +1246,13 @@
                     <tr style="border-bottom:1px solid #ddd;"><td style="padding:6px 8px;font-family:monospace;background:#f8f9fa;">Ctrl+D</td><td style="padding:6px 8px;">Duplicate current line</td></tr>
                     <tr style="border-bottom:1px solid #ddd;"><td style="padding:6px 8px;font-family:monospace;background:#f8f9fa;">Ctrl+Shift+K</td><td style="padding:6px 8px;">Delete current line</td></tr>
                     <tr style="border-bottom:1px solid #ddd;"><td style="padding:6px 8px;font-family:monospace;background:#f8f9fa;">Alt+Up / Alt+Down</td><td style="padding:6px 8px;">Move selected lines up / down</td></tr>
-                    <tr style="border-bottom:1px solid #ddd;"><td style="padding:6px 8px;font-family:monospace;background:#f8f9fa;">F3</td><td style="padding:6px 8px;">Quick Markdown Formatter (with selection)</td></tr>
+                    <tr style="border-bottom:1px solid #ddd;"><td style="padding:6px 8px;font-family:monospace;background:#f8f9fa;">F3</td><td style="padding:6px 8px;">Edit mode: Quick Formatter. Outside edit mode: select hovered text; hold to open formatter.</td></tr>
+                    <tr style="border-bottom:1px solid #ddd;"><td style="padding:6px 8px;font-family:monospace;background:#f8f9fa;">Alt+Click syntax marker</td><td style="padding:6px 8px;">Remove that syntax wrapper and keep its text</td></tr>
+                    <tr style="border-bottom:1px solid #ddd;"><td style="padding:6px 8px;font-family:monospace;background:#f8f9fa;">Ctrl+C / Ctrl+X</td><td style="padding:6px 8px;">Copy / cut active F3-selected text</td></tr>
+                    <tr style="border-bottom:1px solid #ddd;"><td style="padding:6px 8px;font-family:monospace;background:#f8f9fa;">Ctrl+V</td><td style="padding:6px 8px;">Replace active F3 selection with clipboard text</td></tr>
+                    <tr style="border-bottom:1px solid #ddd;"><td style="padding:6px 8px;font-family:monospace;background:#f8f9fa;">Ctrl+Arrow</td><td style="padding:6px 8px;">Expand active F3 selection</td></tr>
+                    <tr style="border-bottom:1px solid #ddd;"><td style="padding:6px 8px;font-family:monospace;background:#f8f9fa;">Arrow</td><td style="padding:6px 8px;">Move a collapsed F3 selection; Left trims the right edge, Right trims the left edge</td></tr>
                     <tr style="border-bottom:1px solid #ddd;"><td style="padding:6px 8px;font-family:monospace;background:#f8f9fa;">F8</td><td style="padding:6px 8px;">Search word under cursor &amp; copy</td></tr>
-                    <tr style="border-bottom:1px solid #ddd;"><td style="padding:6px 8px;font-family:monospace;background:#f8f9fa;">F10</td><td style="padding:6px 8px;">Mark hovered text for F3 or draft overlay edit</td></tr>
                     <tr style="border-bottom:1px solid #ddd;"><td style="padding:6px 8px;font-family:monospace;background:#f8f9fa;">F9</td><td style="padding:6px 8px;">Swap two words (with selection)</td></tr>
                 </table>
 
@@ -1266,7 +1270,6 @@
                 <table style="width:100%;border-collapse:collapse;">
                     <tr style="border-bottom:1px solid #ddd;"><td style="padding:6px 8px;font-family:monospace;background:#f8f9fa;width:200px;">Ctrl+F</td><td style="padding:6px 8px;">Focus search box</td></tr>
                     <tr style="border-bottom:1px solid #ddd;"><td style="padding:6px 8px;font-family:monospace;background:#f8f9fa;">F8</td><td style="padding:6px 8px;">Search word under cursor</td></tr>
-                    <tr style="border-bottom:1px solid #ddd;"><td style="padding:6px 8px;font-family:monospace;background:#f8f9fa;">F10</td><td style="padding:6px 8px;">Mark hovered text for F3 or draft overlay edit</td></tr>
                     <tr><td style="padding:6px 8px;font-family:monospace;background:#f8f9fa;">Ctrl+Shift+D</td><td style="padding:6px 8px;">Select next occurrence</td></tr>
                 </table>
 

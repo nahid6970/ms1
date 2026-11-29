@@ -28,7 +28,6 @@ let f10MatchOverlay = null;
 let f10ActiveIndicator = null;
 let f10DraftOverlay = null;
 let f3OutsidePress = null;
-let f3SyntaxRemoveMode = false;
 const F3_HOLD_DELAY = 400;
 
 /**
@@ -621,9 +620,7 @@ function updateF10ActiveIndicator() {
     const before = source.slice(contextStart, start).replace(/\s+/g, ' ');
     const selected = selectedText.replace(/\s+/g, ' ');
     const after = source.slice(end, contextEnd).replace(/\s+/g, ' ');
-    const mode = f3SyntaxRemoveMode
-        ? 'F3 remove syntax'
-        : (f10FormatterAnchor.draftText !== undefined ? 'F10 draft' : 'F10');
+    const mode = f10FormatterAnchor.draftText !== undefined ? 'F10 draft' : 'F10';
     f10ActiveIndicator.textContent = `${mode} ${contextStart > 0 ? '…' : ''}${before}⟦${selected || 'cursor'}⟧${after}${contextEnd < source.length ? '…' : ''}`;
     f10ActiveIndicator.title = `Raw Markdown around selection:\n${source.slice(contextStart, contextEnd)}`;
 }
@@ -781,10 +778,7 @@ function addF10SyntaxToggles(overlay, cell, selection, input, cellRect) {
             button.className = 'f10-syntax-toggle';
             button.dataset.side = side;
             button.textContent = text;
-            button.title = f3SyntaxRemoveMode
-                ? `Remove the ${text} syntax markers but keep their text`
-                : `Click to ${selectedSyntax && selectedSyntax.start === pair.start && selectedSyntax.end === pair.end ? 'exclude' : 'include'} ${text} syntax and its pair`;
-            if (f3SyntaxRemoveMode) button.classList.add('remove-mode');
+            button.title = `Click to ${selectedSyntax && selectedSyntax.start === pair.start && selectedSyntax.end === pair.end ? 'exclude' : 'include'} ${text} syntax and its pair. Alt+click to remove it.`;
             if (selectedSyntax && selectedSyntax.start === pair.start && selectedSyntax.end === pair.end) {
                 button.classList.add('selected');
             }
@@ -796,7 +790,7 @@ function addF10SyntaxToggles(overlay, cell, selection, input, cellRect) {
                 event.stopPropagation();
                 const anchor = f10FormatterAnchor;
                 if (!anchor || getF10CurrentInput(anchor) !== input) return;
-                if (f3SyntaxRemoveMode) {
+                if (event.altKey && event.button === 0) {
                     removeF10SyntaxPair(input, pair, anchor);
                     return;
                 }
@@ -1929,16 +1923,6 @@ function handleKeyboardShortcuts(e) {
         e.preventDefault();
 
         const activeElement = document.activeElement;
-        if (e.altKey && !isEditingCellElement(activeElement)) {
-            f3SyntaxRemoveMode = !f3SyntaxRemoveMode;
-            if (f10FormatterAnchor) showF10SelectionHighlight(f10FormatterAnchor);
-            updateF10ActiveIndicator();
-            showToast(f3SyntaxRemoveMode
-                ? 'Syntax removal mode on: select text with F3, then click a marker'
-                : 'Syntax removal mode off', 'info');
-            return;
-        }
-
         if (!isEditingCellElement(activeElement)) {
             // Outside edit mode, a quick press acts like the old F10 hover picker.
             // Holding F3 opens the formatter for the picked word/span.

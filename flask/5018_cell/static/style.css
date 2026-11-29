@@ -3289,16 +3289,6 @@ td input::-moz-selection {
     color: #fff;
 }
 
-.f10-syntax-toggle.remove-mode {
-    border-color: #dc2626;
-    background: #fee2e2;
-    color: #991b1b;
-}
-
-.f10-syntax-toggle.remove-mode:hover {
-    background: #fecaca;
-}
-
 .f10-syntax-toggle[data-side="open"] {
     transform: translateX(-100%);
 }
