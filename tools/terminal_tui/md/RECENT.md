@@ -9,6 +9,8 @@ Read this file only when relevant to the current task. When reading, reference t
 - When workspaces are nested in one repository, assign each changed file to the deepest matching workspace so parent and child commits do not overlap; enabled-mode commits preserve unrelated staged changes.
 - Group files outside registered child workspaces into the parent workspace commit and order that commit after deeper workspace commits within the same repository.
 - Added repository-root and relative-workspace metadata to the changed-files response.
+- Added an outer repository border enclosing its heading and all workspace commit rows in the batch review modal.
+- Render a sole workspace that matches the repository root as a normal row labeled Repository root, without a redundant repository group wrapper.
 
 ## [2026-11-28] - Repair Workspace Pinning and Layout Sizing
 

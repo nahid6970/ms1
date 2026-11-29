@@ -11885,25 +11885,44 @@ kiro-cli whoami --format json</code></pre>
         function renderGitHubBatchCommitItems() {
             const list = document.getElementById('github-batch-commit-list');
             const groupingEnabled = localStorage.getItem('github-group-workspaces') === 'true';
-            let previousRepo = null;
-            list.innerHTML = githubBatchCommitItems.map((item, index) => {
+            const renderItem = (item, index) => {
                 const locked = githubBatchCommitRunning || ['committing', 'done', 'push-failed'].includes(item.state);
                 const actionLabel = item.state === 'committing' ? 'Working…'
                     : item.state === 'done' ? 'Pushed ✓'
                     : item.state === 'push-failed' ? 'Retry Push'
                     : 'Commit & Push';
                 const actionDisabled = githubBatchCommitRunning || item.state === 'committing' || item.state === 'done' || !item.files?.length || (item.state !== 'push-failed' && !item.message?.trim());
-                const repoKey = item.gitRoot || item.projectName;
-                const showRepoHeader = groupingEnabled && repoKey !== previousRepo;
-                previousRepo = repoKey;
-                const repoHeader = showRepoHeader ? `<div style="margin:${index ? '8px' : '0'} 0 2px;padding:7px 9px;border-left:2px solid #a855f7;background:rgba(168,85,247,.07);border-radius:4px;font-size:.68rem;color:#c4b5fd;"><strong>Repository</strong><div style="margin-top:2px;color:var(--text-muted);overflow-wrap:anywhere;">${escapeHtml(item.gitRoot || 'Repository path unavailable')}</div></div>` : '';
-                const workspacePath = item.workspaceRelativePath || '.';
-                return `${repoHeader}<div style="margin-left:${groupingEnabled ? '12px' : '0'};padding:10px 11px;border:1px solid var(--border-color);border-radius:8px;background:var(--bg-card);">
-                    <div style="display:flex;align-items:center;gap:8px;margin-bottom:7px;"><strong style="min-width:0;flex:1;font-size:.78rem;color:var(--text-primary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(item.projectName)}</strong>${groupingEnabled ? `<span style="font-size:.65rem;color:var(--text-muted);white-space:nowrap;">Workspace · ${escapeHtml(workspacePath)}</span>` : ''}</div>
+                const workspaceLabel = !item.workspaceRelativePath ? 'Repository root' : `Workspace · ${item.workspaceRelativePath}`;
+                return `<div style="padding:10px 11px;border:1px solid var(--border-color);border-radius:8px;background:var(--bg-card);">
+                    <div style="display:flex;align-items:center;gap:8px;margin-bottom:7px;"><strong style="min-width:0;flex:1;font-size:.78rem;color:var(--text-primary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(item.projectName)}</strong>${groupingEnabled ? `<span style="font-size:.65rem;color:var(--text-muted);white-space:nowrap;">${escapeHtml(workspaceLabel)}</span>` : ''}</div>
                     <div style="display:flex;align-items:center;gap:7px;"><input class="github-batch-commit-input" data-index="${index}" type="text" value="${escapeHtml(item.message || '')}" placeholder="Commit message…" aria-label="${escapeHtml(item.projectName)} commit message" ${locked || item.state === 'error' ? 'disabled' : ''} style="flex:1;min-width:0;box-sizing:border-box;background:var(--bg-main);border:1px solid var(--border-color);border-radius:6px;padding:7px 9px;color:var(--text-primary);font:.72rem 'Fira Code',monospace;outline:none;">
                     <button class="github-batch-commit-action" data-index="${index}" type="button" ${actionDisabled ? 'disabled' : ''} style="padding:6px 10px;border:1px solid rgba(34,197,94,.5);border-radius:6px;background:rgba(34,197,94,.1);color:#4ade80;font-size:.68rem;font-weight:600;white-space:nowrap;cursor:pointer;${actionDisabled ? 'opacity:.55;' : ''}">${actionLabel}</button></div>
                 </div>`;
-            }).join('');
+            };
+            if (groupingEnabled) {
+                const groups = [];
+                const groupByRoot = new Map();
+                githubBatchCommitItems.forEach((item, index) => {
+                    const root = item.gitRoot || item.projectName;
+                    let group = groupByRoot.get(root);
+                    if (!group) {
+                        group = {root, items:[]};
+                        groupByRoot.set(root, group);
+                        groups.push(group);
+                    }
+                    group.items.push({item, index});
+                });
+                list.innerHTML = groups.map(group => {
+                    const soleWorkspaceIsRepoRoot = group.items.length === 1 && !group.items[0].item.workspaceRelativePath;
+                    if (soleWorkspaceIsRepoRoot) return renderItem(group.items[0].item, group.items[0].index);
+                    return `<section style="padding:9px;border:1px solid rgba(168,85,247,.42);border-radius:10px;background:rgba(168,85,247,.025);display:flex;flex-direction:column;gap:8px;">
+                    <div style="padding:2px 2px 7px;border-bottom:1px solid rgba(168,85,247,.2);font-size:.68rem;color:#c4b5fd;"><strong>Repository</strong><div style="margin-top:3px;color:var(--text-muted);overflow-wrap:anywhere;">${escapeHtml(group.root)}</div></div>
+                    ${group.items.map(({item, index}) => renderItem(item, index)).join('')}
+                </section>`;
+                }).join('');
+            } else {
+                list.innerHTML = githubBatchCommitItems.map(renderItem).join('');
+            }
             list.querySelectorAll('.github-batch-commit-input').forEach(input => input.addEventListener('input', () => {
                 githubBatchCommitItems[Number(input.dataset.index)].message = input.value;
                 updateGitHubBatchCommitAllButton();
