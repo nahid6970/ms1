@@ -24,6 +24,7 @@ Complete guide to all keyboard shortcuts available in the application.
 | Shortcut | Description |
 |----------|-------------|
 | **F3** | In edit mode, open the Quick Markdown Formatter; outside edit mode, quick-press to select the hovered word/span or hold to open the formatter |
+| **Alt+F3** | Toggle syntax removal mode for outside-edit F3 selections |
 | **Ctrl+C / Ctrl+X** | Copy / cut the active F3-selected text outside edit mode |
 | **Ctrl+V** | Replace the active F3-selected text with plain clipboard text outside edit mode |
 | **F8** | Search word under cursor/selection and copy to clipboard |
@@ -74,6 +75,7 @@ When the mouse is over rendered cell text and the cell is not being edited:
 - The F3 selection indicator shows the selected source range in brackets, with nearby Markdown syntax visible; hover it for the raw Markdown context.
 - When the selection is inside a supported Markdown format, link, or configured custom syntax, click either revealed syntax marker in the cell to include the whole wrapped span; click it again to restore the text-only selection. Applying that same format to the included span removes its wrapper.
 - Nested syntax markers are stacked by wrapper depth so each pair remains visible and clickable.
+- Press **Alt+F3** to toggle syntax removal mode. Then select text with **F3** and click a revealed syntax marker to remove that wrapper while keeping its text. Press **Alt+F3** again to return to include/exclude mode.
 - Hold **F3** for 400 ms or longer to open the Quick Formatter for the marked span.
 - The former **F10** hover-selection shortcut has been removed.
 

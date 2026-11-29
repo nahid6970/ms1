@@ -28,6 +28,7 @@ let f10MatchOverlay = null;
 let f10ActiveIndicator = null;
 let f10DraftOverlay = null;
 let f3OutsidePress = null;
+let f3SyntaxRemoveMode = false;
 const F3_HOLD_DELAY = 400;
 
 /**
@@ -620,7 +621,9 @@ function updateF10ActiveIndicator() {
     const before = source.slice(contextStart, start).replace(/\s+/g, ' ');
     const selected = selectedText.replace(/\s+/g, ' ');
     const after = source.slice(end, contextEnd).replace(/\s+/g, ' ');
-    const mode = f10FormatterAnchor.draftText !== undefined ? 'F10 draft' : 'F10';
+    const mode = f3SyntaxRemoveMode
+        ? 'F3 remove syntax'
+        : (f10FormatterAnchor.draftText !== undefined ? 'F10 draft' : 'F10');
     f10ActiveIndicator.textContent = `${mode} ${contextStart > 0 ? '…' : ''}${before}⟦${selected || 'cursor'}⟧${after}${contextEnd < source.length ? '…' : ''}`;
     f10ActiveIndicator.title = `Raw Markdown around selection:\n${source.slice(contextStart, contextEnd)}`;
 }
@@ -778,7 +781,10 @@ function addF10SyntaxToggles(overlay, cell, selection, input, cellRect) {
             button.className = 'f10-syntax-toggle';
             button.dataset.side = side;
             button.textContent = text;
-            button.title = `Click to ${selectedSyntax && selectedSyntax.start === pair.start && selectedSyntax.end === pair.end ? 'exclude' : 'include'} ${text} syntax and its pair`;
+            button.title = f3SyntaxRemoveMode
+                ? `Remove the ${text} syntax markers but keep their text`
+                : `Click to ${selectedSyntax && selectedSyntax.start === pair.start && selectedSyntax.end === pair.end ? 'exclude' : 'include'} ${text} syntax and its pair`;
+            if (f3SyntaxRemoveMode) button.classList.add('remove-mode');
             if (selectedSyntax && selectedSyntax.start === pair.start && selectedSyntax.end === pair.end) {
                 button.classList.add('selected');
             }
@@ -790,6 +796,10 @@ function addF10SyntaxToggles(overlay, cell, selection, input, cellRect) {
                 event.stopPropagation();
                 const anchor = f10FormatterAnchor;
                 if (!anchor || getF10CurrentInput(anchor) !== input) return;
+                if (f3SyntaxRemoveMode) {
+                    removeF10SyntaxPair(input, pair, anchor);
+                    return;
+                }
                 const isSelected = anchor.selectedSyntaxRange &&
                     anchor.selectedSyntaxRange.start === pair.start && anchor.selectedSyntaxRange.end === pair.end;
                 const nextStart = isSelected ? baseStart : pair.start;
@@ -812,6 +822,40 @@ function addF10SyntaxToggles(overlay, cell, selection, input, cellRect) {
             overlay.appendChild(button);
         });
     });
+}
+
+function removeF10SyntaxPair(input, pair, anchor) {
+    const raw = input.value || '';
+    if (anchor.rawText !== undefined && raw.substring(anchor.start, anchor.end) !== anchor.rawText) {
+        clearF10SelectionMode();
+        showToast('F3 selection changed. Select it again.', 'warning');
+        return;
+    }
+
+    const content = raw.slice(pair.contentStart, pair.contentEnd);
+    const nextValue = raw.slice(0, pair.start) + content + raw.slice(pair.end);
+    const nextEnd = pair.start + content.length;
+    const cell = input.closest('td[data-row][data-col]');
+    if (!cell) return;
+
+    input.value = nextValue;
+    f10FormatterAnchor = {
+        ...anchor,
+        input,
+        start: pair.start,
+        end: nextEnd,
+        syntaxBaseStart: pair.start,
+        syntaxBaseEnd: nextEnd,
+        selectedSyntaxRange: null,
+        visibleStart: undefined,
+        visibleEnd: undefined,
+        rawText: content,
+        draftText: undefined
+    };
+    updateCell(parseInt(cell.dataset.row, 10), parseInt(cell.dataset.col, 10), nextValue, input);
+    refreshF10SelectionAfterRender();
+    updateF10ActiveIndicator();
+    showToast('Syntax markers removed', 'success');
 }
 
 function selectF10Match(index) {
@@ -1873,6 +1917,16 @@ function handleKeyboardShortcuts(e) {
         e.preventDefault();
 
         const activeElement = document.activeElement;
+        if (e.altKey && !isEditingCellElement(activeElement)) {
+            f3SyntaxRemoveMode = !f3SyntaxRemoveMode;
+            if (f10FormatterAnchor) showF10SelectionHighlight(f10FormatterAnchor);
+            updateF10ActiveIndicator();
+            showToast(f3SyntaxRemoveMode
+                ? 'Syntax removal mode on: select text with F3, then click a marker'
+                : 'Syntax removal mode off', 'info');
+            return;
+        }
+
         if (!isEditingCellElement(activeElement)) {
             // Outside edit mode, a quick press acts like the old F10 hover picker.
             // Holding F3 opens the formatter for the picked word/span.

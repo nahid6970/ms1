@@ -33,3 +33,5 @@ Custom syntaxes are saved to the server (`/api/custom-syntaxes`) and persist acr
 
 ## F3 Selection
 When F3 selects rendered text wrapped in a configured custom syntax, the syntax markers appear as clickable controls beside the in-cell selection. Click either marker to include the complete wrapped text and both markers in the selection; click either marker again to return to the original text-only selection. This also works when custom syntax is nested with built-in Markdown formats. Nested marker controls are stacked so each pair can be selected independently.
+
+Press **Alt+F3** to switch the marker controls into syntax removal mode. Select text with F3, then click either custom marker to remove that marker pair while keeping its content. Press **Alt+F3** again to return to the normal include/exclude behavior.
