@@ -20,6 +20,7 @@ Read this file only when relevant to the current task. When reading, reference t
 - Replace the repository group's full outline with a single left accent line and align grouped/standalone commit and discard button columns.
 - Render each repository heading on one line as its folder name followed by the full repository path.
 - Replace the browser-native discard password prompt and confirmation with a styled, masked-password in-app dialog.
+- Add a per-workspace diff icon beside the changed-file summary and support path-scoped tracked/untracked diffs in the existing Git diff viewer.
 
 ## [2026-11-28] - Repair Workspace Pinning and Layout Sizing
 

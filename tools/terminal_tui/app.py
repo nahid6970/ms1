@@ -5728,6 +5728,7 @@ def api_git_diff(project):
     cf = 0x08000000 if sys.platform == "win32" else 0
     from_ref = request.args.get("from", "HEAD")
     to_ref   = request.args.get("to", "")   # empty = working tree
+    requested_files = request.args.getlist("file")
 
     try:
         res_root = subprocess.run(["git", "rev-parse", "--show-toplevel"], cwd=path,
@@ -5737,14 +5738,34 @@ def api_git_diff(project):
         git_root = os.path.normpath((res_root.stdout or '').strip())
 
         rel_path = os.path.relpath(path, git_root).replace("\\", "/")
-        pathspec = "." if rel_path == "." else f":(top,literal){rel_path}/"
+        workspace_pathspec = "." if rel_path == "." else f":(top,literal){rel_path}/"
+        pathspecs = [workspace_pathspec]
+        if requested_files:
+            pathspecs = []
+            workspace_abs = os.path.abspath(path)
+            for requested_file in requested_files:
+                if not requested_file or requested_file.startswith(("/", "\\")):
+                    return jsonify({"error": "Invalid diff file path."}), 400
+                normalized_file = requested_file.replace("\\", "/")
+                parts = normalized_file.split("/")
+                if any(part in ("", ".", "..") for part in parts) or normalized_file.startswith(":("):
+                    return jsonify({"error": "Invalid diff file path."}), 400
+                absolute_file = os.path.abspath(os.path.join(git_root, *parts))
+                try:
+                    if os.path.commonpath([git_root, absolute_file]) != git_root or os.path.commonpath([workspace_abs, absolute_file]) != workspace_abs:
+                        return jsonify({"error": "A diff file is outside this workspace."}), 400
+                except ValueError:
+                    return jsonify({"error": "A diff file is outside this workspace."}), 400
+                pathspecs.append(f":(top,literal){normalized_file}")
+            if not pathspecs:
+                return jsonify({"error": "No diff files were selected."}), 400
 
         # Keep diff previews scoped to the active workspace folder.
         if to_ref:
-            cmd = ["git", "diff", from_ref, to_ref, "--", pathspec]
+            cmd = ["git", "diff", from_ref, to_ref, "--", *pathspecs]
         else:
             # diff between from_ref and working tree (includes staged+unstaged)
-            cmd = ["git", "diff", from_ref, "--", pathspec]
+            cmd = ["git", "diff", from_ref, "--", *pathspecs]
 
         res = subprocess.run(cmd, cwd=git_root,
             stdout=subprocess.PIPE, stderr=subprocess.PIPE,
@@ -5753,13 +5774,13 @@ def api_git_diff(project):
         diff_text = (res.stdout or '')
 
         # Also get list of changed files with status
-        stat_cmd = (["git", "diff", "--stat", from_ref] if not to_ref else ["git", "diff", "--stat", from_ref, to_ref]) + ["--", pathspec]
+        stat_cmd = (["git", "diff", "--stat", from_ref] if not to_ref else ["git", "diff", "--stat", from_ref, to_ref]) + ["--", *pathspecs]
         res_stat = subprocess.run(stat_cmd, cwd=git_root,
             stdout=subprocess.PIPE, stderr=subprocess.PIPE,
             text=True, encoding='utf-8', errors='replace', creationflags=cf, timeout=10)
 
         # Parse changed files from name-status
-        ns_cmd = (["git", "diff", "--name-status", from_ref] if not to_ref else ["git", "diff", "--name-status", from_ref, to_ref]) + ["--", pathspec]
+        ns_cmd = (["git", "diff", "--name-status", from_ref] if not to_ref else ["git", "diff", "--name-status", from_ref, to_ref]) + ["--", *pathspecs]
         res_ns = subprocess.run(ns_cmd, cwd=git_root,
             stdout=subprocess.PIPE, stderr=subprocess.PIPE,
             text=True, encoding='utf-8', errors='replace', creationflags=cf, timeout=10)
@@ -5772,6 +5793,30 @@ def api_git_diff(project):
             if len(parts) == 2:
                 status, fname = parts[0].strip(), parts[1].strip()
                 files.append({"status": status, "file": fname})
+
+        if requested_files and not to_ref:
+            untracked = subprocess.run(
+                ["git", "status", "--porcelain", "-uall", "--", *pathspecs], cwd=git_root,
+                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                encoding="utf-8", errors="replace", creationflags=cf, timeout=10
+            )
+            if untracked.returncode == 0:
+                seen_files = {entry["file"] for entry in files}
+                for status_line in untracked.stdout.splitlines():
+                    if status_line[:2] != "??":
+                        continue
+                    fname = status_line[3:].strip().strip('"').replace("\\", "/")
+                    if not fname or fname in seen_files:
+                        continue
+                    new_file_diff = subprocess.run(
+                        ["git", "diff", "--no-index", "--", "/dev/null", fname], cwd=git_root,
+                        stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                        encoding="utf-8", errors="replace", creationflags=cf, timeout=10
+                    )
+                    if new_file_diff.returncode in (0, 1):
+                        diff_text += new_file_diff.stdout
+                    files.append({"status": "A", "file": fname})
+                    seen_files.add(fname)
 
         return jsonify({
             "diff": diff_text,

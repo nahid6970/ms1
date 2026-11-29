@@ -11953,6 +11953,7 @@ kiro-cli whoami --format json</code></pre>
                     <div class="github-batch-workspace-heading" style="position:relative;display:flex;align-items:center;gap:8px;margin-bottom:7px;">
                         <strong style="min-width:0;max-width:42%;font-size:.78rem;color:var(--text-primary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(item.projectName)}</strong>
                         <span class="github-batch-files-trigger" tabindex="0" aria-describedby="github-batch-files-tooltip-${index}" aria-label="${escapeHtml(`${fileSummary}${insertions ? `, ${insertions} additions` : ''}${deletions ? `, ${deletions} deletions` : ''}. Focus or hover to list changed files.`)}" style="display:inline-flex;align-items:center;gap:6px;flex:none;white-space:nowrap;padding:3px 7px;border:1px solid rgba(148,163,184,.32);border-radius:5px;background:rgba(15,23,42,.72);font-size:.68rem;font-weight:700;color:#f1f5f9;cursor:pointer;transition:background .15s,border-color .15s,box-shadow .15s;"><span>${escapeHtml(fileSummary)}</span>${insertions ? `<span style="color:#4ade80;">+${insertions}</span>` : ''}${deletions ? `<span style="color:#fb7185;">-${deletions}</span>` : ''}</span>
+                        <button class="github-batch-diff-action" data-index="${index}" type="button" title="View diff for ${escapeHtml(item.projectName)}" aria-label="View diff for ${escapeHtml(item.projectName)}" style="width:24px;height:24px;flex:none;display:inline-flex;align-items:center;justify-content:center;padding:0;border:1px solid rgba(56,189,248,.38);border-radius:5px;background:rgba(56,189,248,.08);color:#7dd3fc;cursor:pointer;transition:background .15s,border-color .15s;" onmouseenter="this.style.background='rgba(56,189,248,.18)';this.style.borderColor='rgba(56,189,248,.7)'" onmouseleave="this.style.background='rgba(56,189,248,.08)';this.style.borderColor='rgba(56,189,248,.38)'"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-3"/><path d="M14 3h7v7"/><path d="m10 14 11-11"/><path d="M7 10h3M7 14h3M7 18h6"/></svg></button>
                         <span style="flex:1;"></span>
                         ${groupingEnabled ? `<span title="${escapeHtml(workspaceLabel)}" style="max-width:36%;overflow:hidden;text-overflow:ellipsis;font-size:.65rem;color:var(--text-muted);white-space:nowrap;">${escapeHtml(workspaceLabel)}</span>` : ''}
                         <div id="github-batch-files-tooltip-${index}" class="github-batch-files-tooltip" role="tooltip" style="display:none;position:absolute;left:0;top:calc(100% + 5px);z-index:20;width:max-content;max-width:min(480px,80vw);max-height:210px;overflow:auto;box-sizing:border-box;padding:7px 11px;border:1px solid rgba(148,163,184,.35);border-radius:7px;background:#0b1019;box-shadow:0 10px 28px rgba(0,0,0,.42);font-size:.68rem;line-height:1.45;">
@@ -12035,6 +12036,11 @@ kiro-cli whoami --format json</code></pre>
             }));
             list.querySelectorAll('.github-batch-commit-action').forEach(button => button.addEventListener('click', () => runGitHubBatchCommitAction(Number(button.dataset.index))));
             list.querySelectorAll('.github-batch-discard-action').forEach(button => button.addEventListener('click', () => discardGitHubBatchWorkspace(Number(button.dataset.index))));
+            list.querySelectorAll('.github-batch-diff-action').forEach(button => button.addEventListener('click', event => {
+                event.stopPropagation();
+                const item = githubBatchCommitItems[Number(button.dataset.index)];
+                if (item) openGitDiffModal('HEAD', '', item.projectName, item.files);
+            }));
             updateGitHubBatchCommitAllButton();
         }
 
@@ -24615,9 +24621,10 @@ Always wrap your **entire response** in a single markdown code block.`;
         // ── Git Diff Modal ──────────────────────────────────────────
         let _diffData = null; // cache last loaded diff
 
-        async function openGitDiffModal(fromRef, toRef) {
-            if (!activeProject) return;
+        async function openGitDiffModal(fromRef, toRef, projectName = activeProject, filePaths = null) {
+            if (!projectName) return;
             const modal = document.getElementById('git-diff-modal');
+            modal.style.zIndex = filePaths ? '1360' : '';
             const label = document.getElementById('git-diff-label');
             const statsEl = document.getElementById('git-diff-stats');
             const fileList = document.getElementById('git-diff-file-list');
@@ -24625,7 +24632,7 @@ Always wrap your **entire response** in a single markdown code block.`;
 
             // Make the label readable: "abc123~1 → abc123" becomes "abc123 (parent → commit)"
             const fromLabel = fromRef.endsWith('~1') ? `${fromRef.slice(0, -2)} parent` : fromRef;
-            label.innerText = toRef ? `${fromLabel}  →  ${toRef}` : `${fromRef}  →  working tree`;
+            label.innerText = `${projectName} · ${toRef ? `${fromLabel}  →  ${toRef}` : `${fromRef}  →  working tree`}`;
             statsEl.innerText = '';
             fileList.innerHTML = '<div style="padding:8px 12px; color:var(--text-secondary); font-size:0.75rem;">Loading...</div>';
             content.innerHTML = '<div style="padding:12px 16px; color:var(--text-secondary); font-size:0.75rem;">Loading diff...</div>';
@@ -24634,7 +24641,8 @@ Always wrap your **entire response** in a single markdown code block.`;
             try {
                 const params = new URLSearchParams({ from: fromRef });
                 if (toRef) params.set('to', toRef);
-                const res = await fetch(`/api/project/${encodeURIComponent(activeProject)}/git/diff?${params}&_=${Date.now()}`);
+                (filePaths || []).forEach(file => params.append('file', file));
+                const res = await fetch(`/api/project/${encodeURIComponent(projectName)}/git/diff?${params}&_=${Date.now()}`);
                 const data = await res.json();
                 if (!res.ok) {
                     content.innerHTML = `<div style="padding:12px 16px; color:#ef4444; font-size:0.75rem;">${data.error || 'Failed to load diff'}</div>`;
