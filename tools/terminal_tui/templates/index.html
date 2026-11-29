@@ -11950,6 +11950,8 @@ kiro-cli whoami --format json</code></pre>
                 const insertions = Number(item.insertions) || 0;
                 const deletions = Number(item.deletions) || 0;
                 const changedBytes = (item.files || []).reduce((total, file) => total + (Number(item.fileStats?.[file]?.size) || 0), 0);
+                const hasBinaryFiles = (item.files || []).some(file => item.fileStats?.[file]?.binary);
+                const binaryWarningIcon = '<span role="img" aria-label="Binary file detected" title="At least one changed file appears to be binary" style="width:20px;height:20px;flex:none;display:inline-flex;align-items:center;justify-content:center;color:#fb7185;cursor:help;"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m10.3 3.9-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.7-3.1l-8-14a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></svg></span>';
                 const fileSummary = `${item.files?.length || 0} file${item.files?.length === 1 ? '' : 's'} changed`;
                 const tooltipFiles = (item.files || []).map(file => `<li style="padding:3px 0;color:var(--text-primary);overflow-wrap:anywhere;">${escapeHtml(file)}</li>`).join('');
                 return `<div style="padding:10px 11px;border:1px solid var(--border-color);border-radius:8px;background:var(--bg-card);">
@@ -11957,6 +11959,7 @@ kiro-cli whoami --format json</code></pre>
                         <strong style="min-width:0;max-width:42%;font-size:.79rem;font-weight:700;letter-spacing:.01em;color:#93c5fd;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-shadow:0 0 10px rgba(96,165,250,.12);">${escapeHtml(item.projectName)}</strong>
                         <span class="github-batch-files-trigger" tabindex="0" aria-describedby="github-batch-files-tooltip-${index}" aria-label="${escapeHtml(`${fileSummary}${insertions ? `, ${insertions} additions` : ''}${deletions ? `, ${deletions} deletions` : ''}. Focus or hover to list changed files.`)}" style="display:inline-flex;align-items:center;gap:6px;flex:none;white-space:nowrap;padding:3px 7px;border:1px solid rgba(148,163,184,.32);border-radius:5px;background:rgba(15,23,42,.72);font-size:.68rem;font-weight:700;color:#f1f5f9;cursor:pointer;transition:background .15s,border-color .15s,box-shadow .15s;"><span>${escapeHtml(fileSummary)}</span>${insertions ? `<span style="color:#4ade80;">+${insertions}</span>` : ''}${deletions ? `<span style="color:#fb7185;">-${deletions}</span>` : ''}</span>
                         <span class="github-batch-size-summary" title="Total size of changed files" aria-label="Changed files total size: ${escapeHtml(gitFormatBytes(changedBytes))}" style="flex:none;padding:3px 7px;border:1px solid rgba(34,197,94,.24);border-radius:5px;background:rgba(34,197,94,.08);font-size:.66rem;font-weight:600;color:#86efac;white-space:nowrap;">${escapeHtml(gitFormatBytes(changedBytes))}</span>
+                        ${hasBinaryFiles ? binaryWarningIcon : ''}
                         <button class="github-batch-diff-action" data-index="${index}" type="button" title="View diff for ${escapeHtml(item.projectName)}" aria-label="View diff for ${escapeHtml(item.projectName)}" style="width:24px;height:24px;flex:none;display:inline-flex;align-items:center;justify-content:center;padding:0;border:1px solid rgba(56,189,248,.38);border-radius:5px;background:rgba(56,189,248,.08);color:#7dd3fc;cursor:pointer;transition:background .15s,border-color .15s;" onmouseenter="this.style.background='rgba(56,189,248,.18)';this.style.borderColor='rgba(56,189,248,.7)'" onmouseleave="this.style.background='rgba(56,189,248,.08)';this.style.borderColor='rgba(56,189,248,.38)'"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-3"/><path d="M14 3h7v7"/><path d="m10 14 11-11"/><path d="M7 10h3M7 14h3M7 18h6"/></svg></button>
                         <span style="flex:1;"></span>
                         ${groupingEnabled ? `<span title="${escapeHtml(workspaceLabel)}" style="max-width:36%;overflow:hidden;text-overflow:ellipsis;font-size:.65rem;color:var(--text-muted);white-space:nowrap;">${escapeHtml(workspaceLabel)}</span>` : ''}
@@ -12141,6 +12144,7 @@ kiro-cli whoami --format json</code></pre>
                         files = fileRecords.map(file => file.path).filter(Boolean);
                         fileStats = Object.fromEntries(fileRecords.filter(file => file.path).map(file => [file.path, {
                             size:Number(file.size) || 0,
+                            binary:!!file.binary,
                             insertions:Number(file.insertions) || 0,
                             deletions:Number(file.deletions) || 0
                         }]));
@@ -12174,6 +12178,7 @@ kiro-cli whoami --format json</code></pre>
                                 files,
                                 fileStats:Object.fromEntries(fileRecords.filter(file => file.path).map(file => [file.path, {
                                     size:Number(file.size) || 0,
+                                    binary:!!file.binary,
                                     insertions:Number(file.insertions) || 0,
                                     deletions:Number(file.deletions) || 0
                                 }])),
