@@ -718,6 +718,15 @@ function findF10EnclosingSyntax(raw, start, end) {
         { open: '#size#', close: '#/#', regex: /#[\d.]+#(.+?)#\/#/gs },
         { open: '#R#', close: '#/#', regex: /#[A-Z]+#(.+?)#\/#/gs }
     ];
+    if (typeof customColorSyntaxes !== 'undefined' && Array.isArray(customColorSyntaxes)) {
+        customColorSyntaxes.forEach(syntax => {
+            const { prefix, suffix } = getCustomSyntaxParts(syntax);
+            const regex = getCustomSyntaxRegex(syntax);
+            if (prefix && suffix && regex) {
+                syntaxPairs.push({ open: prefix, close: suffix, regex });
+            }
+        });
+    }
     const matches = [];
     syntaxPairs.forEach(({ open, close, regex }) => {
         regex.lastIndex = 0;
