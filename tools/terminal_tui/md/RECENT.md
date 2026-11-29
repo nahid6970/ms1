@@ -3,6 +3,11 @@
 All sessions recorded here — no archiving, full history in one place.
 Read this file only when relevant to the current task. When reading, reference the last 5 sessions max.
 
+## [2026-11-30] - Show Changed File Sizes and Binary Warning Icon
+
+- Show each workspace's changed-file total size beside its diff button in the batch commit modal.
+- Replace the binary-file warning text in Git file selection with an accessible warning icon and tooltip.
+
 ## [2026-11-30] - Make Workspace Folder Deletion Failures Visible
 
 - Delete the selected folder before removing its workspace entry, retry transient/read-only failures, and keep the entry if the folder remains.
