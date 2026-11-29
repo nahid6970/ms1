@@ -3,6 +3,11 @@
 All sessions recorded here — no archiving, full history in one place.
 Read this file only when relevant to the current task. When reading, reference the last 5 sessions max.
 
+## [2026-11-30] - Make Workspace Folder Deletion Failures Visible
+
+- Delete the selected folder before removing its workspace entry, retry transient/read-only failures, and keep the entry if the folder remains.
+- Surface backend deletion warnings in the UI and return to Home after the workspace terminal is stopped.
+
 ## [2026-11-30] - Align Workspace Customization Fields
 
 - Align Name, Windows path, Android path, Category, and Git remote inputs to a shared label/input grid.

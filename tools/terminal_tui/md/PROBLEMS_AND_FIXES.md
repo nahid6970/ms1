@@ -92,6 +92,11 @@
 **Solution:** Changed to `kill_sessions(..., wait=True)` in `api_project_delete_full` so processes fully exit before `rmtree` runs. Also normalized the path with `os.path.abspath` to handle trailing slashes.
 **Files Modified:** `app.py`
 
+## [2026-11-30] - Report and Retry Workspace Folder Deletion Failures
+**Problem:** The Delete Workspace dialog could remove the workspace entry even when permanent folder deletion failed, while the frontend ignored backend warnings and left the failure unclear.
+**Solution:** Delete the actual folder before removing its workspace entry, retry transient/read-only removal failures, verify the folder is gone, keep the entry available when deletion fails, and show returned warnings in the UI.
+**Files Modified:** `app.py`, `templates/index.html`
+
 ---
 
 ## [2026-10-11] - Git Status Process Buildup (30-40 processes)

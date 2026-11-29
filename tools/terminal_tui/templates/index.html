@@ -10250,7 +10250,7 @@ kiro-cli whoami --format json</code></pre>
                 const data = await res.json();
                 if (!res.ok) { alert(data.error || 'Failed to delete workspace.'); return; }
                 projects = data.projects || [];
-                if (choice.entry) {
+                if (choice.entry || choice.folder) {
                     activeProject = null;
                     clearTerminalPanes();
                     stopStatsMonitoring();
@@ -10260,6 +10260,9 @@ kiro-cli whoami --format json</code></pre>
                 handleSearch();
                 applySidebarWorkspacesVisibility();
                 updateHeaderUI();
+                if (data.warnings?.length) {
+                    alert(`Workspace deletion was incomplete:\n\n${data.warnings.join('\n')}`);
+                }
             } catch (err) {
                 console.error('Error deleting workspace:', err);
             }

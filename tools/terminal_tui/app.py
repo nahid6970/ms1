@@ -1380,39 +1380,71 @@ def api_project_delete_full(project):
 
     path = proj.get("path", "")
     safe_path = _re.sub(r'[^a-zA-Z0-9_\-]', '_', path).strip('_')
-    project_data_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "Project_data", safe_path)
+    project_data_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "Project_data", safe_path) if safe_path else ""
 
     # Kill sessions first and wait for processes to fully exit before deleting files
     kill_sessions(detach_project_sessions(project), wait=True)
 
     errors = []
 
-    # Remove from config
-    if delete_entry:
-        preserve_global_bookmarks_as_orphans(proj)
-        filtered = [p for p in projects_cfg if p["name"].lower() != project.lower()]
-        save_projects_config(filtered)
-
-    # Delete Project_data folder
-    if delete_data and os.path.exists(project_data_dir):
+    # Delete Project_data and the workspace folder before removing the entry, so
+    # a failed folder removal leaves a usable workspace record for retry.
+    if delete_data and project_data_dir and os.path.exists(project_data_dir):
         try:
             _sh.rmtree(project_data_dir)
         except Exception as e:
             errors.append(f"Could not delete Project_data: {e}")
 
-    # Delete actual project folder
-    if delete_folder and path and os.path.exists(path):
-        try:
-            # Normalize to remove trailing slashes / mixed separators
-            clean_path = os.path.abspath(path.replace('/', os.sep).replace('\\', os.sep))
-            if os.path.isdir(clean_path):
-                _sh.rmtree(clean_path)
+    folder_deleted = not delete_folder
+    if delete_folder:
+        if not path:
+            errors.append("Could not delete project folder: the workspace path is empty.")
+        else:
+            clean_path = os.path.abspath(os.path.normpath(path.replace('/', os.sep).replace('\\', os.sep)))
+            drive_or_share_root = os.path.abspath(os.path.dirname(clean_path)) == clean_path
+            if drive_or_share_root:
+                errors.append(f"Refusing to delete a filesystem root: {clean_path}")
+            elif not os.path.lexists(clean_path):
+                folder_deleted = True
             else:
-                errors.append(f"Project folder path is not a directory: {clean_path}")
-        except Exception as e:
-            errors.append(f"Could not delete project folder: {e}")
+                try:
+                    if os.path.islink(clean_path):
+                        os.unlink(clean_path)
+                    elif os.path.isdir(clean_path):
+                        last_error = None
+                        for attempt in range(4):
+                            if not os.path.exists(clean_path):
+                                last_error = None
+                                break
+                            try:
+                                def retry_readonly_delete(function, target, _exc_info):
+                                    os.chmod(target, stat.S_IREAD | stat.S_IWRITE | stat.S_IXUSR)
+                                    function(target)
+                                _sh.rmtree(clean_path, onerror=retry_readonly_delete)
+                                last_error = None
+                                break
+                            except OSError as exc:
+                                last_error = exc
+                                if attempt < 3:
+                                    time.sleep(0.25 * (attempt + 1))
+                        if last_error:
+                            raise last_error
+                    else:
+                        raise OSError(f"Project folder path is not a directory: {clean_path}")
+                    if os.path.lexists(clean_path):
+                        raise OSError(f"Folder still exists after deletion attempt: {clean_path}")
+                    folder_deleted = True
+                except Exception as e:
+                    errors.append(f"Could not delete project folder: {e}")
 
-    result = {"status": "done", "projects": scan_projects()}
+    if delete_entry and folder_deleted:
+        preserve_global_bookmarks_as_orphans(proj)
+        filtered = [p for p in projects_cfg if p["name"].lower() != project.lower()]
+        save_projects_config(filtered)
+    elif delete_entry and not folder_deleted:
+        errors.append("Workspace entry was kept so you can retry deleting the folder.")
+
+    result = {"status": "done", "folder_deleted": folder_deleted, "projects": scan_projects()}
     if errors:
         result["warnings"] = errors
     return jsonify(result)
