@@ -239,6 +239,71 @@
       }
     },
     {
+      "name": "ms1_v2",
+      "path": "C:\\Users\\nahid\\delta\\ms1",
+      "androidPath": "",
+      "category": "",
+      "pinned": false,
+      "theme": {
+        "background": "#000000",
+        "foreground": "#d1d5db",
+        "cursor": "#3b82f6",
+        "scrollbarColor": "#475569",
+        "scrollbarIdleColor": "#2d3748"
+      },
+      "cardTheme": {
+        "bgColor": "#161c26",
+        "textColor": "#f1f5f9",
+        "pathColor": "#94a3b8",
+        "accentColor": "#2563eb"
+      },
+      "bookmarks": [],
+      "gitRemote": "https://github.com/nahid6970/ms1_v2.git"
+    },
+    {
+      "name": "md files",
+      "path": "C:\\Users\\nahid\\delta\\ms1\\md",
+      "androidPath": "",
+      "category": "",
+      "pinned": false,
+      "theme": {
+        "background": "#000000",
+        "foreground": "#d1d5db",
+        "cursor": "#3b82f6",
+        "scrollbarColor": "#475569",
+        "scrollbarIdleColor": "#2d3748"
+      },
+      "cardTheme": {
+        "bgColor": "#161c26",
+        "textColor": "#f1f5f9",
+        "pathColor": "#94a3b8",
+        "accentColor": "#2563eb"
+      },
+      "bookmarks": []
+    },
+    {
+      "name": "Runner",
+      "path": "C:\\Users\\nahid\\delta\\Runner",
+      "androidPath": "",
+      "category": "",
+      "pinned": false,
+      "theme": {
+        "background": "#000000",
+        "foreground": "#d1d5db",
+        "cursor": "#3b82f6",
+        "scrollbarColor": "#475569",
+        "scrollbarIdleColor": "#2d3748"
+      },
+      "cardTheme": {
+        "bgColor": "#161c26",
+        "textColor": "#f1f5f9",
+        "pathColor": "#94a3b8",
+        "accentColor": "#2563eb"
+      },
+      "bookmarks": [],
+      "gitRemote": "https://github.com/nahid6970/runner.git"
+    },
+    {
       "name": "job-search",
       "path": "C:\\Users\\nahid\\delta\\job-search",
       "category": "",
@@ -449,28 +514,6 @@
       "gitRemote": "",
       "androidPath": "/storage/emulated/0/msBackups",
       "hideGitInit": true
-    },
-    {
-      "name": "md files",
-      "path": "C:\\Users\\nahid\\delta\\md",
-      "category": "",
-      "pinned": false,
-      "theme": {
-        "background": "#000000",
-        "foreground": "#d1d5db",
-        "cursor": "#3b82f6",
-        "borderColor": "#232c3d",
-        "scrollbarColor": "#475569",
-        "scrollbarIdleColor": "#2d3748"
-      },
-      "cardTheme": {
-        "bgColor": "#161c26",
-        "textColor": "#f1f5f9",
-        "pathColor": "#94a3b8",
-        "accentColor": "#2563eb"
-      },
-      "bookmarks": [],
-      "gitRemote": "https://github.com/nahid6970/md-files.git"
     },
     {
       "name": "WizTree",
@@ -1641,28 +1684,6 @@
         "androidPullOnly": true
       },
       "androidPath": "/storage/emulated/0/Desktop"
-    },
-    {
-      "name": "Runner",
-      "path": "C:\\Users\\nahid\\delta\\Runner",
-      "androidPath": "",
-      "category": "",
-      "pinned": false,
-      "theme": {
-        "background": "#000000",
-        "foreground": "#d1d5db",
-        "cursor": "#3b82f6",
-        "scrollbarColor": "#475569",
-        "scrollbarIdleColor": "#2d3748"
-      },
-      "cardTheme": {
-        "bgColor": "#161c26",
-        "textColor": "#f1f5f9",
-        "pathColor": "#94a3b8",
-        "accentColor": "#2563eb"
-      },
-      "bookmarks": [],
-      "gitRemote": "https://github.com/nahid6970/runner.git"
     },
     {
       "name": "myPass",
