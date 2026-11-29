@@ -67,7 +67,8 @@ When the mouse is over rendered cell text and the cell is not being edited:
 - A quick **F3** press marks the hovered word for formatting.
 - Press **F3** on a second word in the same cell to extend the marked span.
 - Use **Ctrl+C** to copy the selected source text, or **Ctrl+X** to copy and remove it from the cell.
-- **Shift+Arrow** continues to extend or contract the active F3 selection.
+- Use **Ctrl+Arrow** to expand the active F3 selection.
+- Use plain **Arrow** keys to move the selection or contract it from its edge. Shift does not expand the virtual F3 selection.
 - Hold **F3** for 400 ms or longer to open the Quick Formatter for the marked span.
 - The former **F10** hover-selection shortcut has been removed.
 

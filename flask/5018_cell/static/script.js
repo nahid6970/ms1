@@ -1220,7 +1220,7 @@ function handleF10ActiveKey(e) {
     const formatter = document.getElementById('quickFormatter');
     if (formatter && formatter.style.display === 'block') return false;
     if (e.key === 'F3') return false;
-    if (e.ctrlKey || e.metaKey || e.altKey) return false;
+    if (e.metaKey || e.altKey) return false;
 
     const consume = () => {
         e.preventDefault();
@@ -1234,30 +1234,34 @@ function handleF10ActiveKey(e) {
         return true;
     }
 
-    if (e.key === 'Enter' && !e.shiftKey) {
+    if (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey) {
         consume();
         return true;
     }
 
     if (e.key === 'ArrowLeft') {
         consume();
-        return moveF10Selection(-1, e.shiftKey);
+        return moveF10Selection(-1, e.ctrlKey);
     }
 
     if (e.key === 'ArrowRight') {
         consume();
-        return moveF10Selection(1, e.shiftKey);
+        return moveF10Selection(1, e.ctrlKey);
     }
 
     if (e.key === 'ArrowUp') {
         consume();
-        return moveF10SelectionVertical(-1, e.shiftKey);
+        return moveF10SelectionVertical(-1, e.ctrlKey);
     }
 
     if (e.key === 'ArrowDown') {
         consume();
-        return moveF10SelectionVertical(1, e.shiftKey);
+        return moveF10SelectionVertical(1, e.ctrlKey);
     }
+
+    // Only Ctrl+Arrow is part of F3 selection navigation. Let other Ctrl
+    // shortcuts retain their normal behavior.
+    if (e.ctrlKey) return false;
 
     if (e.key === 'Backspace') {
         consume();
