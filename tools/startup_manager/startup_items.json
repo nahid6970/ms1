@@ -1036,8 +1036,8 @@
     "paths": [
       "pythonw"
     ],
-    "Command": "C:\\Users\\nahid\\delta\\rss\\main.py",
-    "ps1_command": "Start-Process -FilePath \"pythonw\" -ArgumentList \"C:\\Users\\nahid\\delta\\rss\\main.py\" -WindowStyle Hidden",
+    "Command": "C:\\Users\\nahid\\delta\\ms1\\rss\\main.py",
+    "ps1_command": "Start-Process -FilePath \"pythonw\" -ArgumentList \"C:\\Users\\nahid\\delta\\ms1\\rss\\main.py\" -WindowStyle Hidden",
     "ExecutableType": "ahk_v2",
     "run_as_admin": false,
     "hide_terminal": false,
