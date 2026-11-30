@@ -351,7 +351,8 @@
           "-P": true,
           "--size-only": true,
           "--track-renames": false,
-          "--dry-run": false
+          "--dry-run": false,
+          "--drive-acknowledge-abuse": false
         },
         "transfers": "10",
         "androidSource": "/storage/emulated/0/delta",

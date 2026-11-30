@@ -3,6 +3,10 @@
 All sessions recorded here — no archiving, full history in one place.
 Read this file only when relevant to the current task. When reading, reference the last 5 sessions max.
 
+## [2026-11-30] - Add Per-Workspace Diff Shortcut to GitHub Projects
+
+- Add an SVG diff button to each existing workspace row in the GitHub Projects modal and open that workspace's current changes in the diff viewer.
+
 ## [2026-11-30] - Show Changed File Sizes and Binary Warning Icon
 
 - Show each workspace's changed-file total size beside its diff button in the batch commit modal.
