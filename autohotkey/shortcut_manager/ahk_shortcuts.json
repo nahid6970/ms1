@@ -9,12 +9,14 @@
             "name": "Open Terminal Admin"
         },
         {
-            "action": "run_py_script()\nrun_py_script()\n{\n    Run('wt python.exe \"C:\\@delta\\ms1\\scripts\\run\\Run.py\"', , \"Show\")\n    ; Wait a moment for the window to appear\n    Sleep(1000)\n    ; Make the window always on top (assumes it's the active window)\n    ;WinSetAlwaysOnTop(true, \"A\")\n}",
+            "action": "run_py_script()\nrun_py_script()\n{\n    Run('wt python.exe \"C:\\Users\\nahid\\delta\\ms1\\Runner\\Run.py\"', , \"Show\")\n    ; Wait a moment for the window to appear\n    Sleep(1000)\n    ; Make the window always on top (assumes it's the active window)\n    ;WinSetAlwaysOnTop(true, \"A\")\n}",
             "category": "Launch",
             "description": "Opens run.py in the ms1 directory",
             "enabled": true,
             "hotkey": "ScrollLock",
-            "name": "Run Python Script"
+            "name": "Run Python Script",
+            "run_as_admin": false,
+            "favourite": false
         },
         {
             "action": "Run(\"C:\\@delta\\msBackups\\Display\\DisplaySwitch.exe /internal\", \"\", \"Hide\")",
