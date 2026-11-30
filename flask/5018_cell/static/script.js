@@ -68,6 +68,25 @@ function initializeApp() {
     document.addEventListener('keyup', handleKeyboardShortcutKeyUp, true);
     document.addEventListener('paste', handleF3SelectionPaste, true);
 
+    const rememberActiveCellCaret = () => {
+        const activePreview = document.activeElement;
+        if (!activePreview?.classList?.contains('markdown-preview') || !activePreview.classList.contains('editing')) return;
+        const selection = window.getSelection();
+        if (!selection?.focusNode || !activePreview.contains(selection.focusNode)) return;
+        const anchor = captureTextCaretAnchor(activePreview, selection.focusNode, selection.focusOffset);
+        if (anchor) activePreview._lastCaretAnchor = anchor;
+    };
+    document.addEventListener('selectionchange', () => requestAnimationFrame(rememberActiveCellCaret));
+    document.addEventListener('scroll', () => requestAnimationFrame(rememberActiveCellCaret), true);
+    document.addEventListener('pointerdown', event => {
+        const activePreview = document.activeElement;
+        if (activePreview?.classList?.contains('markdown-preview') &&
+            activePreview.classList.contains('editing') &&
+            !activePreview.contains(event.target)) {
+            rememberActiveCellCaret();
+        }
+    }, true);
+
     // Prevent scroll jump on Enter, Cut, and other operations in textareas
     document.addEventListener('beforeinput', e => {
         const el = e.target;
@@ -4620,6 +4639,11 @@ function handlePreviewMouseDown(e) {
                     tableContainer.scrollTop += cellDrift;
                 }
             }
+            const selection = window.getSelection();
+            if (selection?.focusNode && preview.contains(selection.focusNode)) {
+                const anchor = captureTextCaretAnchor(preview, selection.focusNode, selection.focusOffset);
+                if (anchor) preview._lastCaretAnchor = anchor;
+            }
         });
     });
 }
@@ -5653,10 +5677,11 @@ function applyMarkdownFormatting(rowIndex, colIndex, value, inputElement = null)
                 : null;
             const previewScrollBeforeBlur = { top: preview.scrollTop, left: preview.scrollLeft };
             const selectionBeforeBlur = window.getSelection();
-            const caretAnchorBeforeBlur = selectionBeforeBlur?.focusNode &&
+            const liveCaretAnchor = selectionBeforeBlur?.focusNode &&
                 preview.contains(selectionBeforeBlur.focusNode)
                 ? captureTextCaretAnchor(preview, selectionBeforeBlur.focusNode, selectionBeforeBlur.focusOffset)
                 : null;
+            const caretAnchorBeforeBlur = liveCaretAnchor || preview._lastCaretAnchor || null;
 
             preview.classList.remove('editing');
             const newRawValue = extractRawText(preview);
