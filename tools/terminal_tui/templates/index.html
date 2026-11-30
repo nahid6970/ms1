@@ -24534,10 +24534,10 @@ Always wrap your **entire response** in a single markdown code block.`;
                             <button class="git-commit-action git-commit-diff" data-tooltip="View diff" onclick="openGitDiffModal('${c.hash}~1','${c.hash}')" aria-label="View commit diff" style="background:none;border:1px solid rgba(56,189,248,.42);color:#7dd3fc;transition:all .16s;" onmouseenter="this.style.backgroundColor='rgba(56,189,248,0.14)'" onmouseleave="this.style.backgroundColor='transparent'">
                                 <svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/><path d="M19 4v4m-2-2h4"/></svg>
                             </button>
-                            <button class="git-checkout-btn git-commit-action git-commit-checkout" data-tooltip="Check out commit" onclick="checkoutCommit('${c.hash}')" aria-label="Check out commit">
+                            <button class="git-checkout-btn git-commit-action git-commit-checkout" data-tooltip="Checkout switches HEAD to this commit in detached mode. Your workspace follows that commit." onclick="checkoutCommit('${c.hash}')" aria-label="Check out commit">
                                 <svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="3" r="2.25"/><circle cx="6" cy="21" r="2.25"/><circle cx="18" cy="6" r="2.25"/><path d="M6 5.25v13.5"/><path d="M6 9a9 9 0 0 0 9 9h.75"/></svg>
                             </button>
-                            <button class="git-restore-snapshot-btn git-commit-action git-commit-restore" data-tooltip="Restore files to commit" onclick="restoreWorkspaceFolderToCommit('${c.hash}')" aria-label="Restore files to this commit">
+                            <button class="git-restore-snapshot-btn git-commit-action git-commit-restore" data-tooltip="Restore keeps HEAD where it is, replaces this workspace's files with the snapshot, stages them, and removes untracked files." onclick="restoreWorkspaceFolderToCommit('${c.hash}')" aria-label="Restore workspace files to this commit">
                                 <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7v5h5"/><path d="M4.6 15a8 8 0 1 0 .5-8.5L3 12"/><path d="M12 7v5l3 2"/></svg>
                             </button>
                             `}
@@ -24561,7 +24561,7 @@ Always wrap your **entire response** in a single markdown code block.`;
                 tooltip = document.createElement('div');
                 tooltip.id = 'git-commit-action-tooltip';
                 tooltip.setAttribute('role', 'tooltip');
-                tooltip.style.cssText = 'display:none;position:fixed;z-index:5000;max-width:min(260px,calc(100vw - 16px));box-sizing:border-box;padding:6px 9px;border:1px solid rgba(148,163,184,.3);border-radius:6px;background:#0b1019;color:#e2e8f0;box-shadow:0 8px 22px rgba(0,0,0,.38);font:600 11px/1.25 Inter,system-ui,sans-serif;white-space:nowrap;pointer-events:none;';
+                tooltip.style.cssText = 'display:none;position:fixed;z-index:5000;width:max-content;max-width:min(280px,calc(100vw - 16px));box-sizing:border-box;padding:7px 10px;border:1px solid rgba(148,163,184,.3);border-radius:7px;background:#0b1019;color:#e2e8f0;box-shadow:0 8px 22px rgba(0,0,0,.38);font:500 11px/1.45 Inter,system-ui,sans-serif;white-space:normal;pointer-events:none;';
                 document.body.appendChild(tooltip);
             }
             if (document.documentElement.dataset.gitCommitTooltipsBound) return;
