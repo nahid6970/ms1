@@ -5085,6 +5085,7 @@ kiro-cli whoami --format json</code></pre>
         <div class="modal-content" style="width:820px; max-width:96vw; max-height:82vh; display:flex; flex-direction:column; padding:0; overflow:hidden;">
             <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; padding:16px 20px; border-bottom:1px solid var(--border-color);">
                 <div><h2 id="github-projects-title" style="margin:0; font-size:1rem;">GitHub Projects</h2></div>
+                <input id="github-projects-search" type="search" placeholder="Search projects…" aria-label="Filter GitHub projects by name, path, or remote" style="flex:1;min-width:100px;max-width:320px;height:30px;box-sizing:border-box;padding:6px 9px;border:1px solid var(--border-color);border-radius:6px;background:var(--bg-main);color:var(--text-primary);font-size:.72rem;outline:none;">
                 <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
                     <button id="github-projects-ai-commit-all" type="button" onclick="startGitHubBatchCommit()" aria-label="AI commit all changed GitHub projects" title="AI commit all changed GitHub projects" style="width:34px;height:29px;display:inline-flex;align-items:center;justify-content:center;padding:0;border:1px solid rgba(168,85,247,.45);border-radius:6px;background:rgba(168,85,247,.1);color:#c084fc;cursor:pointer;transition:background .16s,border-color .16s,box-shadow .16s,transform .16s;" onmouseenter="this.style.background='rgba(168,85,247,.2)';this.style.borderColor='rgba(192,132,252,.75)';this.style.boxShadow='0 0 12px rgba(168,85,247,.14)'" onmouseleave="this.style.background='rgba(168,85,247,.1)';this.style.borderColor='rgba(168,85,247,.45)';this.style.boxShadow='none'"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2L12 3z"/><path d="m19 14 1.2 2.8L23 18l-2.8 1.2L19 22l-1.2-2.8L15 18l2.8-1.2L19 14z"/></svg></button>
                     <button id="github-projects-check-all" type="button" onclick="checkAllGitHubProjects()" aria-label="Check all GitHub projects" title="Fetch and check every GitHub project" style="width:34px;height:29px;display:inline-flex;align-items:center;justify-content:center;padding:0;border:1px solid rgba(196,181,253,.55);border-radius:6px;background:rgba(196,181,253,.1);color:#c4b5fd;cursor:pointer;transition:background .16s,border-color .16s,box-shadow .16s,transform .16s;" onmouseenter="this.style.background='rgba(196,181,253,.2)';this.style.borderColor='rgba(196,181,253,.8)';this.style.boxShadow='0 0 12px rgba(196,181,253,.12)'" onmouseleave="this.style.background='rgba(196,181,253,.1)';this.style.borderColor='rgba(196,181,253,.55)';this.style.boxShadow='none'"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7.2"/><path d="m7.7 10.5 1.9 1.9 3.8-4"/><path d="m16 16 4.5 4.5"/></svg></button>
@@ -11696,11 +11697,21 @@ kiro-cli whoami --format json</code></pre>
         function renderGitHubProjectsModal() {
             const list = document.getElementById('github-projects-list');
             const message = document.getElementById('github-projects-message');
-            const linked = (projects || []).filter(project => /github\.com/i.test(project.gitRemote || ''));
-            if (!linked.length) {
+            const search = document.getElementById('github-projects-search');
+            if (!search.dataset.bound) {
+                search.dataset.bound = 'true';
+                search.addEventListener('input', renderGitHubProjectsModal);
+            }
+            const allLinked = (projects || []).filter(project => /github\.com/i.test(project.gitRemote || ''));
+            const query = search.value.trim().toLocaleLowerCase();
+            const linked = allLinked.filter(project => !query || [project.name, project.path, project.gitRemote].some(value => String(value || '').toLocaleLowerCase().includes(query)));
+            if (!allLinked.length) {
                 list.innerHTML = '<div style="padding:30px 12px;text-align:center;color:var(--text-muted);font-size:.82rem;">No workspaces have a GitHub remote saved. Add one in Customize Workspace.</div>';
                 return;
             }
+            if (!linked.length) {
+                list.innerHTML = `<div style="padding:30px 12px;text-align:center;color:var(--text-muted);font-size:.82rem;">No GitHub projects match “${escapeHtml(search.value.trim())}”.</div>`;
+            } else {
             list.innerHTML = linked.map(project => {
                 const exists = !!project.pathExists;
                 const empty = !!project.pathIsEmpty;
@@ -11725,7 +11736,8 @@ kiro-cli whoami --format json</code></pre>
                     </div>
                 </div>`;
             }).join('');
-            const checkedProjects = linked.filter(p => githubProjectStatusByName.has(p.name) && githubProjectStatusByName.get(p.name).checkedAt);
+            }
+            const checkedProjects = allLinked.filter(p => githubProjectStatusByName.has(p.name) && githubProjectStatusByName.get(p.name).checkedAt);
             if (checkedProjects.length) {
                 const withChanges = [...githubProjectStatusByName.values()].filter(s => s.hasChanges && !s.error).length;
                 const withErrors = [...githubProjectStatusByName.values()].filter(s => s.error).length;
@@ -11735,7 +11747,7 @@ kiro-cli whoami --format json</code></pre>
                 if (!parts.length) parts.push(`<span style="color:#34d399;font-weight:600;">all clean</span>`);
                 message.style.display = 'block';
                 message.style.color = 'var(--text-secondary)';
-                message.innerHTML = `${checkedProjects.length} of ${linked.length} checked · ${parts.join(' · ')}`;
+                message.innerHTML = `${checkedProjects.length} of ${allLinked.length} checked · ${parts.join(' · ')}`;
             } else {
                 message.style.display = 'none';
             }
