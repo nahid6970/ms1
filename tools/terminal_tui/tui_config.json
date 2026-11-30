@@ -283,7 +283,7 @@
     },
     {
       "name": "Runner",
-      "path": "C:\\Users\\nahid\\delta\\Runner",
+      "path": "C:\\Users\\nahid\\delta\\ms1\\Runner",
       "androidPath": "",
       "category": "",
       "pinned": false,
@@ -291,6 +291,7 @@
         "background": "#000000",
         "foreground": "#d1d5db",
         "cursor": "#3b82f6",
+        "borderColor": "#232c3d",
         "scrollbarColor": "#475569",
         "scrollbarIdleColor": "#2d3748"
       },
@@ -301,7 +302,8 @@
         "accentColor": "#2563eb"
       },
       "bookmarks": [],
-      "gitRemote": "https://github.com/nahid6970/runner.git"
+      "gitRemote": "",
+      "hideGitInit": false
     },
     {
       "name": "Github Manager",
