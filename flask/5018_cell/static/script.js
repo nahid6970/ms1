@@ -1129,6 +1129,63 @@ function createRangeFromVisibleOffsets(root, startOffset, endOffset) {
     return range;
 }
 
+function getSyntaxVisibleText(rawText, rawStart = 0, rawEnd = null) {
+    const text = String(rawText || '');
+    const end = rawEnd === null ? text.length : rawEnd;
+    const map = calculateVisibleToRawMap(text);
+    const lowerBound = target => {
+        let low = 0;
+        let high = map.length;
+        while (low < high) {
+            const middle = low + Math.floor((high - low) / 2);
+            if (map[middle] >= target) high = middle;
+            else low = middle + 1;
+        }
+        return low;
+    };
+    let visibleText = '';
+    for (let index = lowerBound(rawStart); index < lowerBound(end); index++) {
+        visibleText += text[map[index]];
+    }
+    return visibleText;
+}
+
+function findRenderedTextRange(root, targetText, approximateOffset = 0) {
+    if (!root || !targetText) return null;
+
+    let renderedText = '';
+    const walk = node => {
+        if (node.nodeType === Node.TEXT_NODE) {
+            renderedText += node.textContent;
+            return;
+        }
+        if (node.nodeName === 'BR') {
+            renderedText += '\n';
+            return;
+        }
+        for (const child of node.childNodes) walk(child);
+    };
+    walk(root);
+
+    let bestOffset = -1;
+    let bestDistance = Infinity;
+    let searchFrom = 0;
+    while (searchFrom <= renderedText.length - targetText.length) {
+        const matchOffset = renderedText.indexOf(targetText, searchFrom);
+        if (matchOffset === -1) break;
+        const distance = Math.abs(matchOffset - approximateOffset);
+        if (distance < bestDistance) {
+            bestOffset = matchOffset;
+            bestDistance = distance;
+        }
+        searchFrom = matchOffset + 1;
+    }
+
+    return bestOffset === -1
+        ? null
+        : createRangeFromVisibleOffsets(root, bestOffset, bestOffset + targetText.length);
+}
+
 function getPreviewRangeForRawSelection(input, start, end) {
     input = getF10CurrentInput({ input }) || input;
     if (!input) return null;
@@ -1139,7 +1196,12 @@ function getPreviewRangeForRawSelection(input, start, end) {
     const raw = input.value || '';
     const visibleStart = findVisibleOffsetFromRaw(raw, start);
     const visibleEnd = findVisibleOffsetFromRaw(raw, end);
-    return createRangeFromVisibleOffsets(preview, visibleStart, Math.max(visibleStart, visibleEnd));
+    const range = createRangeFromVisibleOffsets(preview, visibleStart, Math.max(visibleStart, visibleEnd));
+    const expectedText = getSyntaxVisibleText(raw, start, end);
+    if (expectedText && range.toString() !== expectedText) {
+        return findRenderedTextRange(preview, expectedText, visibleStart) || range;
+    }
+    return range;
 }
 
 function refreshF10SelectionAfterRender() {
