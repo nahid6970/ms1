@@ -798,7 +798,7 @@ function addF10SyntaxToggles(overlay, cell, selection, input, cellRect) {
             button.className = 'f10-syntax-toggle';
             button.dataset.side = side;
             button.textContent = text;
-            button.title = `Click to ${selectedSyntax && selectedSyntax.start === pair.start && selectedSyntax.end === pair.end ? 'exclude' : 'include'} ${text} syntax and its pair. Alt+click to remove it.`;
+            button.title = `Click to ${selectedSyntax && selectedSyntax.start === pair.start && selectedSyntax.end === pair.end ? 'exclude' : 'include'} ${text} syntax and its pair. Shift+click to change syntax. Alt+click to remove it.`;
             if (selectedSyntax && selectedSyntax.start === pair.start && selectedSyntax.end === pair.end) {
                 button.classList.add('selected');
             }
@@ -812,6 +812,27 @@ function addF10SyntaxToggles(overlay, cell, selection, input, cellRect) {
                 if (!anchor || getF10CurrentInput(anchor) !== input) return;
                 if (event.altKey && event.button === 0) {
                     removeF10SyntaxPair(input, pair, anchor);
+                    return;
+                }
+                if (event.shiftKey && event.button === 0) {
+                    const raw = input.value || '';
+                    const pairText = raw.slice(pair.start, pair.end);
+                    f10FormatterAnchor = {
+                        ...anchor,
+                        input,
+                        start: pair.contentStart,
+                        end: pair.contentEnd,
+                        rawText: raw.slice(pair.contentStart, pair.contentEnd),
+                        syntaxBaseStart: pair.contentStart,
+                        syntaxBaseEnd: pair.contentEnd,
+                        selectedSyntaxRange: { ...pair, rawText: pairText },
+                        replaceSyntaxWrapper: true,
+                        visibleStart: findVisibleOffsetFromRaw(raw, pair.contentStart),
+                        visibleEnd: findVisibleOffsetFromRaw(raw, pair.contentEnd),
+                        previewRange: getPreviewRangeForRawSelection(input, pair.contentStart, pair.contentEnd)
+                    };
+                    updateF10ActiveIndicator();
+                    openQuickFormatterFromF10Selection();
                     return;
                 }
                 const isSelected = anchor.selectedSyntaxRange &&
@@ -1696,6 +1717,7 @@ function openQuickFormatterFromF10Selection() {
         start: f10FormatterAnchor.start,
         end: f10FormatterAnchor.end,
         selectedSyntaxRange: f10FormatterAnchor.selectedSyntaxRange || null,
+        replaceSyntaxWrapper: f10FormatterAnchor.replaceSyntaxWrapper === true,
         noRefocus: true
     });
     return true;
@@ -13698,6 +13720,17 @@ function updateSelectionStats(inputElement) {
     }
 }
 
+function getQuickFormatterSyntaxReplacement(input) {
+    if (!quickFormatterSelection?.replaceSyntaxWrapper) return null;
+    const pair = quickFormatterSelection.selectedSyntaxRange;
+    if (!pair || input.value.substring(pair.start, pair.end) !== pair.rawText) {
+        showToast('The syntax changed before it could be replaced. Select it again.', 'warning');
+        closeQuickFormatter();
+        return false;
+    }
+    return { start: pair.start, end: pair.end };
+}
+
 function closeQuickFormatter() {
     const formatter = document.getElementById('quickFormatter');
     formatter.style.display = 'none';
@@ -13890,17 +13923,21 @@ function applyQuickFormat(prefix, suffix, event) {
     const end = quickFormatterSelection.end;
     const selectedText = input.value.substring(start, end);
     const shouldRefocus = !quickFormatterSelection.noRefocus;
+    const syntaxReplacement = getQuickFormatterSyntaxReplacement(input);
+    if (syntaxReplacement === false) return;
     const unwrappedText = quickFormatterSelection.selectedSyntaxRange && prefix && suffix &&
         selectedText.startsWith(prefix) && selectedText.endsWith(suffix) &&
         selectedText.length >= prefix.length + suffix.length
         ? selectedText.slice(prefix.length, selectedText.length - suffix.length)
         : null;
     const replacementText = unwrappedText !== null ? unwrappedText : prefix + selectedText + suffix;
+    const replaceStart = syntaxReplacement ? syntaxReplacement.start : start;
+    const replaceEnd = syntaxReplacement ? syntaxReplacement.end : end;
 
     // Insert the markdown syntax
-    const newText = input.value.substring(0, start) +
+    const newText = input.value.substring(0, replaceStart) +
         replacementText +
-        input.value.substring(end);
+        input.value.substring(replaceEnd);
 
     input.value = newText;
 
@@ -13909,7 +13946,7 @@ function applyQuickFormat(prefix, suffix, event) {
     input.dispatchEvent(changeEvent);
 
     // Set cursor position after the inserted text
-    const newCursorPos = start + replacementText.length;
+    const newCursorPos = replaceStart + replacementText.length;
     input.setSelectionRange(newCursorPos, newCursorPos);
     if (shouldRefocus) {
         input.focus();
@@ -14989,6 +15026,10 @@ function applyMultipleFormats(lastPrefix, lastSuffix) {
     if (!quickFormatterTarget) return;
 
     const input = quickFormatterTarget;
+    const syntaxReplacement = quickFormatterSelection.isContentEditable
+        ? null
+        : getQuickFormatterSyntaxReplacement(input);
+    if (syntaxReplacement === false) return;
 
     // Check if the last clicked format is already in selectedFormats
     const lastFormatKey = `${lastPrefix}|${lastSuffix}`;
@@ -15050,16 +15091,18 @@ function applyMultipleFormats(lastPrefix, lastSuffix) {
     }
 
     // Handle input/textarea (legacy mode)
-    const start = quickFormatterSelection.start;
-    const end = quickFormatterSelection.end;
-    let rawSelectedText = input.value.substring(start, end);
+    const selectionStart = quickFormatterSelection.start;
+    const selectionEnd = quickFormatterSelection.end;
+    const replaceStart = syntaxReplacement ? syntaxReplacement.start : selectionStart;
+    const replaceEnd = syntaxReplacement ? syntaxReplacement.end : selectionEnd;
+    let rawSelectedText = input.value.substring(selectionStart, selectionEnd);
     let selectedText = applySelectedCaseToText(rawSelectedText);
     const shouldRefocus = !quickFormatterSelection.noRefocus;
 
     // Insert the markdown syntax
-    const newText = input.value.substring(0, start) +
+    const newText = input.value.substring(0, replaceStart) +
         allPrefixes + selectedText + allSuffixes +
-        input.value.substring(end);
+        input.value.substring(replaceEnd);
 
     input.value = newText;
 
@@ -15068,7 +15111,7 @@ function applyMultipleFormats(lastPrefix, lastSuffix) {
     input.dispatchEvent(changeEvent);
 
     // Set cursor position after the inserted text
-    const newCursorPos = start + allPrefixes.length + selectedText.length + allSuffixes.length;
+    const newCursorPos = replaceStart + allPrefixes.length + selectedText.length + allSuffixes.length;
     input.setSelectionRange(newCursorPos, newCursorPos);
     if (shouldRefocus) {
         input.focus();
