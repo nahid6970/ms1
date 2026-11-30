@@ -24531,13 +24531,13 @@ Always wrap your **entire response** in a single markdown code block.`;
                         </div>
                         <div style="display:grid;grid-template-columns:repeat(3,28px);gap:4px;flex:0 0 92px;align-items:center;justify-content:end;">
                             ${c.isHead ? '' : `
-                            <button class="git-commit-action git-commit-diff" onclick="openGitDiffModal('${c.hash}~1','${c.hash}')" title="Preview changes introduced by this commit in the workspace folder" aria-label="Preview changes introduced by this commit" style="background:none;border:1px solid rgba(56,189,248,.42);color:#7dd3fc;transition:all .16s;" onmouseenter="this.style.backgroundColor='rgba(56,189,248,0.14)'" onmouseleave="this.style.backgroundColor='transparent'">
+                            <button class="git-commit-action git-commit-diff" data-tooltip="View diff" onclick="openGitDiffModal('${c.hash}~1','${c.hash}')" aria-label="View commit diff" style="background:none;border:1px solid rgba(56,189,248,.42);color:#7dd3fc;transition:all .16s;" onmouseenter="this.style.backgroundColor='rgba(56,189,248,0.14)'" onmouseleave="this.style.backgroundColor='transparent'">
                                 <svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/><path d="M19 4v4m-2-2h4"/></svg>
                             </button>
-                            <button class="git-checkout-btn git-commit-action git-commit-checkout" onclick="checkoutCommit('${c.hash}')" title="Check out this commit in detached HEAD state" aria-label="Check out this commit in detached HEAD state">
+                            <button class="git-checkout-btn git-commit-action git-commit-checkout" data-tooltip="Check out commit" onclick="checkoutCommit('${c.hash}')" aria-label="Check out commit">
                                 <svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="3" r="2.25"/><circle cx="6" cy="21" r="2.25"/><circle cx="18" cy="6" r="2.25"/><path d="M6 5.25v13.5"/><path d="M6 9a9 9 0 0 0 9 9h.75"/></svg>
                             </button>
-                            <button class="git-restore-snapshot-btn git-commit-action git-commit-restore" onclick="restoreWorkspaceFolderToCommit('${c.hash}')" title="Restore this workspace folder to this commit. Overwrites staged and unstaged changes, and removes untracked files." aria-label="Restore this workspace folder to this commit">
+                            <button class="git-restore-snapshot-btn git-commit-action git-commit-restore" data-tooltip="Restore files to commit" onclick="restoreWorkspaceFolderToCommit('${c.hash}')" aria-label="Restore files to this commit">
                                 <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7v5h5"/><path d="M4.6 15a8 8 0 1 0 .5-8.5L3 12"/><path d="M12 7v5l3 2"/></svg>
                             </button>
                             `}
@@ -24549,9 +24549,59 @@ Always wrap your **entire response** in a single markdown code block.`;
                         <button onclick="returnToLatest()" style="background:#a78bfa; border:none; color:white; cursor:pointer; font-size:0.72rem; padding:3px 10px; border-radius:4px; white-space:nowrap;">↩ Return to latest</button>
                     </div>
                 `;
+                initGitCommitActionTooltips();
             } catch (e) {
                 el.innerHTML = `<div style="padding:10px 14px;color:#ef4444;font-size:0.8rem;">Error loading commits.</div>`;
             }
+        }
+
+        function initGitCommitActionTooltips() {
+            let tooltip = document.getElementById('git-commit-action-tooltip');
+            if (!tooltip) {
+                tooltip = document.createElement('div');
+                tooltip.id = 'git-commit-action-tooltip';
+                tooltip.setAttribute('role', 'tooltip');
+                tooltip.style.cssText = 'display:none;position:fixed;z-index:5000;max-width:min(260px,calc(100vw - 16px));box-sizing:border-box;padding:6px 9px;border:1px solid rgba(148,163,184,.3);border-radius:6px;background:#0b1019;color:#e2e8f0;box-shadow:0 8px 22px rgba(0,0,0,.38);font:600 11px/1.25 Inter,system-ui,sans-serif;white-space:nowrap;pointer-events:none;';
+                document.body.appendChild(tooltip);
+            }
+            if (document.documentElement.dataset.gitCommitTooltipsBound) return;
+            document.documentElement.dataset.gitCommitTooltipsBound = 'true';
+
+            let activeButton = null;
+            const hide = () => {
+                tooltip.style.display = 'none';
+                activeButton?.removeAttribute('aria-describedby');
+                activeButton = null;
+            };
+            const show = button => {
+                activeButton = button;
+                tooltip.textContent = button.dataset.tooltip || '';
+                tooltip.style.display = 'block';
+                button.setAttribute('aria-describedby', tooltip.id);
+                const rect = button.getBoundingClientRect();
+                const tipRect = tooltip.getBoundingClientRect();
+                const left = Math.max(8, Math.min(rect.left + (rect.width - tipRect.width) / 2, window.innerWidth - tipRect.width - 8));
+                const above = rect.top - tipRect.height - 7 >= 8;
+                tooltip.style.left = `${left}px`;
+                tooltip.style.top = `${above ? rect.top - tipRect.height - 7 : Math.max(8, Math.min(window.innerHeight - tipRect.height - 8, rect.bottom + 7))}px`;
+            };
+
+            document.addEventListener('mouseover', event => {
+                const button = event.target instanceof Element ? event.target.closest('.git-commit-action[data-tooltip]') : null;
+                if (button && button !== activeButton) show(button);
+            });
+            document.addEventListener('mouseout', event => {
+                const button = event.target instanceof Element ? event.target.closest('.git-commit-action[data-tooltip]') : null;
+                if (button && !button.contains(event.relatedTarget) && button === activeButton) hide();
+            });
+            document.addEventListener('focusin', event => {
+                const button = event.target instanceof Element ? event.target.closest('.git-commit-action[data-tooltip]') : null;
+                if (button) show(button);
+            });
+            document.addEventListener('focusout', event => {
+                if (event.target === activeButton) hide();
+            });
+            window.addEventListener('scroll', hide, true);
         }
 
         let branchPanelOpen = false;

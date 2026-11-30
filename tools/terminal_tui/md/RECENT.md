@@ -3,6 +3,10 @@
 All sessions recorded here — no archiving, full history in one place.
 Read this file only when relevant to the current task. When reading, reference the last 5 sessions max.
 
+## [2026-11-30] - Restyle Past Commit Action Tooltips
+
+- Replace long native action titles with short, styled viewport-positioned tooltips for diff, checkout, and restore controls.
+
 ## [2026-11-30] - Simplify Current Commit Row
 
 - Mark the current commit with a dot after its message and remove its rename and push controls while retaining aligned action columns for older commits.
