@@ -3,7 +3,7 @@
 ## [2026-11-30] - Preserve Caret Position Through Cell Reflow
 
 **What Changed:**
-- Cell clicks now anchor the caret to nearby text in the edit layout instead of relying only on raw character offsets.
+- Cell clicks now anchor the caret to nearby text and its occurrence order in the edit layout instead of relying only on raw character offsets. Repeated words in lower table rows no longer resolve to an earlier match.
 - Entry and exit from edit mode adjust the cell and table scroll areas to keep the caret at the same screen position when tables or large cells reflow.
 - Scroll offsets remain the fallback when the surrounding text cannot be matched.
 

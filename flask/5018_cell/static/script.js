@@ -68,12 +68,12 @@ function initializeApp() {
     document.addEventListener('keyup', handleKeyboardShortcutKeyUp, true);
     document.addEventListener('paste', handleF3SelectionPaste, true);
 
-    const rememberActiveCellCaret = () => {
+    const rememberActiveCellCaret = (includeOccurrence = false) => {
         const activePreview = document.activeElement;
         if (!activePreview?.classList?.contains('markdown-preview') || !activePreview.classList.contains('editing')) return;
         const selection = window.getSelection();
         if (!selection?.focusNode || !activePreview.contains(selection.focusNode)) return;
-        const anchor = captureTextCaretAnchor(activePreview, selection.focusNode, selection.focusOffset);
+        const anchor = captureTextCaretAnchor(activePreview, selection.focusNode, selection.focusOffset, includeOccurrence);
         if (anchor) activePreview._lastCaretAnchor = anchor;
     };
     document.addEventListener('selectionchange', () => requestAnimationFrame(rememberActiveCellCaret));
@@ -83,7 +83,7 @@ function initializeApp() {
         if (activePreview?.classList?.contains('markdown-preview') &&
             activePreview.classList.contains('editing') &&
             !activePreview.contains(event.target)) {
-            rememberActiveCellCaret();
+            rememberActiveCellCaret(true);
         }
     }, true);
 
@@ -4447,7 +4447,18 @@ function calculateVisibleToRawMap(rawInput) {
     return map;
 }
 
-function captureTextCaretAnchor(root, node, offset) {
+function getCaretMatchableTextNodes(root) {
+    const textNodes = [];
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    let node;
+    while ((node = walker.nextNode())) {
+        if (node.parentElement?.closest('.syn-marker, .raw-math-hidden, .rendered-math-only')) continue;
+        textNodes.push(node);
+    }
+    return textNodes;
+}
+
+function captureTextCaretAnchor(root, node, offset, includeOccurrence = true) {
     if (!root || !node || !root.contains(node) || node.nodeType !== Node.TEXT_NODE) return null;
 
     const text = node.textContent || '';
@@ -4456,24 +4467,72 @@ function captureTextCaretAnchor(root, node, offset) {
     range.setStart(node, caretOffset);
     range.collapse(true);
     const rect = range.getBoundingClientRect();
-    return {
+    const anchor = {
         text,
         offset: caretOffset,
         rawOffset: extractRawTextBeforeCaret(root, range).length,
         clientX: rect.left,
-        clientY: rect.top
+        clientY: rect.top,
+        sourceNode: node
     };
+
+    // Remember the clicked word's ordinal in cell text order. Large tables can
+    // repeat the same word, so choosing the nearest raw offset may select an
+    // earlier row after the rendered table is rebuilt.
+    const tokenPattern = /[A-Za-z0-9\u0980-\u09FF]+/g;
+    let caretToken = null;
+    for (const match of text.matchAll(tokenPattern)) {
+        const tokenEnd = match.index + match[0].length;
+        if (caretOffset >= match.index && caretOffset <= tokenEnd) {
+            caretToken = { text: match[0], start: match.index, offset: caretOffset - match.index };
+            break;
+        }
+    }
+    if (caretToken) {
+        anchor.token = caretToken.text;
+        anchor.tokenOffset = caretToken.offset;
+        anchor.tokenStart = caretToken.start;
+        if (includeOccurrence) addCaretTokenOccurrence(root, anchor);
+    }
+    return anchor;
+}
+
+function addCaretTokenOccurrence(root, anchor) {
+    if (!root || !anchor?.token || !anchor.sourceNode || !root.contains(anchor.sourceNode)) return anchor;
+    let occurrence = 0;
+    const tokenPattern = /[A-Za-z0-9\u0980-\u09FF]+/g;
+    for (const textNode of getCaretMatchableTextNodes(root)) {
+        for (const match of textNode.textContent.matchAll(tokenPattern)) {
+            if (match[0] !== anchor.token) continue;
+            if (textNode === anchor.sourceNode && match.index === anchor.tokenStart) {
+                anchor.tokenOccurrence = occurrence;
+                return anchor;
+            }
+            occurrence++;
+        }
+    }
+    return anchor;
 }
 
 function findTextCaretRange(root, anchor, approximateRawOffset = 0) {
     if (!root || !anchor || !anchor.text) return null;
 
-    const textNodes = [];
-    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-    let node;
-    while ((node = walker.nextNode())) {
-        if (node.parentElement?.closest('.syn-marker, .raw-math-hidden, .rendered-math-only')) continue;
-        textNodes.push(node);
+    const textNodes = getCaretMatchableTextNodes(root);
+    if (anchor.token && Number.isInteger(anchor.tokenOccurrence)) {
+        let occurrence = 0;
+        const tokenPattern = /[A-Za-z0-9\u0980-\u09FF]+/g;
+        for (const textNode of textNodes) {
+            for (const match of textNode.textContent.matchAll(tokenPattern)) {
+                if (match[0] !== anchor.token) continue;
+                if (occurrence === anchor.tokenOccurrence) {
+                    const range = document.createRange();
+                    range.setStart(textNode, match.index + Math.min(anchor.tokenOffset || 0, match[0].length));
+                    range.collapse(true);
+                    return range;
+                }
+                occurrence++;
+            }
+        }
     }
 
     const maxRadius = Math.min(24, anchor.text.length);
@@ -5681,7 +5740,10 @@ function applyMarkdownFormatting(rowIndex, colIndex, value, inputElement = null)
                 preview.contains(selectionBeforeBlur.focusNode)
                 ? captureTextCaretAnchor(preview, selectionBeforeBlur.focusNode, selectionBeforeBlur.focusOffset)
                 : null;
-            const caretAnchorBeforeBlur = liveCaretAnchor || preview._lastCaretAnchor || null;
+            const cachedCaretAnchor = preview._lastCaretAnchor || null;
+            const caretAnchorBeforeBlur = liveCaretAnchor ||
+                (cachedCaretAnchor && addCaretTokenOccurrence(preview, cachedCaretAnchor)) ||
+                cachedCaretAnchor;
 
             preview.classList.remove('editing');
             const newRawValue = extractRawText(preview);

@@ -63,7 +63,7 @@ Empty lines (consecutive `<br>` tags) are not clickable by default. We insert ze
 *   **Data Extraction:** `extractRawText()` strips all ZWS before saving.
 
 ### Scroll Prevention
-The rendered preview and edit layout can have very different heights, especially for tables. To keep the text being edited in view, the app captures nearby text and the caret's screen position before re-rendering, finds the same text in the new layout, then adjusts the cell's own scroll area and the table viewport to keep the caret at that screen position. If text matching is unavailable, it falls back to the saved scroll offsets. Focus uses `focus({ preventScroll: true })`, and `.markdown-preview` has `scroll-margin: 0` to avoid browser focus scrolling.
+The rendered preview and edit layout can have very different heights, especially for tables. To keep the text being edited in view, the app captures nearby text, the caret's screen position, and the word's occurrence order before re-rendering. It finds that same occurrence in the new layout, then adjusts the cell's own scroll area and the table viewport to keep the caret at that screen position. If text matching is unavailable, it falls back to the saved scroll offsets. Focus uses `focus({ preventScroll: true })`, and `.markdown-preview` has `scroll-margin: 0` to avoid browser focus scrolling.
 
 ## Implementation Details (`static/script.js`)
 
@@ -73,7 +73,7 @@ The rendered preview and edit layout can have very different heights, especially
 | `highlightSyntax(text)` | Highlighting engine that injects `.syn-marker` spans and handles empty lines. |
 | `extractRawText(element)` | DOM-to-String converter for raw markdown extraction (strips ZWS). |
 | `handlePreviewMouseDown`| Maps a click to the matching text in edit mode and keeps the caret at the click's screen position after reflow. |
-| `captureTextCaretAnchor` / `findTextCaretRange` | Match nearby text before and after re-rendering to preserve the caret's screen position. |
+| `captureTextCaretAnchor` / `findTextCaretRange` | Match nearby text and its occurrence order before and after re-rendering to preserve the caret's screen position, including repeated words in tables. |
 | `keepCaretAtScreenPoint` | Adjusts the cell and table scroll areas after layout changes. |
 | `getCaretCharacterOffset` | Gets cursor position as character count (used on blur). |
 | `setCaretPosition` | Sets cursor position by character offset (ZWS-aware). |

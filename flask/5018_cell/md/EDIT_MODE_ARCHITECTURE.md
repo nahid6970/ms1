@@ -75,7 +75,7 @@ editor.addEventListener('focus', () => {
 When user clicks to edit:
 1. Add `.editing` class (optional visual feedback)
 2. Replace innerHTML with `highlightSyntax()` output
-3. Match nearby clicked text in the edit DOM and position the caret there
+3. Match nearby clicked text in the edit DOM, using its occurrence order when words repeat, and position the caret there
 4. After the table or cell reflows, adjust the nearest scroll container to keep the caret at its original screen position
 
 ### 3. Blur Event: Switch to Preview Mode
@@ -94,7 +94,7 @@ When user clicks away:
 1. Extract raw markdown from the styled HTML
 2. Update data model
 3. Re-render as full preview
-4. Match the caret's surrounding text in the preview and keep it at the same screen position when possible
+4. Match the caret's surrounding text and occurrence in the preview, then keep it at the same screen position when possible
 5. Save to backend
 
 ### 4. Input Event: Sync and Conditional Structural Re-highlighting
