@@ -1792,7 +1792,7 @@ class MainWindow(QMainWindow):
             base_dir = GitWorker.get_git_root(current_dir)
             full_path = os.path.normpath(os.path.join(base_dir, rel_path))
             
-            script_path = r"C:\@delta\ms1\scripts\run\editor_chooser.py"
+            script_path = r"C:\Users\nahid\delta\ms1\Runner\editor_chooser.py"
             
             try:
                 # Use Popen to not block the GUI
