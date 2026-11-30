@@ -75,6 +75,7 @@ When the mouse is over rendered cell text and the cell is not being edited:
 - The F3 selection indicator shows the selected source range in brackets, with nearby Markdown syntax visible; hover it for the raw Markdown context.
 - When the selection is inside a supported Markdown format, link, or configured custom syntax, click either revealed syntax marker in the cell to include the whole wrapped span; click it again to restore the text-only selection. Applying that same format to the included span removes its wrapper.
 - Nested syntax markers are stacked by wrapper depth so each pair remains visible and clickable.
+- Syntax marker controls are aligned to their matching rendered text when raw syntax offsets do not line up with the preview.
 - Hold **Alt** and left-click a revealed syntax marker to remove that wrapper while keeping its text. A normal click still includes or excludes the wrapper from the selection.
 - Hold **F3** for 400 ms or longer to open the Quick Formatter for the marked span.
 - The old **F10** hover-selection shortcut has been replaced by the outside-edit **F3** selection flow.
