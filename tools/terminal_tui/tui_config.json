@@ -1291,7 +1291,9 @@
         "accentColor": "#2563eb"
       },
       "bookmarks": [],
-      "gitRemote": "https://github.com/nahid6970/myrss.git"
+      "gitRemote": "",
+      "androidPath": "",
+      "hideGitInit": false
     },
     {
       "name": "Vplus",
