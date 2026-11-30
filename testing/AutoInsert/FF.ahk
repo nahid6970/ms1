@@ -27,7 +27,7 @@ OpenWithEditor() {
         
         if (FilePaths != "") {
             ; Call editor_chooser.py with all file paths
-            Run('python "C:\@delta\ms1\scripts\run\editor_chooser.py" ' . FilePaths)
+            Run('python "C:\Users\nahid\delta\ms1\Runner\editor_chooser.py" ' . FilePaths)
         }
     } else {
         MsgBox("No valid file path found.")
