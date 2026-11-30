@@ -1336,26 +1336,6 @@
       "bookmarks": []
     },
     {
-      "name": "GoogleMeet",
-      "path": "C:\\@delta\\ms1\\test_project\\my-first-extension\\convex_extensions_manager\\GoogleMeet",
-      "category": "",
-      "pinned": false,
-      "theme": {
-        "background": "#000000",
-        "foreground": "#d1d5db",
-        "cursor": "#3b82f6",
-        "scrollbarColor": "#475569",
-        "scrollbarIdleColor": "#2d3748"
-      },
-      "cardTheme": {
-        "bgColor": "#161c26",
-        "textColor": "#f1f5f9",
-        "pathColor": "#94a3b8",
-        "accentColor": "#2563eb"
-      },
-      "bookmarks": []
-    },
-    {
       "name": "SSH Manager",
       "path": "C:\\Users\\nahid\\sshmgr",
       "category": "",
@@ -1657,6 +1637,27 @@
       "path": "C:\\@delta\\db\\5018_cell",
       "androidPath": "",
       "category": "",
+      "pinned": false,
+      "theme": {
+        "background": "#000000",
+        "foreground": "#d1d5db",
+        "cursor": "#3b82f6",
+        "scrollbarColor": "#475569",
+        "scrollbarIdleColor": "#2d3748"
+      },
+      "cardTheme": {
+        "bgColor": "#161c26",
+        "textColor": "#f1f5f9",
+        "pathColor": "#94a3b8",
+        "accentColor": "#2563eb"
+      },
+      "bookmarks": []
+    },
+    {
+      "name": "Google Meet",
+      "path": "C:\\Users\\nahid\\delta\\extension\\GoogleMeet",
+      "androidPath": "",
+      "category": "extension",
       "pinned": false,
       "theme": {
         "background": "#000000",
