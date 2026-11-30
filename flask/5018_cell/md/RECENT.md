@@ -1,5 +1,23 @@
 # Recent Development Log
 
+## [2026-11-30] - Preserve Caret Position Through Cell Reflow
+
+**What Changed:**
+- Cell clicks now anchor the caret to nearby text in the edit layout instead of relying only on raw character offsets.
+- Entry and exit from edit mode adjust the cell and table scroll areas to keep the caret at the same screen position when tables or large cells reflow.
+- Scroll offsets remain the fallback when the surrounding text cannot be matched.
+
+**Files Modified:**
+- `static/script.js` — text-context caret matching and scroll compensation
+- `md/KEYBOARD_SHORTCUTS.md` — documented click-to-edit positioning
+- `md/WYSIWYG_EDIT_MODE.md` — documented scroll anchoring behavior
+- `md/EDIT_MODE_ARCHITECTURE.md` — documented caret anchoring in the edit lifecycle
+
+**Verification:**
+- `git diff --check` passed; browser verification was not performed.
+
+---
+
 ## [2026-11-21 21:12] - Proposal Review Preview Height and Action Icons
 
 **What We Accomplished:**

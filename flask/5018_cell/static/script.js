@@ -4428,6 +4428,103 @@ function calculateVisibleToRawMap(rawInput) {
     return map;
 }
 
+function captureTextCaretAnchor(root, node, offset) {
+    if (!root || !node || !root.contains(node) || node.nodeType !== Node.TEXT_NODE) return null;
+
+    const text = node.textContent || '';
+    const caretOffset = Math.max(0, Math.min(offset, text.length));
+    const range = document.createRange();
+    range.setStart(node, caretOffset);
+    range.collapse(true);
+    const rect = range.getBoundingClientRect();
+    return {
+        text,
+        offset: caretOffset,
+        rawOffset: extractRawTextBeforeCaret(root, range).length,
+        clientX: rect.left,
+        clientY: rect.top
+    };
+}
+
+function findTextCaretRange(root, anchor, approximateRawOffset = 0) {
+    if (!root || !anchor || !anchor.text) return null;
+
+    const textNodes = [];
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    let node;
+    while ((node = walker.nextNode())) {
+        if (node.parentElement?.closest('.syn-marker, .raw-math-hidden, .rendered-math-only')) continue;
+        textNodes.push(node);
+    }
+
+    const maxRadius = Math.min(24, anchor.text.length);
+    for (let radius = maxRadius; radius >= 2; radius--) {
+        const contextStart = Math.max(0, anchor.offset - radius);
+        const contextEnd = Math.min(anchor.text.length, anchor.offset + radius);
+        const beforeCaret = anchor.text.slice(contextStart, anchor.offset);
+        const context = anchor.text.slice(contextStart, contextEnd);
+        if (!context) continue;
+
+        let bestRange = null;
+        let bestDistance = Infinity;
+        for (const textNode of textNodes) {
+            const nodeText = textNode.textContent || '';
+            let searchFrom = 0;
+            while (searchFrom <= nodeText.length - context.length) {
+                const match = nodeText.indexOf(context, searchFrom);
+                if (match === -1) break;
+
+                const range = document.createRange();
+                range.setStart(textNode, match + beforeCaret.length);
+                range.collapse(true);
+                const rawOffset = extractRawTextBeforeCaret(root, range).length;
+                const distance = Math.abs(rawOffset - approximateRawOffset);
+                if (distance < bestDistance) {
+                    bestRange = range;
+                    bestDistance = distance;
+                }
+                searchFrom = match + 1;
+            }
+        }
+        if (bestRange) return bestRange;
+    }
+
+    return null;
+}
+
+function setCaretFromTextAnchor(root, anchor, approximateRawOffset = 0) {
+    const range = findTextCaretRange(root, anchor, approximateRawOffset);
+    if (!range) return false;
+    const selection = window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+    return true;
+}
+
+function keepCaretAtScreenPoint(preview, tableContainer, readCaretPoint, targetX, targetY) {
+    const readPoint = () => {
+        const point = readCaretPoint();
+        return point && Number.isFinite(point.x) && Number.isFinite(point.y) ? point : null;
+    };
+    let point = readPoint();
+    if (!point) return false;
+
+    if (preview.scrollHeight > preview.clientHeight + 1) {
+        preview.scrollTop += point.y - targetY;
+    }
+    if (preview.scrollWidth > preview.clientWidth + 1) {
+        preview.scrollLeft += point.x - targetX;
+    }
+
+    point = readPoint();
+    if (!point) return false;
+    if (tableContainer) {
+        tableContainer.scrollTop += point.y - targetY;
+        tableContainer.scrollLeft += point.x - targetX;
+    }
+    return true;
+}
+
 function handlePreviewMouseDown(e) {
     // Only handle left clicks
     if (e.button !== 0) return;
@@ -4463,6 +4560,9 @@ function handlePreviewMouseDown(e) {
             range.setStart(pos.offsetNode, pos.offset);
         }
     }
+    const clickTextAnchor = range && range.startContainer.nodeType === Node.TEXT_NODE
+        ? captureTextCaretAnchor(preview, range.startContainer, range.startOffset)
+        : null;
 
     // Get the visible text position (from parsed HTML)
     let visibleOffset = 0;
@@ -4479,16 +4579,17 @@ function handlePreviewMouseDown(e) {
     // Strategy: Count how many markdown syntax characters exist before this visible position
     const rawInput = input.value;
 
-    // Use the robust mapping function to find the raw offset
+    // Use nearby rendered text as an anchor when possible. Table renderers can
+    // omit separators or rearrange line structure, so a character count alone
+    // may map the click to a different source location.
     const visibleToRawMap = calculateVisibleToRawMap(rawInput);
 
     // Get the raw offset for our visible offset
     let rawOffset = visibleToRawMap[visibleOffset];
     if (rawOffset === undefined) rawOffset = rawInput.length;
 
-    // Save scroll position
+    // Capture the clicked point before the preview becomes the edit view.
     const tableContainer = document.querySelector('.table-container');
-    const savedScrollLeft = tableContainer ? tableContainer.scrollLeft : 0;
     // Capture cell position before focus/reflow for fallback anchor
     const cellRectBefore = cell.getBoundingClientRect();
     const cellTopBefore = cellRectBefore.top;
@@ -4499,27 +4600,24 @@ function handlePreviewMouseDown(e) {
     // Wait for focus handler to complete, then set cursor position
     requestAnimationFrame(() => {
         console.log('Setting cursor to raw offset:', rawOffset);
-        setCaretPosition(preview, rawOffset);
+        if (!setCaretFromTextAnchor(preview, clickTextAnchor, rawOffset)) {
+            setCaretPosition(preview, rawOffset);
+        }
 
         // Nested requestAnimationFrame to let browser settle layout before measuring
         requestAnimationFrame(() => {
-            if (tableContainer) {
-                tableContainer.scrollLeft = savedScrollLeft;
-            }
-            const caretPos = getCaretClientPosition();
-            if (caretPos && caretPos.y > 0 && caretPos.y < window.innerHeight * 2) {
-                // Primary: put the caret back at the Y position where the user clicked
-                const drift = caretPos.y - e.clientY;
-                if (tableContainer && Math.abs(drift) > 1) {
-                    tableContainer.scrollTop += drift;
-                }
-            } else {
+            const keptAtPointer = keepCaretAtScreenPoint(
+                preview,
+                tableContainer,
+                getCaretClientPosition,
+                e.clientX,
+                e.clientY
+            );
+            if (!keptAtPointer && tableContainer) {
                 // Fallback: anchor the cell's top edge to where it was before the reflow
-                if (tableContainer) {
-                    const cellDrift = cell.getBoundingClientRect().top - cellTopBefore;
-                    if (Math.abs(cellDrift) > 1) {
-                        tableContainer.scrollTop += cellDrift;
-                    }
+                const cellDrift = cell.getBoundingClientRect().top - cellTopBefore;
+                if (Math.abs(cellDrift) > 1) {
+                    tableContainer.scrollTop += cellDrift;
                 }
             }
         });
@@ -5168,6 +5266,9 @@ function applyMarkdownFormatting(rowIndex, colIndex, value, inputElement = null)
 
     // NEW: Check if existing preview is being edited
     const existingPreview = cell.querySelector('.markdown-preview');
+    const existingPreviewScroll = existingPreview
+        ? { top: existingPreview.scrollTop, left: existingPreview.scrollLeft }
+        : { top: 0, left: 0 };
     const wasEditing = existingPreview && existingPreview.classList.contains('editing');
     const isFocused = existingPreview && document.activeElement === existingPreview;
 
@@ -5544,9 +5645,18 @@ function applyMarkdownFormatting(rowIndex, colIndex, value, inputElement = null)
                 return; // Keep edit mode active
             }
 
-            // Save cell screen position before re-render (used to anchor scroll after)
+            // Save both scroll surfaces before re-render: a large merged cell can
+            // scroll internally, while the table itself has a separate viewport.
             const tableContainerBlur = document.querySelector('.table-container');
-            const cellTopBeforeBlur = cell.getBoundingClientRect().top;
+            const tableScrollBeforeBlur = tableContainerBlur
+                ? { top: tableContainerBlur.scrollTop, left: tableContainerBlur.scrollLeft }
+                : null;
+            const previewScrollBeforeBlur = { top: preview.scrollTop, left: preview.scrollLeft };
+            const selectionBeforeBlur = window.getSelection();
+            const caretAnchorBeforeBlur = selectionBeforeBlur?.focusNode &&
+                preview.contains(selectionBeforeBlur.focusNode)
+                ? captureTextCaretAnchor(preview, selectionBeforeBlur.focusNode, selectionBeforeBlur.focusOffset)
+                : null;
 
             preview.classList.remove('editing');
             const newRawValue = extractRawText(preview);
@@ -5559,17 +5669,44 @@ function applyMarkdownFormatting(rowIndex, colIndex, value, inputElement = null)
             // Recalculate height normally (with scroll restore) so cell sizing is correct
             adjustCellHeightForMarkdown(cell);
 
-            // Scroll anchor: setTimeout(0) fires after all synchronous work and pending rAFs.
-            // adjustCellHeightForMarkdown restores scroll to the pre-call value, but the cell
-            // may have grown (tables re-expanded). We correct that drift here.
-            if (tableContainerBlur) {
-                setTimeout(() => {
-                    const drift = cell.getBoundingClientRect().top - cellTopBeforeBlur;
-                    if (Math.abs(drift) > 1) {
-                        tableContainerBlur.scrollTop += drift;
+            // Keep the caret at its pre-render screen position after the rendered
+            // table layout returns. Use old numeric offsets only if text matching
+            // cannot find the caret in the new preview.
+            const restoreBlurScroll = () => {
+                const livePreview = cell.querySelector('.markdown-preview');
+                let anchoredCaret = false;
+                if (livePreview) {
+                    const caretRange = findTextCaretRange(
+                        livePreview,
+                        caretAnchorBeforeBlur,
+                        caretAnchorBeforeBlur?.rawOffset || 0
+                    );
+                    if (caretRange && caretAnchorBeforeBlur) {
+                        anchoredCaret = keepCaretAtScreenPoint(
+                            livePreview,
+                            tableContainerBlur,
+                            () => {
+                                const rect = caretRange.getBoundingClientRect();
+                                return rect.height > 0 ? { x: rect.left, y: rect.top } : null;
+                            },
+                            caretAnchorBeforeBlur.clientX,
+                            caretAnchorBeforeBlur.clientY
+                        );
                     }
-                }, 0);
-            }
+                    if (!anchoredCaret) {
+                        livePreview.scrollTop = previewScrollBeforeBlur.top;
+                        livePreview.scrollLeft = previewScrollBeforeBlur.left;
+                    }
+                }
+                if (!anchoredCaret && tableContainerBlur && tableScrollBeforeBlur) {
+                    tableContainerBlur.scrollTop = tableScrollBeforeBlur.top;
+                    tableContainerBlur.scrollLeft = tableScrollBeforeBlur.left;
+                }
+            };
+            requestAnimationFrame(() => {
+                restoreBlurScroll();
+                requestAnimationFrame(restoreBlurScroll);
+            });
 
             // Re-draw connectors
             requestAnimationFrame(() => {
@@ -5646,6 +5783,16 @@ function applyMarkdownFormatting(rowIndex, colIndex, value, inputElement = null)
 
         cell.style.position = 'relative';
         cell.appendChild(preview);
+
+        // Re-rendering a large or merged cell must not reset its own scroll
+        // position. Restore after insertion and once more after layout settles.
+        const restorePreviewScroll = () => {
+            if (!preview.isConnected) return;
+            preview.scrollTop = existingPreviewScroll.top;
+            preview.scrollLeft = existingPreviewScroll.left;
+        };
+        restorePreviewScroll();
+        requestAnimationFrame(restorePreviewScroll);
 
         // NEW: Restore editing state if it was active
         if (wasEditing) {

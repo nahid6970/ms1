@@ -63,10 +63,7 @@ Empty lines (consecutive `<br>` tags) are not clickable by default. We insert ze
 *   **Data Extraction:** `extractRawText()` strips all ZWS before saving.
 
 ### Scroll Prevention
-When focusing a cell, the browser may scroll to bring it into view. We prevent this with:
-*   `focus({ preventScroll: true })`
-*   Save/restore of `tableContainer.scrollTop` and `scrollLeft`
-*   CSS `scroll-margin: 0` on `.markdown-preview`
+The rendered preview and edit layout can have very different heights, especially for tables. To keep the text being edited in view, the app captures nearby text and the caret's screen position before re-rendering, finds the same text in the new layout, then adjusts the cell's own scroll area and the table viewport to keep the caret at that screen position. If text matching is unavailable, it falls back to the saved scroll offsets. Focus uses `focus({ preventScroll: true })`, and `.markdown-preview` has `scroll-margin: 0` to avoid browser focus scrolling.
 
 ## Implementation Details (`static/script.js`)
 
@@ -75,7 +72,9 @@ When focusing a cell, the browser may scroll to bring it into view. We prevent t
 | `applyMarkdownFormatting` | Sets up the `contenteditable` environment and attaches event listeners. |
 | `highlightSyntax(text)` | Highlighting engine that injects `.syn-marker` spans and handles empty lines. |
 | `extractRawText(element)` | DOM-to-String converter for raw markdown extraction (strips ZWS). |
-| `handlePreviewMouseDown`| Maps a mouse click on HTML coordinates to a character offset for focusing. |
+| `handlePreviewMouseDown`| Maps a click to the matching text in edit mode and keeps the caret at the click's screen position after reflow. |
+| `captureTextCaretAnchor` / `findTextCaretRange` | Match nearby text before and after re-rendering to preserve the caret's screen position. |
+| `keepCaretAtScreenPoint` | Adjusts the cell and table scroll areas after layout changes. |
 | `getCaretCharacterOffset` | Gets cursor position as character count (used on blur). |
 | `setCaretPosition` | Sets cursor position by character offset (ZWS-aware). |
 
@@ -83,8 +82,8 @@ When focusing a cell, the browser may scroll to bring it into view. We prevent t
 
 | Event | Behavior |
 | :--- | :--- |
-| `focus` | Switches to `highlightSyntax()` rendering, preserves scroll position. |
-| `blur` | Switches to `parseMarkdown()` rendering, saves data via `updateCell()`. |
+| `focus` | Switches to `highlightSyntax()` rendering and anchors the clicked caret on screen. |
+| `blur` | Switches to `parseMarkdown()` rendering, keeps the caret on screen when it can match the text, and saves via `updateCell()`. |
 | `input` | Syncs data to `tableData` and `saveData()`, adjusts cell height. Does NOT re-render. |
 | `keydown (Enter)` | Inserts `<br>` + ZWS, positions cursor correctly. |
 | `keydown (Backspace/Delete)` | Skips over ZWS to delete actual characters. |

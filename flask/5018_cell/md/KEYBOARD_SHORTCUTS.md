@@ -73,6 +73,7 @@ When the mouse is over rendered cell text and the cell is not being edited:
 - Use **Ctrl+Arrow** to expand the active F3 selection.
 - Use plain **Arrow** keys to move a collapsed selection. For a selected range, **Left** contracts its right edge and **Right** contracts its left edge. Shift does not expand the virtual F3 selection.
 - The F3 selection indicator shows the selected source range in brackets, with nearby Markdown syntax visible; hover it for the raw Markdown context.
+- When clicking rendered text to edit, the app matches nearby text in the edit layout and keeps the caret at the clicked screen position through table reflow. On exit, it keeps the caret in that screen position when the text can be matched.
 - When the selection is inside a supported Markdown format, link, or configured custom syntax, click either revealed syntax marker in the cell to include the whole wrapped span; click it again to restore the text-only selection. Applying that same format to the included span removes its wrapper.
 - Nested syntax markers are stacked by wrapper depth so each pair remains visible and clickable.
 - Syntax marker controls are aligned to their matching rendered text when raw syntax offsets do not line up with the preview.
