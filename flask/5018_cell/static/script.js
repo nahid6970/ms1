@@ -604,7 +604,7 @@ function updateF10ActiveIndicator() {
     if (!f10ActiveIndicator) {
         f10ActiveIndicator = document.createElement('div');
         f10ActiveIndicator.className = 'f10-active-indicator';
-        f10ActiveIndicator.title = 'F10 selection mode active';
+        f10ActiveIndicator.title = 'F3 selection mode active';
         document.body.appendChild(f10ActiveIndicator);
     }
 
@@ -620,7 +620,7 @@ function updateF10ActiveIndicator() {
     const before = source.slice(contextStart, start).replace(/\s+/g, ' ');
     const selected = selectedText.replace(/\s+/g, ' ');
     const after = source.slice(end, contextEnd).replace(/\s+/g, ' ');
-    const mode = f10FormatterAnchor.draftText !== undefined ? 'F10 draft' : 'F10';
+    const mode = f10FormatterAnchor.draftText !== undefined ? 'F3 draft' : 'F3';
     f10ActiveIndicator.textContent = `${mode} ${contextStart > 0 ? '…' : ''}${before}⟦${selected || 'cursor'}⟧${after}${contextEnd < source.length ? '…' : ''}`;
     f10ActiveIndicator.title = `Raw Markdown around selection:\n${source.slice(contextStart, contextEnd)}`;
 }
