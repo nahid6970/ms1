@@ -3,6 +3,10 @@
 All sessions recorded here — no archiving, full history in one place.
 Read this file only when relevant to the current task. When reading, reference the last 5 sessions max.
 
+## [2026-11-30] - Let Batch Commit File Lists Escape the Modal
+
+- Render the changed-file popover at the page overlay layer, sized to the available viewport space rather than the batch modal's scroll area.
+
 ## [2026-11-30] - Add Per-Workspace Diff Shortcut to GitHub Projects
 
 - Add an SVG diff button to each existing workspace row in the GitHub Projects modal and open that workspace's current changes in the diff viewer.

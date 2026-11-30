@@ -11932,6 +11932,7 @@ kiro-cli whoami --format json</code></pre>
 
         function renderGitHubBatchCommitItems() {
             const list = document.getElementById('github-batch-commit-list');
+            document.querySelectorAll('body > .github-batch-files-tooltip').forEach(tooltip => tooltip.remove());
             const groupingEnabled = localStorage.getItem('github-group-workspaces') === 'true';
             const renderItem = (item, index) => {
                 const locked = githubBatchCommitRunning || ['committing', 'done', 'push-failed'].includes(item.state);
@@ -12004,18 +12005,29 @@ kiro-cli whoami --format json</code></pre>
                 const trigger = heading.querySelector('.github-batch-files-trigger');
                 if (!tooltip || !trigger) return;
                 const show = () => {
-                    const listRect = list.getBoundingClientRect();
-                    const headingRect = heading.getBoundingClientRect();
-                    const belowSpace = Math.max(0, listRect.bottom - headingRect.bottom - 8);
-                    const aboveSpace = Math.max(0, headingRect.top - listRect.top - 8);
+                    if (tooltip.parentElement !== document.body) document.body.appendChild(tooltip);
+                    const triggerRect = trigger.getBoundingClientRect();
+                    const belowSpace = Math.max(0, window.innerHeight - triggerRect.bottom - 12);
+                    const aboveSpace = Math.max(0, triggerRect.top - 12);
                     const openAbove = aboveSpace > belowSpace;
                     const availableSpace = openAbove ? aboveSpace : belowSpace;
-                    tooltip.style.top = openAbove ? 'auto' : '100%';
-                    tooltip.style.bottom = openAbove ? '100%' : 'auto';
-                    tooltip.style.maxHeight = `${Math.max(48, Math.min(210, availableSpace))}px`;
+                    tooltip.style.position = 'fixed';
+                    tooltip.style.left = `${Math.max(8, Math.min(triggerRect.left, window.innerWidth - 280))}px`;
+                    tooltip.style.top = openAbove ? 'auto' : `${triggerRect.bottom + 5}px`;
+                    tooltip.style.bottom = openAbove ? `${Math.max(8, window.innerHeight - triggerRect.top + 5)}px` : 'auto';
+                    tooltip.style.maxWidth = 'min(480px, calc(100vw - 16px))';
+                    tooltip.style.maxHeight = `${Math.max(48, Math.min(420, availableSpace))}px`;
+                    tooltip.style.zIndex = '2000';
                     tooltip.style.display = 'block';
+                    const tooltipRect = tooltip.getBoundingClientRect();
+                    if (tooltipRect.right > window.innerWidth - 8) {
+                        tooltip.style.left = `${Math.max(8, window.innerWidth - tooltipRect.width - 8)}px`;
+                    }
                 };
-                const hide = () => { tooltip.style.display = 'none'; };
+                const hide = () => {
+                    tooltip.style.display = 'none';
+                    if (tooltip.parentElement === document.body) heading.appendChild(tooltip);
+                };
                 trigger.addEventListener('mouseenter', () => {
                     trigger.style.background = 'rgba(30,41,59,.95)';
                     trigger.style.borderColor = 'rgba(96,165,250,.65)';
@@ -12032,7 +12044,6 @@ kiro-cli whoami --format json</code></pre>
                 trigger.addEventListener('blur', hide);
                 tooltip.addEventListener('mouseenter', show);
                 tooltip.addEventListener('mouseleave', hide);
-                heading.addEventListener('mouseleave', hide);
             });
             list.querySelectorAll('.github-batch-commit-input').forEach(input => input.addEventListener('input', () => {
                 githubBatchCommitItems[Number(input.dataset.index)].message = input.value;
