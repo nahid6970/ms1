@@ -3,6 +3,10 @@
 All sessions recorded here — no archiving, full history in one place.
 Read this file only when relevant to the current task. When reading, reference the last 5 sessions max.
 
+## [2026-11-30] - Simplify Current Commit Row
+
+- Mark the current commit with a dot after its message and remove its rename and push controls while retaining aligned action columns for older commits.
+
 ## [2026-11-30] - Add Project Search to GitHub Projects Modal
 
 - Add a header search field that filters linked workspaces by project name, local path, or remote URL while preserving the full checked-project summary.

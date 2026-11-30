@@ -1526,6 +1526,24 @@
             transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.16s ease;
         }
 
+        .git-commit-action {
+            box-sizing: border-box;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 28px;
+            height: 26px;
+            min-width: 28px;
+            padding: 0;
+            border-radius: 6px;
+            cursor: pointer;
+            flex: none;
+        }
+
+        .git-commit-restore { grid-column: 3; }
+        .git-commit-diff { grid-column: 1; }
+        .git-commit-checkout { grid-column: 2; }
+
         .git-checkout-btn:hover {
             transform: translateY(-1px);
             border-color: rgba(196, 181, 253, 0.8);
@@ -1540,17 +1558,6 @@
         .git-current-commit-row {
             background: rgba(56, 189, 248, 0.075);
             box-shadow: inset 2px 0 #38bdf8;
-        }
-
-        .git-current-commit-badge {
-            flex: 0 0 auto;
-            padding: 2px 5px;
-            border: 1px solid rgba(56, 189, 248, 0.32);
-            border-radius: 4px;
-            background: rgba(56, 189, 248, 0.1);
-            color: #7dd3fc;
-            font: 600 0.59rem/1.2 sans-serif;
-            letter-spacing: 0.04em;
         }
 
         .git-restore-snapshot-btn {
@@ -24519,26 +24526,18 @@ Always wrap your **entire response** in a single markdown code block.`;
                         <span class="git-commit-hash" style="font-family:'Fira Code',monospace; font-size:0.7rem; color:#38bdf8; min-width:46px; flex-shrink:0;">${c.hash}</span>
                         <span title="${c.date}" style="font-family:'Fira Code',monospace; font-size:0.73rem; color:#a7b4c7; width:40px; min-width:40px; flex-shrink:0;">${c.date}</span>
                         <div style="flex:1; min-width:0; display:flex; align-items:center; gap:7px;" id="commit-msg-display-${c.hash}">
-                            <span style="font-size:0.78rem; color:var(--text-primary); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; display:block; flex:1; min-width:0;" title="${c.message}">${c.message}</span>
-                            ${c.isHead ? '<span class="git-current-commit-badge">CURRENT</span>' : ''}
+                            <span style="font-size:0.78rem;color:var(--text-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;${c.isHead ? 'flex:0 1 auto;max-width:100%;' : 'flex:1;'}min-width:0;" title="${c.message}">${c.message}</span>
+                            ${c.isHead ? '<span role="img" title="Current commit" aria-label="Current commit" style="width:7px;height:7px;flex:0 0 7px;border-radius:50%;background:#38bdf8;box-shadow:0 0 7px rgba(56,189,248,.65);"></span>' : ''}
                         </div>
-                        <div id="commit-edit-${c.hash}" style="display:none; flex:1; min-width:0; align-items:center;">
-                            <input id="commit-input-${c.hash}" type="text" value="${c.message.replace(/"/g,'&quot;')}" style="flex:1; background-color:var(--bg-main); border:1px solid var(--accent-color); border-radius:6px; padding:3px 8px; color:var(--text-primary); font-size:0.78rem; font-family:'Fira Code',monospace; outline:none; width:100%;" onkeydown="if(event.key==='Enter'){saveCommitRename('${c.hash}')} else if(event.key==='Escape'){cancelCommitEdit('${c.hash}')}">
-                        </div>
-                        <div style="display:flex; gap:4px; flex-shrink:0; align-items:center;">
-                            ${c.isHead ? `
-                            <button id="commit-edit-btn-${c.hash}" onclick="startCommitEdit('${c.hash}')" title="Rename this commit message" style="background:none; border:1px solid var(--border-color); color:var(--text-secondary); cursor:pointer; font-size:0.72rem; padding:2px 7px; border-radius:4px; transition: all 0.2s; white-space:nowrap;" onmouseenter="this.style.borderColor='var(--accent-color)';this.style.color='var(--accent-color)'" onmouseleave="this.style.borderColor='var(--border-color)';this.style.color='var(--text-secondary)'">✏️</button>
-                            <button id="commit-save-btn-${c.hash}" onclick="saveCommitRename('${c.hash}')" style="display:none; background:var(--accent-color); border:none; color:white; cursor:pointer; font-size:0.72rem; padding:2px 7px; border-radius:4px; white-space:nowrap;">✓</button>
-                            <button id="commit-cancel-btn-${c.hash}" onclick="cancelCommitEdit('${c.hash}')" style="display:none; background:none; border:1px solid var(--border-color); color:var(--text-secondary); cursor:pointer; font-size:0.72rem; padding:2px 7px; border-radius:4px; white-space:nowrap;">✕</button>
-                            <button onclick="pushCommits()" title="Push commits to remote" style="background:none; border:1px solid #22c55e; color:#22c55e; cursor:pointer; font-size:0.72rem; padding:2px 7px; border-radius:4px; transition: all 0.2s; white-space:nowrap;" onmouseenter="this.style.backgroundColor='rgba(34,197,94,0.15)'" onmouseleave="this.style.backgroundColor='transparent'">⬆</button>
-                            ` : `
-                            <button onclick="openGitDiffModal('${c.hash}~1','${c.hash}')" title="Preview changes introduced by this commit in the workspace folder" style="background:none; border:1px solid rgba(56,189,248,0.42); color:#7dd3fc; cursor:pointer; width:25px; height:25px; padding:0; border-radius:5px; display:inline-flex; align-items:center; justify-content:center; transition:all 0.16s;" onmouseenter="this.style.backgroundColor='rgba(56,189,248,0.14)'" onmouseleave="this.style.backgroundColor='transparent'">
+                        <div style="display:grid;grid-template-columns:repeat(3,28px);gap:4px;flex:0 0 92px;align-items:center;justify-content:end;">
+                            ${c.isHead ? '' : `
+                            <button class="git-commit-action git-commit-diff" onclick="openGitDiffModal('${c.hash}~1','${c.hash}')" title="Preview changes introduced by this commit in the workspace folder" aria-label="Preview changes introduced by this commit" style="background:none;border:1px solid rgba(56,189,248,.42);color:#7dd3fc;transition:all .16s;" onmouseenter="this.style.backgroundColor='rgba(56,189,248,0.14)'" onmouseleave="this.style.backgroundColor='transparent'">
                                 <svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/><path d="M19 4v4m-2-2h4"/></svg>
                             </button>
-                            <button class="git-checkout-btn" onclick="checkoutCommit('${c.hash}')" title="Check out this commit in detached HEAD state">
+                            <button class="git-checkout-btn git-commit-action git-commit-checkout" onclick="checkoutCommit('${c.hash}')" title="Check out this commit in detached HEAD state" aria-label="Check out this commit in detached HEAD state">
                                 <svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="3" r="2.25"/><circle cx="6" cy="21" r="2.25"/><circle cx="18" cy="6" r="2.25"/><path d="M6 5.25v13.5"/><path d="M6 9a9 9 0 0 0 9 9h.75"/></svg>
                             </button>
-                            <button class="git-restore-snapshot-btn" onclick="restoreWorkspaceFolderToCommit('${c.hash}')" title="Restore this workspace folder to this commit. Overwrites staged and unstaged changes, and removes untracked files.">
+                            <button class="git-restore-snapshot-btn git-commit-action git-commit-restore" onclick="restoreWorkspaceFolderToCommit('${c.hash}')" title="Restore this workspace folder to this commit. Overwrites staged and unstaged changes, and removes untracked files." aria-label="Restore this workspace folder to this commit">
                                 <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7v5h5"/><path d="M4.6 15a8 8 0 1 0 .5-8.5L3 12"/><path d="M12 7v5l3 2"/></svg>
                             </button>
                             `}
@@ -24552,99 +24551,6 @@ Always wrap your **entire response** in a single markdown code block.`;
                 `;
             } catch (e) {
                 el.innerHTML = `<div style="padding:10px 14px;color:#ef4444;font-size:0.8rem;">Error loading commits.</div>`;
-            }
-        }
-
-        function startCommitEdit(hash) {
-            document.getElementById(`commit-msg-display-${hash}`).style.display = 'none';
-            document.getElementById(`commit-edit-${hash}`).style.display = 'flex';
-            document.getElementById(`commit-edit-btn-${hash}`).style.display = 'none';
-            document.getElementById(`commit-save-btn-${hash}`).style.display = 'inline-block';
-            document.getElementById(`commit-cancel-btn-${hash}`).style.display = 'inline-block';
-            const input = document.getElementById(`commit-input-${hash}`);
-            input.focus();
-            input.select();
-        }
-
-        function cancelCommitEdit(hash) {
-            document.getElementById(`commit-msg-display-${hash}`).style.display = 'block';
-            document.getElementById(`commit-edit-${hash}`).style.display = 'none';
-            document.getElementById(`commit-edit-btn-${hash}`).style.display = 'inline-block';
-            document.getElementById(`commit-save-btn-${hash}`).style.display = 'none';
-            document.getElementById(`commit-cancel-btn-${hash}`).style.display = 'none';
-        }
-
-        async function saveCommitRename(hash) {
-            const input = document.getElementById(`commit-input-${hash}`);
-            const newMsg = input.value.trim();
-            if (!newMsg) return;
-
-            const saveBtn = document.getElementById(`commit-save-btn-${hash}`);
-            saveBtn.textContent = '...';
-            saveBtn.disabled = true;
-
-            try {
-                const res = await fetch(`/api/project/${encodeURIComponent(activeProject)}/git/commit/rename`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ commit_hash: hash, new_message: newMsg })
-                });
-                const data = await res.json();
-                if (!res.ok || data.error) {
-                    // Show error inline
-                    const row = document.getElementById(`commit-row-${hash}`);
-                    let errEl = row.querySelector('.commit-err-msg');
-                    if (!errEl) {
-                        errEl = document.createElement('div');
-                        errEl.className = 'commit-err-msg';
-                        errEl.style.cssText = 'color:#ef4444;font-size:0.72rem;padding:2px 0;';
-                        row.parentNode.insertBefore(errEl, row.nextSibling);
-                    }
-                    errEl.textContent = data.error || 'Failed to rename commit.';
-                    saveBtn.textContent = 'Save';
-                    saveBtn.disabled = false;
-                    return;
-                }
-                // Update display
-                const displaySpan = document.getElementById(`commit-msg-display-${hash}`).querySelector('span');
-                displaySpan.textContent = newMsg;
-                displaySpan.title = newMsg;
-                cancelCommitEdit(hash);
-                // Remove any old error
-                const row = document.getElementById(`commit-row-${hash}`);
-                const errEl = row.parentNode.querySelector('.commit-err-msg');
-                if (errEl) errEl.remove();
-            } catch (e) {
-                saveBtn.textContent = 'Save';
-                saveBtn.disabled = false;
-            }
-        }
-
-        async function pushCommits() {
-            const el = document.getElementById('git-past-commits');
-            const statusEl = document.getElementById('git-status-msg');
-
-            statusEl.style.color = 'var(--text-secondary)';
-            statusEl.innerText = 'Pushing commits...';
-
-            try {
-                const res = await fetch(`/api/project/${encodeURIComponent(activeProject)}/git/push`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' }
-                });
-                const data = await res.json();
-                if (!res.ok || data.error) {
-                    statusEl.style.color = '#ef4444';
-                    statusEl.innerText = `Push failed: ${data.error || 'Unknown error'}`;
-                } else {
-                    statusEl.style.color = '#22c55e';
-                    statusEl.innerText = 'Pushed successfully ✓';
-                    refreshPastCommits();
-                    updateStatsMonitor();
-                }
-            } catch (e) {
-                statusEl.style.color = '#ef4444';
-                statusEl.innerText = 'Connection error.';
             }
         }
 
