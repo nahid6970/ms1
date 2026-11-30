@@ -4228,7 +4228,21 @@ function getCustomSyntaxTemplate(syntax) {
 }
 
 
+let visibleToRawMapCache = { rawInput: null, customSyntaxKey: null, map: null };
+
 function calculateVisibleToRawMap(rawInput) {
+    const customSyntaxKey = typeof customColorSyntaxes !== 'undefined'
+        ? JSON.stringify(customColorSyntaxes.map(syntax => {
+            const { prefix, suffix } = getCustomSyntaxParts(syntax);
+            return [prefix, suffix];
+        }))
+        : '';
+    if (visibleToRawMapCache.rawInput === rawInput &&
+        visibleToRawMapCache.customSyntaxKey === customSyntaxKey &&
+        visibleToRawMapCache.map) {
+        return visibleToRawMapCache.map;
+    }
+
     const hiddenRanges = [];
 
     // Helper to add hidden range
@@ -4333,15 +4347,14 @@ function calculateVisibleToRawMap(rawInput) {
     let rawPos = 0;
     let visiblePos = 0;
 
+    let rangeIndex = 0;
     while (rawPos <= rawInput.length) {
-        let isHidden = false;
-        for (const range of mergedRanges) {
-            if (rawPos >= range.start && rawPos < range.end) {
-                isHidden = true;
-                break;
-            }
+        while (rangeIndex < mergedRanges.length && rawPos >= mergedRanges[rangeIndex].end) {
+            rangeIndex++;
         }
 
+        const isHidden = rangeIndex < mergedRanges.length &&
+            rawPos >= mergedRanges[rangeIndex].start && rawPos < mergedRanges[rangeIndex].end;
         if (!isHidden) {
             map[visiblePos] = rawPos;
             visiblePos++;
@@ -4349,6 +4362,7 @@ function calculateVisibleToRawMap(rawInput) {
         rawPos++;
     }
 
+    visibleToRawMapCache = { rawInput, customSyntaxKey, map };
     return map;
 }
 
@@ -17692,11 +17706,14 @@ function findVisibleOffsetFromRaw(rawInput, rawOffset) {
     // inside a hidden markdown marker, that can jump the range to the wrong
     // visible sentence. The first boundary at or after the raw offset is the
     // stable preview position for both selection endpoints.
-    for (let visible = 0; visible < map.length; visible++) {
-        if (map[visible] >= target) return visible;
+    let low = 0;
+    let high = map.length;
+    while (low < high) {
+        const middle = low + Math.floor((high - low) / 2);
+        if (map[middle] >= target) high = middle;
+        else low = middle + 1;
     }
-
-    return map.length;
+    return low;
 }
 
 function adjustCellHeightForMarkdown(cell, preserveScroll = true) {
