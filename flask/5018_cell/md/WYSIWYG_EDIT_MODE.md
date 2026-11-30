@@ -65,6 +65,9 @@ Empty lines (consecutive `<br>` tags) are not clickable by default. We insert ze
 ### Scroll Prevention
 The rendered preview and edit layout can have very different heights, especially for tables. To keep the text being edited in view, the app captures nearby text, the caret's screen position, and the word's occurrence order before re-rendering. It finds that same occurrence in the new layout, then adjusts the cell's own scroll area and the table viewport to keep the caret at that screen position. If text matching is unavailable, it falls back to the saved scroll offsets. Focus uses `focus({ preventScroll: true })`, and `.markdown-preview` has `scroll-margin: 0` to avoid browser focus scrolling.
 
+### Caret Visibility
+While editing, the caret uses a high-contrast magenta color and the word under it receives a translucent gold outline. The highlight is drawn in a separate, non-interactive overlay so it does not change the cell text or interfere with editing.
+
 ## Implementation Details (`static/script.js`)
 
 | Function | Description |
@@ -75,6 +78,7 @@ The rendered preview and edit layout can have very different heights, especially
 | `handlePreviewMouseDown`| Maps a click to the matching text in edit mode and keeps the caret at the click's screen position after reflow. |
 | `captureTextCaretAnchor` / `findTextCaretRange` | Match nearby text and its occurrence order before and after re-rendering to preserve the caret's screen position, including repeated words in tables. |
 | `keepCaretAtScreenPoint` | Adjusts the cell and table scroll areas after layout changes. |
+| `updateCaretWordHighlight` / `clearCaretWordHighlight` | Draw and remove the current-word overlay as the caret moves. |
 | `getCaretCharacterOffset` | Gets cursor position as character count (used on blur). |
 | `setCaretPosition` | Sets cursor position by character offset (ZWS-aware). |
 

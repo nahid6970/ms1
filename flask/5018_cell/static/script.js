@@ -75,6 +75,7 @@ function initializeApp() {
         if (!selection?.focusNode || !activePreview.contains(selection.focusNode)) return;
         const anchor = captureTextCaretAnchor(activePreview, selection.focusNode, selection.focusOffset, includeOccurrence);
         if (anchor) activePreview._lastCaretAnchor = anchor;
+        updateCaretWordHighlight(activePreview);
     };
     document.addEventListener('selectionchange', () => requestAnimationFrame(rememberActiveCellCaret));
     document.addEventListener('scroll', () => requestAnimationFrame(rememberActiveCellCaret), true);
@@ -4458,6 +4459,57 @@ function getCaretMatchableTextNodes(root) {
     return textNodes;
 }
 
+function clearCaretWordHighlight(preview) {
+    if (!preview) return;
+    preview._caretWordHighlightOverlay?.remove();
+    delete preview._caretWordHighlightOverlay;
+}
+
+function updateCaretWordHighlight(preview) {
+    clearCaretWordHighlight(preview);
+    if (!preview?.isConnected || !preview.classList.contains('editing')) return;
+
+    const selection = window.getSelection();
+    const node = selection?.focusNode;
+    if (!selection?.isCollapsed || !node || node.nodeType !== Node.TEXT_NODE || !preview.contains(node)) return;
+
+    const text = node.textContent || '';
+    const caretOffset = Math.max(0, Math.min(selection.focusOffset, text.length));
+    const wordPattern = /[A-Za-z0-9\u0980-\u09FF]+/g;
+    let word = null;
+    for (const match of text.matchAll(wordPattern)) {
+        const wordEnd = match.index + match[0].length;
+        if (caretOffset >= match.index && caretOffset <= wordEnd) {
+            word = { start: match.index, end: wordEnd };
+            break;
+        }
+    }
+    if (!word) return;
+
+    const cell = preview.closest('td[data-row][data-col]');
+    if (!cell) return;
+    const range = document.createRange();
+    range.setStart(node, word.start);
+    range.setEnd(node, word.end);
+    const rects = Array.from(range.getClientRects()).filter(rect => rect.width > 0 && rect.height > 0);
+    if (!rects.length) return;
+
+    const cellRect = cell.getBoundingClientRect();
+    const overlay = document.createElement('div');
+    overlay.className = 'caret-word-highlight-overlay';
+    rects.forEach(rect => {
+        const highlight = document.createElement('div');
+        highlight.className = 'caret-word-highlight';
+        highlight.style.left = `${rect.left - cellRect.left}px`;
+        highlight.style.top = `${rect.top - cellRect.top}px`;
+        highlight.style.width = `${rect.width}px`;
+        highlight.style.height = `${rect.height}px`;
+        overlay.appendChild(highlight);
+    });
+    cell.appendChild(overlay);
+    preview._caretWordHighlightOverlay = overlay;
+}
+
 function captureTextCaretAnchor(root, node, offset, includeOccurrence = true) {
     if (!root || !node || !root.contains(node) || node.nodeType !== Node.TEXT_NODE) return null;
 
@@ -5356,6 +5408,7 @@ function applyMarkdownFormatting(rowIndex, colIndex, value, inputElement = null)
     const isFocused = existingPreview && document.activeElement === existingPreview;
 
     if (existingPreview) {
+        clearCaretWordHighlight(existingPreview);
         existingPreview.remove();
     }
 
@@ -5727,6 +5780,8 @@ function applyMarkdownFormatting(rowIndex, colIndex, value, inputElement = null)
             if (stickyToggle && stickyToggle.checked && !isForced) {
                 return; // Keep edit mode active
             }
+
+            clearCaretWordHighlight(preview);
 
             // Save both scroll surfaces before re-render: a large merged cell can
             // scroll internally, while the table itself has a separate viewport.

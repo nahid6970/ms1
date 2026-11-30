@@ -1431,11 +1431,29 @@ code {
     scroll-margin: 0;
     scroll-margin-top: 0;
     scroll-margin-bottom: 0;
+    caret-color: #d81b60;
 }
 
 /* Prevent focus-triggered scrolling */
 .markdown-preview:focus {
     scroll-margin: 0 !important;
+}
+
+.caret-word-highlight-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 101;
+    pointer-events: none;
+    overflow: visible;
+}
+
+.caret-word-highlight {
+    position: absolute;
+    box-sizing: border-box;
+    background: rgba(255, 214, 10, 0.2);
+    outline: 1px solid rgba(245, 158, 11, 0.85);
+    border-radius: 3px;
+    box-shadow: 0 0 0 2px rgba(255, 214, 10, 0.12);
 }
 
 .markdown-preview a {

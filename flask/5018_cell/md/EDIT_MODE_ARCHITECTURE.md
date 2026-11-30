@@ -78,6 +78,8 @@ When user clicks to edit:
 3. Match nearby clicked text in the edit DOM, using its occurrence order when words repeat, and position the caret there
 4. After the table or cell reflows, adjust the nearest scroll container to keep the caret at its original screen position
 
+While editing, a separate overlay outlines the word at the caret, and CSS gives the caret a high-contrast color. The overlay is outside the editable content so it is not included when extracting or saving cell text.
+
 ### 3. Blur Event: Switch to Preview Mode
 
 ```javascript

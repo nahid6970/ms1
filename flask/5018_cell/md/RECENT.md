@@ -1,5 +1,22 @@
 # Recent Development Log
 
+## [2026-11-30] - Improve Caret Visibility While Editing
+
+**What Changed:**
+- Changed the edit-mode caret to high-contrast magenta.
+- Added a translucent gold outline around the word under the caret. The highlight uses a separate overlay and does not alter cell content.
+
+**Files Modified:**
+- `static/script.js` — update the word highlight as the caret moves
+- `static/style.css` — caret color and highlight appearance
+- `md/WYSIWYG_EDIT_MODE.md` — documented edit-mode caret visibility
+- `md/EDIT_MODE_ARCHITECTURE.md` — documented the non-editable highlight overlay
+
+**Verification:**
+- `git diff --check` passed; browser verification was not performed.
+
+---
+
 ## [2026-11-30] - Preserve Caret Position Through Cell Reflow
 
 **What Changed:**
