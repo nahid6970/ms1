@@ -91,7 +91,7 @@ Always state one clear outcome at the end of the response. Do not say “restart
 **Files Involved:** `app.py` (routes: `/api/projects/*`), `templates/index.html` (sidebar UI)
 **Usage:** Click `+` in sidebar → enter name + folder path → click workspace card to spawn terminal.
 
-**Local path picker:** In the Add Workspace modal, focus Local Directory Path and press Tab to browse local drives and folders. Select the current folder to fill the path; if Workspace Name is empty, it is filled from the selected folder name. The picker can create a new folder in the current directory.
+**Local path picker:** In the Add Workspace modal, focus Local Directory Path and press Tab to browse local drives and folders. Select the current folder to fill the path; if Workspace Name is empty, it is filled from the selected folder name. The picker can create a new folder in the current directory. Its **Bookmarked Directories** section saves frequently used paths in browser localStorage; click a path to navigate there, or remove it with ×.
 
 **Duplicate path warning:** Adding a workspace whose folder path is already registered is rejected with a warning naming the existing workspace. Path comparison ignores case and separator differences and resolves equivalent filesystem paths.
 

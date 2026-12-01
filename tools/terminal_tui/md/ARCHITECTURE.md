@@ -27,7 +27,7 @@ A web-based terminal dashboard application that provides multiple persistent Pow
 
 ### 1. Workspace Management
 - **Multiple workspaces**: Each workspace = a project folder + persistent terminal session
-- **Add Workspace folder picker**: Press Tab in the Local Directory Path field to open a local drive/folder browser. It lists child directories, selects the current folder, and supports creating a child folder. Backend routes: `GET /api/local/directories` and `POST /api/local/directories/create`.
+- **Add Workspace folder picker**: Press Tab in the Local Directory Path field to open a local drive/folder browser. It lists child directories, selects the current folder, supports creating a child folder, and stores bookmarked directory paths in browser localStorage for quick navigation. Backend routes: `GET /api/local/directories` and `POST /api/local/directories/create`.
 - **Custom PowerShell profiles**: Each workspace has its own profile.ps1 with:
   - Custom prompt showing workspace name
   - `cd` command defaults to project root

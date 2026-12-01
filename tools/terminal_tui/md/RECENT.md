@@ -1,5 +1,9 @@
 # Recent Development Log
 
+## [2026-12-01] - Bookmark Local Directory Picker Paths
+
+- Added a Bookmarked Directories section to the Add Workspace folder picker. Save the current directory, click a saved path to navigate directly to it, and remove bookmarks as needed. Bookmarks persist in browser localStorage.
+
 All sessions recorded here — no archiving, full history in one place.
 Read this file only when relevant to the current task. When reading, reference the last 5 sessions max.
 
