@@ -5522,7 +5522,6 @@ function applyMarkdownFormatting(rowIndex, colIndex, value, inputElement = null)
                         const target = document.querySelector(`td[data-row="${row}"][data-col="${col}"]`);
                         if (!target) return showToast(`Cell not found: row ${row + 1}, column ${col + 1}`, 'error');
                         target.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'center' });
-                        target.querySelector('textarea, input, .markdown-preview')?.focus();
                         target.classList.add('cell-link-target');
                         setTimeout(() => target.classList.remove('cell-link-target'), 1600);
                     };
