@@ -102,6 +102,7 @@ The application employs a professional square-edge design. All components includ
 **Syntax:**
 - **By Name:** `[[S:Sheet Name]]` or `[[S:Sheet Name:Custom Label]]`
 - **By Index:** `[[I:Index]]` or `[[I:Index:Custom Label]]` (0-based indexing)
+- **By Cell:** `[[C:SheetIndex:Row:Column]]` or `[[C:SheetIndex:Row:Column:Custom Label]]` (0-based row and column; sheet index may be a custom sheet index)
 - **Auto-TOC:** `[[TOC]]` - Generates a complete, indented list of all sheets and sub-sheets.
 **Features:**
 - **Custom Labels:** Use a colon (`:`) after the sheet name or index to specify a display label.

@@ -1701,12 +1701,28 @@ td:hover .cell-ai-instruction-btn,
 }
 
 .cell-ai-instruction-actions button {
-    padding: 5px 10px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    width: 32px;
+    height: 30px;
+    padding: 0;
     border: 1px solid #ccc;
     border-radius: 4px;
     background: #f8f9fa;
     color: #333;
     cursor: pointer;
+}
+
+.cell-ai-instruction-actions button svg {
+    width: 16px;
+    height: 16px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
 }
 
 .cell-ai-instruction-actions .cell-ai-instruction-mic {
@@ -1747,6 +1763,11 @@ td:hover .cell-ai-instruction-btn,
     border-color: #8b36c9;
     background: #8b36c9;
     color: white;
+}
+
+.cell-ai-instruction-actions button:hover {
+    filter: brightness(0.94);
+    transform: translateY(-1px);
 }
 
 .cell-ai-proposal-modal {

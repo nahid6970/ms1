@@ -3719,14 +3719,36 @@ function toggleCellAiInstructionEditor(rowIndex, colIndex, button) {
 
     const actions = document.createElement('div');
     actions.className = 'cell-ai-instruction-actions';
+    const cellLinkButton = document.createElement('button');
+    cellLinkButton.type = 'button';
+    cellLinkButton.className = 'cell-ai-instruction-link-copy';
+    cellLinkButton.id = `cell-ai-instruction-editor-${safeCellId}-link-copy`;
+    cellLinkButton.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M6.5 9.5 9.5 6.5M5.2 11.8l-1 1a3 3 0 0 1-4.2-4.2l3-3a3 3 0 0 1 4.2 0M10.8 4.2l1-1A3 3 0 0 1 16 7.4l-3 3a3 3 0 0 1-4.2 0" transform="translate(0 -1)"/></svg>';
+    cellLinkButton.title = 'Copy a Markdown link to this cell';
+    cellLinkButton.setAttribute('aria-label', 'Copy Markdown link to this cell');
+    cellLinkButton.onclick = async event => {
+        event.preventDefault();
+        event.stopPropagation();
+        const sheet = tableData.sheets[currentSheet];
+        const sheetKey = sheet?.customIndex || String(currentSheet);
+        const link = `[[C:${sheetKey}:${rowIndex}:${colIndex}]]`;
+        try {
+            await navigator.clipboard.writeText(link);
+            showToast('Copied cell link', 'info');
+        } catch (error) {
+            console.error('Failed to copy cell link:', error);
+            showToast('Failed to copy cell link', 'error');
+        }
+    };
     const cliTaskButton = document.createElement('button');
     cliTaskButton.type = 'button';
     cliTaskButton.className = 'cell-ai-instruction-cli-copy';
     cliTaskButton.id = `cell-ai-instruction-editor-${safeCellId}-cli-copy`;
     cliTaskButton.dataset.testid = 'cell-ai-instruction-cli-copy';
-    cliTaskButton.textContent = 'Copy CLI task';
+    cliTaskButton.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="2" y="2" width="12" height="12" rx="2"/><path d="M5 5h6M5 8h4M5 11h2"/><path d="m10 9 2 2-2 2"/></svg>';
     cliTaskButton.title = 'Copy this cell reference and its API instructions for a CLI agent';
     cliTaskButton.setAttribute('aria-label', 'Copy CLI agent task for this cell');
+    cliTaskButton.title = 'Copy this cell reference and its API instructions for a CLI agent';
     cliTaskButton.onclick = async event => {
         event.preventDefault();
         event.stopPropagation();
@@ -3735,7 +3757,9 @@ function toggleCellAiInstructionEditor(rowIndex, colIndex, button) {
     const updateButton = document.createElement('button');
     updateButton.type = 'button';
     updateButton.className = 'cell-ai-instruction-update';
-    updateButton.textContent = 'Update';
+    updateButton.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M2 8a6 6 0 0 1 10.2-4.2L14 5.5M14 2v3.5h-3.5M14 8a6 6 0 0 1-10.2 4.2L2 10.5M2 14v-3.5h3.5"/></svg>';
+    updateButton.title = 'Update this cell';
+    updateButton.setAttribute('aria-label', 'Update this cell');
     updateButton.onclick = event => {
         event.preventDefault();
         event.stopPropagation();
@@ -3761,9 +3785,11 @@ function toggleCellAiInstructionEditor(rowIndex, colIndex, button) {
     const cancelButton = document.createElement('button');
     cancelButton.type = 'button';
     cancelButton.className = 'cell-ai-instruction-cancel';
-    cancelButton.textContent = 'Cancel';
+    cancelButton.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="m4 4 8 8M12 4l-8 8"/></svg>';
+    cancelButton.title = 'Cancel';
+    cancelButton.setAttribute('aria-label', 'Cancel');
     cancelButton.onclick = () => editor.remove();
-    actions.append(micButton, cliTaskButton, updateButton, cancelButton);
+    actions.append(micButton, cellLinkButton, cliTaskButton, updateButton, cancelButton);
     editor.append(instructionInput, suggestions, actions);
     button.insertAdjacentElement('afterend', editor);
     renderCellAiPromptSuggestions(rowIndex, colIndex, instructionInput);
@@ -4269,6 +4295,7 @@ function checkHasMarkdown(value) {
         str.includes('![') ||
         str.includes('[[S:') || // Sheet link syntax
         str.includes('[[I:') || // Sheet index syntax
+        str.includes('[[C:') || // Cell link syntax
         str.includes('[[TOC]]') || // Table of Contents syntax
         (str.includes('http') && str.includes('[')) ||
         str.includes('{{') ||
@@ -5487,6 +5514,24 @@ function applyMarkdownFormatting(rowIndex, colIndex, value, inputElement = null)
                 e.stopImmediatePropagation();
 
                 // Handle internal sheet navigation
+                if (link.classList.contains('cell-link')) {
+                    const idx = parseInt(link.dataset.sheetIndex, 10);
+                    const row = parseInt(link.dataset.row, 10);
+                    const col = parseInt(link.dataset.col, 10);
+                    const goToCell = () => {
+                        const target = document.querySelector(`td[data-row="${row}"][data-col="${col}"]`);
+                        if (!target) return showToast(`Cell not found: row ${row + 1}, column ${col + 1}`, 'error');
+                        target.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'center' });
+                        target.querySelector('textarea, input, .markdown-preview')?.focus();
+                        target.classList.add('cell-link-target');
+                        setTimeout(() => target.classList.remove('cell-link-target'), 1600);
+                    };
+                    if (!isNaN(idx) && tableData.sheets[idx]) {
+                        if (idx === currentSheet) goToCell();
+                        else { switchSheet(idx); setTimeout(goToCell, 120); }
+                    } else showToast('Cell link target sheet not found', 'error');
+                    return false;
+                }
                 if (link.classList.contains('sheet-link')) {
                     const sheetName = link.dataset.sheetName;
                     const sheetIndex = link.dataset.sheetIndex;
@@ -6611,6 +6656,14 @@ function parseMarkdownInline(text, cellStyle = {}) {
             return `<a href="#" class="sheet-link" data-sheet-index="${idx}">${displayName}</a>`;
         });
 
+    formatted = formatted.replace(/\[\[C:([^:\]]+):(\d+):(\d+)(?::([^\]]+))?\]\]/g, (match, sheetKey, row, col, display) => {
+        let idx = tableData.sheets ? tableData.sheets.findIndex(s => s.customIndex === sheetKey) : -1;
+        if (idx === -1 && /^\d+$/.test(sheetKey)) idx = parseInt(sheetKey, 10);
+        const sheet = tableData.sheets?.[idx];
+        const label = display?.trim() || (sheet ? `${sheet.name} · R${+row + 1}C${+col + 1}` : `Cell ${row},${col}`);
+        return `<a href="#" class="cell-link" data-sheet-index="${idx}" data-row="${row}" data-col="${col}">${label}</a>`;
+    });
+
     // Table of Contents: [[TOC]] -> Auto-generated list of all sheets
     formatted = formatted.replace(/\[\[TOC\]\]/g, (match) => {
         if (!tableData.sheets || tableData.sheets.length === 0) return '';
@@ -7485,6 +7538,14 @@ function oldParseMarkdownBody(lines, cellStyle = {}) {
                 const displayName = display ? display.trim() : name;
                 return `<a href="#" class="sheet-link" data-sheet-index="${idx}">${displayName}</a>`;
             });
+
+        formatted = formatted.replace(/\[\[C:([^:\]]+):(\d+):(\d+)(?::([^\]]+))?\]\]/g, (match, sheetKey, row, col, display) => {
+            let idx = tableData.sheets ? tableData.sheets.findIndex(s => s.customIndex === sheetKey) : -1;
+            if (idx === -1 && /^\d+$/.test(sheetKey)) idx = parseInt(sheetKey, 10);
+            const sheet = tableData.sheets?.[idx];
+            const label = display?.trim() || (sheet ? `${sheet.name} · R${+row + 1}C${+col + 1}` : `Cell ${row},${col}`);
+            return `<a href="#" class="cell-link" data-sheet-index="${idx}" data-row="${row}" data-col="${col}">${label}</a>`;
+        });
 
         // Table of Contents: [[TOC]] -> Auto-generated list of all sheets
         formatted = formatted.replace(/\[\[TOC\]\]/g, (match) => {
