@@ -425,10 +425,37 @@ function getTextOffsetWithinElement(root, targetNode, targetOffset) {
 
 function getRenderedTextOffset(root, targetNode, targetOffset) {
     try {
-        const range = document.createRange();
-        range.selectNodeContents(root);
-        range.setEnd(targetNode, targetOffset);
-        return range.toString().length;
+        let offset = 0;
+        let found = false;
+        const walk = node => {
+            if (found) return;
+            if (node === targetNode) {
+                if (node.nodeType === Node.TEXT_NODE) {
+                    offset += node.textContent.slice(0, targetOffset).replace(/\u200B/g, '').length;
+                } else {
+                    for (let index = 0; index < Math.min(targetOffset, node.childNodes.length); index++) {
+                        walk(node.childNodes[index]);
+                        if (found) return;
+                    }
+                }
+                found = true;
+                return;
+            }
+            if (node.nodeType === Node.TEXT_NODE) {
+                offset += node.textContent.replace(/\u200B/g, '').length;
+                return;
+            }
+            if (node.nodeName === 'BR') {
+                offset++;
+                return;
+            }
+            for (const child of node.childNodes) {
+                walk(child);
+                if (found) return;
+            }
+        };
+        walk(root);
+        return offset;
     } catch (error) {
         return getTextOffsetWithinElement(root, targetNode, targetOffset);
     }
@@ -1133,12 +1160,19 @@ function createRangeFromVisibleOffsets(root, startOffset, endOffset) {
         if (endSet) return;
 
         if (node.nodeType === Node.TEXT_NODE) {
-            const length = node.textContent.length;
+            const text = node.textContent;
+            const visibleOffsets = [];
+            for (let index = 0; index < text.length; index++) {
+                if (text[index] !== '\u200B') visibleOffsets.push(index);
+            }
+            const length = visibleOffsets.length;
             if (!startSet && currentOffset + length >= startOffset) {
-                setPoint(node, Math.max(0, startOffset - currentOffset), true);
+                const localOffset = Math.max(0, startOffset - currentOffset);
+                setPoint(node, visibleOffsets[localOffset] ?? text.length, true);
             }
             if (!endSet && currentOffset + length >= endOffset) {
-                setPoint(node, Math.max(0, endOffset - currentOffset), false);
+                const localOffset = Math.max(0, endOffset - currentOffset);
+                setPoint(node, visibleOffsets[localOffset] ?? text.length, false);
             }
             currentOffset += length;
             return;
@@ -1197,7 +1231,7 @@ function findRenderedTextRange(root, targetText, approximateOffset = 0) {
     let renderedText = '';
     const walk = node => {
         if (node.nodeType === Node.TEXT_NODE) {
-            renderedText += node.textContent;
+            renderedText += node.textContent.replace(/\u200B/g, '');
             return;
         }
         if (node.nodeName === 'BR') {
