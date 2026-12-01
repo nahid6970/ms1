@@ -10401,6 +10401,8 @@ kiro-cli whoami --format json</code></pre>
         }
 
         function appendLocalDirectoryBookmarks(container) {
+            // Bookmarks belong on the drive-selection page, alongside the drive list.
+            if (!localDirectoryPickerIsRoots) return;
             const bookmarks = getLocalDirectoryBookmarks();
             if (!bookmarks.length) return;
             const heading = document.createElement('div');
@@ -10496,7 +10498,9 @@ kiro-cli whoami --format json</code></pre>
             localDirectoryPickerCurrent = data.path || '';
             localDirectoryPickerIsRoots = !!data.is_roots;
             document.getElementById('local-dir-picker-path').value = localDirectoryPickerCurrent;
-            document.getElementById('local-dir-picker-up').disabled = localDirectoryPickerIsRoots || !data.parent;
+            const currentWithoutTrailingSeparator = localDirectoryPickerCurrent.replace(/[\\/]+$/, '');
+            const isDriveRoot = /^[a-z]:$/i.test(currentWithoutTrailingSeparator);
+            document.getElementById('local-dir-picker-up').disabled = localDirectoryPickerIsRoots || (!data.parent && !isDriveRoot);
             document.getElementById('local-dir-picker-new-folder').disabled = localDirectoryPickerIsRoots;
             renderLocalDirectoryBookmarks();
             list.innerHTML = '';
@@ -10532,6 +10536,8 @@ kiro-cli whoami --format json</code></pre>
         function navigateLocalDirectoryUp() {
             if (!localDirectoryPickerCurrent) return;
             const path = localDirectoryPickerCurrent.replace(/[\\/]+$/, '');
+            // A drive root (for example C:\\) has no browsable parent; return to drive selection.
+            if (/^[a-z]:$/i.test(path)) return loadLocalDirectories('').catch(showLocalDirectoryPickerError);
             const separatorIndex = Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\'));
             if (separatorIndex < 0) return loadLocalDirectories('');
             const parent = path.slice(0, separatorIndex) || path.slice(0, separatorIndex + 1);
