@@ -2168,23 +2168,3 @@ document.addEventListener("DOMContentLoaded", () => {
   if (PAGE === "channels") initChannelsPage();
   refreshNavAndDispatch();
 });
-
-// Browsers throttle background tabs, so refresh the feed when it becomes
-// visible again to restore folder controls and counts that may be stale.
-let lastForegroundFeedRefresh = 0;
-let foregroundFeedRefreshInProgress = false;
-async function refreshFeedOnForeground() {
-  if (PAGE !== "feed" || document.visibilityState !== "visible") return;
-  if (foregroundFeedRefreshInProgress) return;
-  const now = Date.now();
-  if (now - lastForegroundFeedRefresh < 2000) return;
-  lastForegroundFeedRefresh = now;
-  foregroundFeedRefreshInProgress = true;
-  try {
-    await refreshNavAndDispatch();
-  } finally {
-    foregroundFeedRefreshInProgress = false;
-  }
-}
-
-document.addEventListener("visibilitychange", refreshFeedOnForeground);
