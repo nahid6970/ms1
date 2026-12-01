@@ -3723,7 +3723,7 @@ function toggleCellAiInstructionEditor(rowIndex, colIndex, button) {
     cellLinkButton.type = 'button';
     cellLinkButton.className = 'cell-ai-instruction-link-copy';
     cellLinkButton.id = `cell-ai-instruction-editor-${safeCellId}-link-copy`;
-    cellLinkButton.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M6.5 9.5 9.5 6.5M5.2 11.8l-1 1a3 3 0 0 1-4.2-4.2l3-3a3 3 0 0 1 4.2 0M10.8 4.2l1-1A3 3 0 0 1 16 7.4l-3 3a3 3 0 0 1-4.2 0" transform="translate(0 -1)"/></svg>';
+    cellLinkButton.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M22 12.5835114V19.5A2.5 2.5 0 0 1 19.5 22H12.5835114a.5.5 0 0 1-.167023 0H5.5A2.5 2.5 0 0 1 3 19.5v-14A2.5 2.5 0 0 1 5.5 3h14A2.5 2.5 0 0 1 22 5.5v6.9164886a.5.5 0 0 1 0 .1670228ZM4 12h8V4H5.5A1.5 1.5 0 0 0 4 5.5V12Zm0 1v6.5A1.5 1.5 0 0 0 5.5 21H12v-8H4Zm17-1V5.5A1.5 1.5 0 0 0 19.5 4H13v8h8Zm0 1h-8v8h6.5a1.5 1.5 0 0 0 1.5-1.5V13Z"/></svg>';
     cellLinkButton.title = 'Copy a Markdown link to this cell';
     cellLinkButton.setAttribute('aria-label', 'Copy Markdown link to this cell');
     cellLinkButton.onclick = async event => {
@@ -3745,7 +3745,7 @@ function toggleCellAiInstructionEditor(rowIndex, colIndex, button) {
     cliTaskButton.className = 'cell-ai-instruction-cli-copy';
     cliTaskButton.id = `cell-ai-instruction-editor-${safeCellId}-cli-copy`;
     cliTaskButton.dataset.testid = 'cell-ai-instruction-cli-copy';
-    cliTaskButton.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="2" y="2" width="12" height="12" rx="2"/><path d="M5 5h6M5 8h4M5 11h2"/><path d="m10 9 2 2-2 2"/></svg>';
+    cliTaskButton.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14 2c0 .7403-.4022 1.3866-1 1.7324V4h7c1.6569 0 3 1.3431 3 3v12c0 1.6569-1.3431 3-3 3H4c-1.6569 0-3-1.3431-3-3V7c0-1.6569 1.3431-3 3-3h7v-.2676C10.4022 3.3866 10 2.7403 10 2a2 2 0 1 1 4 0ZM4 6a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1V7a1 1 0 0 0-1-1H4Zm11 5.5a1.5 1.5 0 1 1 3 0 1.5 1.5 0 0 1-3 0Zm1.5-3.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7ZM7.5 10a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3ZM4 11.5a3.5 3.5 0 1 1 7 0 3.5 3.5 0 0 1-7 0Zm6.8944 5.0528a1 1 0 0 0-1.7888.8944C9.6805 18.5971 10.9822 19 12 19s2.3195-.4029 2.8944-1.5528a1 1 0 0 0-1.7888-.8944C13.0139 16.7362 12.6488 17 12 17s-1.0139-.2638-1.1056-.4472Z" fill="currentColor"/></svg>';
     cliTaskButton.title = 'Copy this cell reference and its API instructions for a CLI agent';
     cliTaskButton.setAttribute('aria-label', 'Copy CLI agent task for this cell');
     cliTaskButton.title = 'Copy this cell reference and its API instructions for a CLI agent';
@@ -5526,9 +5526,19 @@ function applyMarkdownFormatting(rowIndex, colIndex, value, inputElement = null)
                         target.classList.add('cell-link-target');
                         setTimeout(() => target.classList.remove('cell-link-target'), 1600);
                     };
+                    const showLinkedRowAndGoToCell = () => {
+                        if (singleRowMode && singleRowIndex !== row) {
+                            singleRowIndex = row;
+                            saveSingleRowState(true);
+                            renderTable(false);
+                            setTimeout(goToCell, 0);
+                            return;
+                        }
+                        goToCell();
+                    };
                     if (!isNaN(idx) && tableData.sheets[idx]) {
-                        if (idx === currentSheet) goToCell();
-                        else { switchSheet(idx); setTimeout(goToCell, 120); }
+                        if (idx === currentSheet) showLinkedRowAndGoToCell();
+                        else { switchSheet(idx); setTimeout(showLinkedRowAndGoToCell, 120); }
                     } else showToast('Cell link target sheet not found', 'error');
                     return false;
                 }

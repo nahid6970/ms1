@@ -1725,6 +1725,12 @@ td:hover .cell-ai-instruction-btn,
     stroke-linejoin: round;
 }
 
+.cell-ai-instruction-actions .cell-ai-instruction-link-copy svg,
+.cell-ai-instruction-actions .cell-ai-instruction-cli-copy svg {
+    fill: currentColor;
+    stroke: none;
+}
+
 .cell-ai-instruction-actions .cell-ai-instruction-mic {
     display: inline-flex;
     align-items: center;
