@@ -29,6 +29,22 @@ The current mode is persisted in `localStorage` under `markdownPreviewMode`.
 - `1`: Standard Markdown Mode
 - `2`: Clean Markdown Mode
 
+## Per-Cell Standard Markdown Mode
+
+Independent of the global view mode, individual cells can be switched to **Standard Markdown** rendering via the right-click context menu → **Standard Markdown**.
+
+| Property | Detail |
+| :--- | :--- |
+| **Parser** | `marked.js` (CommonMark + GFM) loaded from CDN |
+| **Math** | `$...$` inline and `$$...$$` display via KaTeX (same library as the rest of the app) |
+| **Storage** | `standardMarkdown: true` in that cell's `cellStyles` entry |
+| **Override** | Renders even when the global mode is Raw |
+| **Styling** | `.standard-markdown-preview` CSS class — `white-space: normal`, heading sizes, list indentation, blockquote border, code fence dark background, GFM table borders |
+| **Export** | `export_static.py` includes the same `marked.js` CDN + KaTeX extension + render branch |
+| **Limitation** | App-specific custom syntax (custom color markers, `##text##`, `@@italic@@`, `[[links]]`, etc.) does not apply — CommonMark only |
+
+This mode is for cells containing content pasted from websites, documentation, or any source that uses standard markdown rather than the app's custom syntax.
+
 ## Technical Implementation
 
 ### CSS Classes

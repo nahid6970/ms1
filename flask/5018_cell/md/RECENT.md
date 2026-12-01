@@ -1,5 +1,38 @@
 # Recent Development Log
 
+## [2026-12-01] - Standard Markdown Mode (Per-Cell) & <br> F3 Offset Fix
+
+**What Changed:**
+
+### Standard Markdown Cell Mode
+- Added a **"Standard Markdown"** toggle to the cell right-click context menu (at the bottom, with a checkmark).
+- When enabled, the cell renders using `marked.js` (CommonMark + GFM) instead of the app's custom syntax parser — useful for content pasted from websites that use standard markdown (`# H1`, `- lists`, `> blockquotes`, `**bold**`, `*italic*`, `[text](url)`, code fences, tables, math).
+- KaTeX math extensions for `marked` are registered at startup (`$$...$$` display mode and `$...$` inline mode), so math renders correctly via the existing KaTeX library.
+- The flag (`standardMarkdown: true`) is stored per-cell in `cellStyles`, persists with save data, and applies to multi-cell selections.
+- Cells with the flag render even when the global mode is Raw.
+- Added `.standard-markdown-preview` CSS class: proper `white-space: normal`, heading sizes, list indentation, blockquote style, code fence style, table borders, `.katex-display` overflow.
+- `export_static.py` updated to match: `marked.js` CDN loaded, same KaTeX math extension setup, same `standardMarkdown` branch in the cell renderer, same CSS added.
+
+### <br> Tag F3 Highlight Offset Fix
+- F3 arrow/shift-arrow highlighting in table cells containing `<br>` tags was showing the highlight progressively farther from the actual text with each `<br>` encountered.
+- Root cause: the Markdown renderer inserts invisible zero-width space (`\u200B`) characters around `<br>` tags; F3's range mapper counted those characters while the visible-text offset didn't, causing growing drift.
+- Fixed `getRenderedTextOffset` to filter out `\u200B` when counting text node lengths.
+- Fixed `createRangeFromVisibleOffsets` to map visible offsets through a `visibleOffsets` index that skips `\u200B` characters.
+- Fixed `findRenderedTextRange` to strip `\u200B` from the concatenated rendered text string.
+
+**Files Modified:**
+- `static/script.js` — `toggleCellStandardMarkdown()`, `showCellContextMenu` checkmark, `applyMarkdownFormatting` standard-markdown branch, live-edit `preview.innerHTML` update, `marked` KaTeX extension setup at DOMContentLoaded; `getRenderedTextOffset`, `createRangeFromVisibleOffsets`, `findRenderedTextRange` ZWS fixes
+- `static/style.css` — `.standard-markdown-preview` and `.standard-markdown-preview .katex-display` styles
+- `templates/index.html` — `marked.js` CDN script tag, "Standard Markdown" context menu item
+- `export_static.py` — `marked.js` CDN, KaTeX math extension, `standardMarkdown` render branch, CSS
+- `md/CELL_FEATURES.md` — documented Standard Markdown cell mode
+- `md/MARKDOWN_MODES.md` — added per-cell Standard Markdown section
+- `md/RECENT.md` — this entry
+
+**Verification:**
+- `git diff --check` passed; browser verification was not performed.
+
+---
 ## [2026-11-30] - Improve Caret Visibility While Editing
 
 **What Changed:**

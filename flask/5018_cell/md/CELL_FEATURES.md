@@ -88,3 +88,13 @@ The cell AI editor's **Copy CLI task** button copies a stable cell reference and
 - Cell heights auto-adjust to show all content (no cutoff)
 - `adjustCellHeightForMarkdown()` handles height in both modes
 - `adjustAllMarkdownCells()` processes all textareas in raw mode
+
+## Standard Markdown Cell Mode
+**Access:** Right-click any cell → **Standard Markdown** (checkmark toggle, at the bottom of the context menu).
+**Purpose:** Render a single cell using standard CommonMark / GFM markdown instead of the app's custom syntax. Ideal for content pasted from websites, documentation, or any source that uses standard markdown (`# H1`, `- lists`, `> blockquotes`, `**bold**`, `*italic*`, `[text](url)`, code fences, tables).
+**Math:** `$...$` inline and `$$...$$` display math are rendered via KaTeX, same as the rest of the app.
+**Persistence:** The flag is stored per-cell in `cellStyles` as `standardMarkdown: true`. It survives saves and reloads.
+**Multi-cell:** Works with multi-cell selection — applies or removes the flag for all selected cells at once.
+**Global mode override:** A cell with this flag renders its preview even when the global mode is Raw.
+**Export:** `export_static.py` includes the same `marked.js` CDN, KaTeX math extension, and render branch, so exported HTML shows the same output.
+**Limitation:** The app's custom syntax (custom color markers, `##text##`, `@@italic@@`, `[[links]]`, etc.) does not apply to standard-markdown cells. Those cells use CommonMark only.
