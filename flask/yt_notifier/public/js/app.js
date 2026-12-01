@@ -767,6 +767,7 @@ async function refreshNavOnly() {
 // without re-running the five-query feed load.
 let currentFeedVideos = new Map();
 let currentFeedCategories = [];
+let feedRenderRequestId = 0;
 
 async function updateVideoFlag(id, field, mutation, iconClass, activeClass, inactiveClass) {
   const video = currentFeedVideos.get(id);
@@ -974,6 +975,7 @@ window.markAllSeen = async function markAllSeen() {
 
 
 async function renderFeed() {
+  const requestId = ++feedRenderRequestId;
   const urlParams = new URLSearchParams(location.search);
 
   // Read URL params before we know config defaults, so we can pass them into
@@ -1023,6 +1025,11 @@ async function renderFeed() {
     channelId: channelId || undefined,
     playlistId: playlistId || undefined,
   });
+
+  // Multiple renders can overlap (for example, a tab becoming active while a
+  // mutation-triggered refresh is still running). Only let the newest request
+  // update the navbar, folder picker, and feed.
+  if (requestId !== feedRenderRequestId) return;
 
   const videos = channelId ? allVideos.filter((v) => v.channelId === channelId) : allVideos;
   currentFeedVideos = new Map(videos.map((video) => [video._id, video]));
@@ -2140,3 +2147,17 @@ document.addEventListener("DOMContentLoaded", () => {
   if (PAGE === "channels") initChannelsPage();
   refreshNavAndDispatch();
 });
+
+// Browsers throttle background tabs, so refresh the feed when it becomes
+// visible again to restore folder controls and counts that may be stale.
+let lastForegroundFeedRefresh = 0;
+function refreshFeedOnForeground() {
+  if (PAGE !== "feed" || document.visibilityState !== "visible") return;
+  const now = Date.now();
+  if (now - lastForegroundFeedRefresh < 2000) return;
+  lastForegroundFeedRefresh = now;
+  refreshNavAndDispatch();
+}
+
+document.addEventListener("visibilitychange", refreshFeedOnForeground);
+window.addEventListener("focus", refreshFeedOnForeground);
