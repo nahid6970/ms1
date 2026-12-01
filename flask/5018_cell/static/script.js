@@ -22468,6 +22468,58 @@ function loadLineHeightSettings() {
 // Initialize on load
 document.addEventListener('DOMContentLoaded', loadLineHeightSettings);
 
+// Configure marked.js with KaTeX math support (for Standard Markdown cells)
+document.addEventListener('DOMContentLoaded', () => {
+    if (!window.marked || !window.katex) return;
+
+    // marked extension: intercept $$...$$ (display) and $...$ (inline) before marked touches them
+    const mathExtension = {
+        extensions: [
+            {
+                name: 'mathDisplay',
+                level: 'block',
+                start(src) { return src.indexOf('$$'); },
+                tokenizer(src) {
+                    const match = src.match(/^\$\$([\s\S]+?)\$\$/);
+                    if (match) {
+                        return { type: 'mathDisplay', raw: match[0], math: match[1].trim() };
+                    }
+                },
+                renderer(token) {
+                    try {
+                        return '<div class="katex-display">' +
+                            window.katex.renderToString(token.math, { throwOnError: false, displayMode: true }) +
+                            '</div>';
+                    } catch (e) {
+                        return '<div class="katex-display">' + token.math + '</div>';
+                    }
+                }
+            },
+            {
+                name: 'mathInline',
+                level: 'inline',
+                start(src) { return src.indexOf('$'); },
+                tokenizer(src) {
+                    // Avoid matching $$
+                    const match = src.match(/^\$(?!\$)((?:[^$]|\\\$)+?)\$/);
+                    if (match) {
+                        return { type: 'mathInline', raw: match[0], math: match[1].trim() };
+                    }
+                },
+                renderer(token) {
+                    try {
+                        return window.katex.renderToString(token.math, { throwOnError: false, displayMode: false });
+                    } catch (e) {
+                        return '$' + token.math + '$';
+                    }
+                }
+            }
+        ]
+    };
+
+    window.marked.use(mathExtension);
+});
+
 // Initialize markdown toggle context menu and clicks
 document.addEventListener('DOMContentLoaded', () => {
     initVoiceLang();    const rawToggle = document.getElementById('rawModeToggle');

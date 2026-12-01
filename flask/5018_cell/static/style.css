@@ -1359,6 +1359,12 @@ code {
     color: #999;
 }
 
+.standard-markdown-preview .katex-display {
+    overflow-x: auto;
+    overflow-y: hidden;
+    margin: 0.4em 0;
+}
+
 /* Standard Markdown mode — proper block-level rendering for website-pasted content */
 .standard-markdown-preview {
     white-space: normal !important;
