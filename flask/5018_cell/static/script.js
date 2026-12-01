@@ -5495,22 +5495,40 @@ function applyMarkdownFormatting(rowIndex, colIndex, value, inputElement = null)
         existingPreview.remove();
     }
 
-    if (!isMarkdownEnabled) {
+    // Allow rendering if markdown is globally enabled, OR this cell has standardMarkdown forced on
+    const cellStyleForCheck = getCellStyle(rowIndex, colIndex);
+    const isStandardMarkdownCell = cellStyleForCheck.standardMarkdown === true;
+
+    if (!isMarkdownEnabled && !isStandardMarkdownCell) {
         inputElement.classList.remove('has-markdown');
         delete inputElement.dataset.formattedHtml;
         return;
     }
 
     if (value && isTextCell) {
-        let formattedHTML = hasMarkdown ? parseMarkdown(value, getCellStyle(rowIndex, colIndex)) : applyCustomColorSyntaxesRaw(escapeHtml(value)).replace(/\n/g, '<br>');
-
+        const cellStyle = cellStyleForCheck;
+        let formattedHTML;
+        if (cellStyle.standardMarkdown && window.marked) {
+            // Standard Markdown mode: render with marked.js
+            formattedHTML = window.marked.parse(String(value), {
+                breaks: true,
+                gfm: true
+            });
+        } else {
+            formattedHTML = hasMarkdown
+                ? parseMarkdown(value, cellStyle)
+                : applyCustomColorSyntaxesRaw(escapeHtml(value)).replace(/\n/g, '<br>');
+        }
         inputElement.dataset.formattedHtml = formattedHTML;
         inputElement.classList.add('has-markdown');
 
         const preview = document.createElement('div');
         preview.className = 'markdown-preview';
+        if (cellStyle.standardMarkdown) {
+            preview.classList.add('standard-markdown-preview');
+        }
         preview.innerHTML = formattedHTML;
-        preview.style.whiteSpace = 'pre-wrap';
+        preview.style.whiteSpace = cellStyle.standardMarkdown ? 'normal' : 'pre-wrap';
         preview.style.wordWrap = 'break-word';
 
         // NEW: Edit Mode Architecture
@@ -5916,7 +5934,13 @@ function applyMarkdownFormatting(rowIndex, colIndex, value, inputElement = null)
                 inputElement.value = newRawValue;
                 updateCell(rowIndex, colIndex, newRawValue);
             }
-            preview.innerHTML = hasMarkdown ? parseMarkdown(newRawValue, getCellStyle(rowIndex, colIndex)) : applyCustomColorSyntaxesRaw(escapeHtml(newRawValue)).replace(/\n/g, '<br>');
+            preview.innerHTML = (() => {
+                const cs = getCellStyle(rowIndex, colIndex);
+                if (cs.standardMarkdown && window.marked) {
+                    return window.marked.parse(String(newRawValue), { breaks: true, gfm: true });
+                }
+                return hasMarkdown ? parseMarkdown(newRawValue, cs) : applyCustomColorSyntaxesRaw(escapeHtml(newRawValue)).replace(/\n/g, '<br>');
+            })();
 
             // Recalculate height normally (with scroll restore) so cell sizing is correct
             adjustCellHeightForMarkdown(cell);
@@ -8081,6 +8105,7 @@ function showCellContextMenu(e, rowIndex, colIndex, inputElement, tdElement) {
     document.getElementById('ctxJustify').classList.toggle('checked', style.justify === true);
     document.getElementById('ctxComplete').classList.toggle('checked', style.complete === true);
     document.getElementById('ctxSuperscript').classList.toggle('checked', style.superscriptMode === true);
+    document.getElementById('ctxStandardMarkdown').classList.toggle('checked', style.standardMarkdown === true);
 
     // Show/hide merge options
     const isMerged = mergeInfo && (mergeInfo.colspan || mergeInfo.rowspan || mergeInfo.hidden);
@@ -8133,6 +8158,27 @@ function closeCellContextMenu() {
     document.getElementById('cellContextMenu').classList.remove('show');
     document.removeEventListener('click', closeCellContextMenuOnClickOutside);
     contextMenuCell = null;
+}
+
+function toggleCellStandardMarkdown() {
+    if (!contextMenuCell) return;
+    const { rowIndex, colIndex, inputElement } = contextMenuCell;
+    const style = getCellStyle(rowIndex, colIndex);
+    const newValue = !style.standardMarkdown;
+
+    if (selectedCells.length > 0) {
+        selectedCells.forEach(cell => {
+            setCellStyle(cell.row, cell.col, 'standardMarkdown', newValue);
+        });
+        showToast(`Standard Markdown ${newValue ? 'enabled' : 'disabled'} for ${selectedCells.length} cells`, 'success');
+    } else {
+        setCellStyle(rowIndex, colIndex, 'standardMarkdown', newValue);
+        showToast(`Standard Markdown ${newValue ? 'enabled' : 'disabled'}`, newValue ? 'success' : 'info');
+    }
+
+    closeCellContextMenu();
+    saveData();
+    renderTable();
 }
 
 function copySheetIndex() {
