@@ -471,6 +471,18 @@ export const toggleRead = mutation({
   },
 });
 
+export const markSeenByVideoId = mutation({
+  args: { videoId: v.string() },
+  handler: async (ctx, { videoId }) => {
+    const video = await ctx.db
+      .query("videos")
+      .withIndex("by_videoId", (q) => q.eq("videoId", videoId))
+      .first();
+    if (!video || !video.isNew) return;
+    await ctx.db.patch(video._id, { isNew: false });
+  },
+});
+
 export const markAllSeen = mutation({
   args: {
     folder: v.optional(v.string()),

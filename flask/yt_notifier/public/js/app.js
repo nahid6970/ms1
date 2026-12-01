@@ -175,7 +175,7 @@ function flashRefreshResults(results, durationsUpdated) {
       ? `<img src="${esc(channel.thumbnail)}" class="h-10 w-10 rounded-full object-cover ring-2 ring-slate-700" alt="">`
       : `<div class="flex h-10 w-10 items-center justify-center rounded-full bg-slate-700 text-sm font-bold text-slate-300 ring-2 ring-slate-600">${esc(name.slice(0, 2).toUpperCase())}</div>`;
     return `
-      <a href="${esc(video.link || `https://www.youtube.com/watch?v=${encodeURIComponent(video.videoId)}`)}" target="_blank" rel="noopener" class="group relative flex min-w-0 items-center gap-3 overflow-hidden rounded-none border border-slate-700/80 bg-slate-800/90 p-3 shadow-lg shadow-black/20 transition hover:border-red-500/60 hover:bg-slate-800">
+      <a href="${esc(video.link || `https://www.youtube.com/watch?v=${encodeURIComponent(video.videoId)}`)}" onclick="markVideoSeen('${esc(video.videoId)}')" target="_blank" rel="noopener" class="group relative flex min-w-0 items-center gap-3 overflow-hidden rounded-none border border-slate-700/80 bg-slate-800/90 p-3 shadow-lg shadow-black/20 transition hover:border-red-500/60 hover:bg-slate-800">
         <span class="absolute inset-y-0 left-0 w-1 bg-red-500/80"></span>
         <span class="ml-1 shrink-0">${icon}</span>
         <span class="min-w-0 flex-1">
@@ -830,7 +830,7 @@ function videoCard(video, categories = []) {
   return `
   <article data-video-id="${esc(video._id)}" class="motion-card group relative z-0 soft-panel ${cardTone} border rounded-none overflow-visible transition-all duration-300 hover:z-50 hover:-translate-y-1">
     <div class="relative aspect-video bg-slate-950 overflow-hidden">
-      <a href="${esc(video.link)}" target="_blank" class="absolute inset-0">
+      <a href="${esc(video.link)}" onclick="markVideoSeen('${esc(video.videoId)}')" target="_blank" class="absolute inset-0">
       <img src="https://img.youtube.com/vi/${esc(video.videoId)}/hqdefault.jpg" alt="${esc(video.title)}" class="${imageTone} w-full h-full object-cover group-hover:scale-105 transition duration-500" loading="lazy">
       <div class="absolute inset-0 bg-gradient-to-t from-slate-950/65 via-transparent to-transparent opacity-90 group-hover:opacity-60 transition"></div>
       </a>
@@ -853,7 +853,7 @@ function videoCard(video, categories = []) {
         <button onclick="toggleShort('${esc(video._id)}')" class="${video.isShort ? "inline-flex opacity-100 text-amber-300 border border-amber-500/50 bg-amber-950/80" : "hidden group-hover:inline-flex opacity-0 group-hover:opacity-100 text-slate-300 hover:text-amber-300 bg-slate-950/80"} h-9 w-9 items-center justify-center rounded-lg shadow-lg backdrop-blur transition-all duration-200 hover:bg-slate-900" title="${video.isShort ? "Marked as Short (click to unmark)" : "Click to mark as Short"}">
           <i class="fa-solid fa-mobile-screen-button text-sm"></i>
         </button>
-        <a href="${esc(video.link)}" target="_blank" class="hidden group-hover:inline-flex opacity-0 group-hover:opacity-100 h-9 w-9 items-center justify-center rounded-lg bg-slate-950/80 text-slate-200 shadow-lg backdrop-blur transition-all duration-200 hover:bg-slate-800 hover:text-white" title="Open video" aria-label="Open video">
+        <a href="${esc(video.link)}" onclick="markVideoSeen('${esc(video.videoId)}')" target="_blank" class="hidden group-hover:inline-flex opacity-0 group-hover:opacity-100 h-9 w-9 items-center justify-center rounded-lg bg-slate-950/80 text-slate-200 shadow-lg backdrop-blur transition-all duration-200 hover:bg-slate-800 hover:text-white" title="Open video" aria-label="Open video">
           ${externalIcon()}
         </a>
       </div>
@@ -953,6 +953,27 @@ window.toggleLong = async function toggleLong(id) {
 
 window.toggleRead = async function toggleRead(id) {
   await updateVideoFlag(id, "isNew", "videos:toggleRead", "fa-eye", "text-slate-200", "text-slate-200");
+};
+
+window.markVideoSeen = async function markVideoSeen(videoId) {
+  const video = [...currentFeedVideos.values()].find((item) => item.videoId === videoId);
+  const wasNew = Boolean(video?.isNew);
+  if (wasNew) {
+    video.isNew = false;
+    const article = document.querySelector(`[data-video-id="${CSS.escape(video._id)}"]`);
+    if (article) article.outerHTML = videoCard(video, currentFeedCategories);
+  }
+  try {
+    await callConvex("mutation", "videos:markSeenByVideoId", { videoId });
+    refreshNavOnly().catch((err) => console.warn("Could not refresh feed counts", err));
+  } catch (err) {
+    if (wasNew) {
+      video.isNew = true;
+      const article = document.querySelector(`[data-video-id="${CSS.escape(video._id)}"]`);
+      if (article) article.outerHTML = videoCard(video, currentFeedCategories);
+    }
+    console.warn("Could not mark video as seen", err);
+  }
 };
 
 window.toggleShort = async function toggleShort(id) {
@@ -2151,13 +2172,19 @@ document.addEventListener("DOMContentLoaded", () => {
 // Browsers throttle background tabs, so refresh the feed when it becomes
 // visible again to restore folder controls and counts that may be stale.
 let lastForegroundFeedRefresh = 0;
-function refreshFeedOnForeground() {
+let foregroundFeedRefreshInProgress = false;
+async function refreshFeedOnForeground() {
   if (PAGE !== "feed" || document.visibilityState !== "visible") return;
+  if (foregroundFeedRefreshInProgress) return;
   const now = Date.now();
   if (now - lastForegroundFeedRefresh < 2000) return;
   lastForegroundFeedRefresh = now;
-  refreshNavAndDispatch();
+  foregroundFeedRefreshInProgress = true;
+  try {
+    await refreshNavAndDispatch();
+  } finally {
+    foregroundFeedRefreshInProgress = false;
+  }
 }
 
 document.addEventListener("visibilitychange", refreshFeedOnForeground);
-window.addEventListener("focus", refreshFeedOnForeground);
