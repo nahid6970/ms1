@@ -696,6 +696,35 @@ def generate_static_html(data, custom_syntaxes):
             color: inherit;
         }
 
+        /* Standard Markdown mode — block-level rendering for website-pasted content */
+        .standard-markdown-preview { white-space: normal !important; }
+        .standard-markdown-preview p { margin: 0 0 0.6em 0; line-height: 1.5; }
+        .standard-markdown-preview p:last-child { margin-bottom: 0; }
+        .standard-markdown-preview h1,.standard-markdown-preview h2,.standard-markdown-preview h3,
+        .standard-markdown-preview h4,.standard-markdown-preview h5,.standard-markdown-preview h6
+            { font-weight: 700; margin: 0.5em 0 0.25em 0; line-height: 1.3; }
+        .standard-markdown-preview h1 { font-size: 1.6em; }
+        .standard-markdown-preview h2 { font-size: 1.35em; }
+        .standard-markdown-preview h3 { font-size: 1.15em; }
+        .standard-markdown-preview h4 { font-size: 1.05em; }
+        .standard-markdown-preview h5 { font-size: 0.95em; }
+        .standard-markdown-preview h6 { font-size: 0.85em; }
+        .standard-markdown-preview ul,.standard-markdown-preview ol
+            { margin: 0.3em 0 0.6em 0; padding-left: 1.5em; }
+        .standard-markdown-preview li { margin: 0.15em 0; line-height: 1.5; }
+        .standard-markdown-preview blockquote
+            { border-left: 3px solid #aaa; margin: 0.4em 0; padding: 0.2em 0.8em; color: #888; font-style: italic; }
+        .standard-markdown-preview pre
+            { background: #1e1e1e; color: #d4d4d4; border-radius: 4px; padding: 8px 10px;
+              overflow-x: auto; font-size: 0.88em; margin: 0.4em 0; white-space: pre; }
+        .standard-markdown-preview pre code { background: none; border: none; padding: 0; color: inherit; }
+        .standard-markdown-preview hr { border: none; border-top: 1px solid #ccc; margin: 0.6em 0; }
+        .standard-markdown-preview table { border-collapse: collapse; width: 100%; margin: 0.4em 0; font-size: 0.95em; }
+        .standard-markdown-preview th,.standard-markdown-preview td
+            { border: 1px solid #ccc; padding: 4px 8px; text-align: left; }
+        .standard-markdown-preview th { background: rgba(0,0,0,0.06); font-weight: 600; }
+        .standard-markdown-preview .katex-display { overflow-x: auto; overflow-y: hidden; margin: 0.4em 0; }
+
         /* Text wrapping enabled */
         .wrap-enabled td:not(.row-number) {
             white-space: normal;
@@ -2240,8 +2269,13 @@ def generate_static_html(data, custom_syntaxes):
                         (cellValue.includes('|') && cellValue.split('|').length >= 2) ||
                         (typeof customColorSyntaxes !== 'undefined' && customColorSyntaxes.some(syntax => cellValue.includes(syntax.marker)));
                     
-                    if (hasMarkdown) {
-                        // Apply markdown formatting
+                    if (cellStyle.standardMarkdown && window.marked) {
+                        // Standard Markdown mode: render with marked.js (uses KaTeX for math)
+                        cellContent.classList.add('standard-markdown-preview');
+                        cellContent.style.whiteSpace = 'normal';
+                        cellContent.innerHTML = window.marked.parse(String(cellValue), { breaks: true, gfm: true });
+                    } else if (hasMarkdown) {
+                        // Apply custom markdown formatting
                         cellContent.innerHTML = parseMarkdown(cellValue, cellStyle);
                     } else if (cellValue.includes('\\n')) {
                         // Just handle newlines
@@ -2249,8 +2283,6 @@ def generate_static_html(data, custom_syntaxes):
                     } else {
                         cellContent.textContent = cellValue;
                     }
-                    
-                    cellContent.style.color = col.textColor || '#000000';
 
                     if (col.font && col.font !== '') {
                         cellContent.style.fontFamily = `'${col.font}', 'JetBrainsMono Nerd Font', monospace`;
@@ -4474,6 +4506,48 @@ def generate_static_html(data, custom_syntaxes):
             
             // Font size scale is applied via renderTable after data loads
         };
+    </script>
+    <!-- marked.js for Standard Markdown cells -->
+    <script src="https://cdn.jsdelivr.net/npm/marked@12/marked.min.js"></script>
+    <script>
+        // Configure marked.js with KaTeX math extensions ($$...$$ and $...$)
+        document.addEventListener('DOMContentLoaded', () => {
+            if (!window.marked || !window.katex) return;
+            window.marked.use({
+                extensions: [
+                    {
+                        name: 'mathDisplay',
+                        level: 'block',
+                        start(src) { return src.indexOf('$$'); },
+                        tokenizer(src) {
+                            const match = src.match(/^\$\$([\s\S]+?)\$\$/);
+                            if (match) return { type: 'mathDisplay', raw: match[0], math: match[1].trim() };
+                        },
+                        renderer(token) {
+                            try {
+                                return '<div class="katex-display">' +
+                                    window.katex.renderToString(token.math, { throwOnError: false, displayMode: true }) +
+                                    '</div>';
+                            } catch(e) { return '<div class="katex-display">' + token.math + '</div>'; }
+                        }
+                    },
+                    {
+                        name: 'mathInline',
+                        level: 'inline',
+                        start(src) { return src.indexOf('$'); },
+                        tokenizer(src) {
+                            const match = src.match(/^\$(?!\$)((?:[^$]|\\\$)+?)\$/);
+                            if (match) return { type: 'mathInline', raw: match[0], math: match[1].trim() };
+                        },
+                        renderer(token) {
+                            try {
+                                return window.katex.renderToString(token.math, { throwOnError: false, displayMode: false });
+                            } catch(e) { return '$' + token.math + '$'; }
+                        }
+                    }
+                ]
+            });
+        });
     </script>
 </head>
 <body>
