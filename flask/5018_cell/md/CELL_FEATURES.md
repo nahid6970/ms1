@@ -96,11 +96,11 @@ The cell AI editor's **Copy CLI task** button copies a stable cell reference and
 **Persistence:** The flag is stored per-cell in `cellStyles` as `standardMarkdown: true`. It survives saves and reloads.
 **Multi-cell:** Works with multi-cell selection — applies or removes the flag for all selected cells at once.
 **Global mode override:** A cell with this flag renders its preview even when the global mode is Raw.
-**Export:** `export_static.py` includes the same `marked.js` CDN, KaTeX math extension, and render branch, so exported HTML shows the same output.
+**Export:** `export_static.py` includes the same `marked.js` CDN and KaTeX math extension. It also applies custom syntaxes marked **In MD** after Markdown parsing, matching the app.
 **Limitation:** The app's custom syntax (custom color markers, `##text##`, `@@italic@@`, `[[links]]`, etc.) does not apply to standard-markdown cells by default. Those cells use CommonMark only — unless a custom syntax has its **"In MD"** flag enabled (see Custom Color Syntax settings).
 
 ## Custom Color Syntax — "In MD" per-syntax toggle
 **Access:** Settings → Custom Color Syntax → **In MD** checkbox column.
-**Purpose:** Opt individual custom syntaxes into Standard Markdown cells. Only syntaxes with "In MD" ticked are applied (as a post-pass on `marked.js` output) in Standard Markdown cells. Syntaxes without the flag remain exclusive to the app's custom renderer.
+**Purpose:** Opt individual custom syntaxes into Standard Markdown cells and exported Standard Markdown cells. Only syntaxes with "In MD" ticked are applied after `marked.js` parsing. Syntaxes without the flag remain exclusive to the app's custom renderer.
 **Storage:** `allowInStandardMarkdown: true/false` field on each syntax object in `custom_syntaxes.json`.
 **Default:** Off for all new syntaxes.

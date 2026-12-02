@@ -2275,7 +2275,8 @@ def generate_static_html(data, custom_syntaxes):
                         // Standard Markdown mode: render with marked.js (uses KaTeX for math)
                         cellContent.classList.add('standard-markdown-preview');
                         cellContent.style.whiteSpace = 'normal';
-                        cellContent.innerHTML = window.marked.parse(String(cellValue), { breaks: true, gfm: true });
+                        const markdownHtml = window.marked.parse(String(cellValue), { breaks: true, gfm: true });
+                        cellContent.innerHTML = applyCustomColorSyntaxesForStandardMarkdown(markdownHtml);
                     } else if (hasMarkdown) {
                         // Apply custom markdown formatting
                         cellContent.innerHTML = parseMarkdown(cellValue, cellStyle);
@@ -4367,6 +4368,24 @@ def generate_static_html(data, custom_syntaxes):
                     if (syntax.isItalic) style += ' font-style: italic;';
                     if (syntax.isUnderline) style += ' text-decoration: underline;';
                     
+                    return '<span style="' + style + '">' + content + '</span>';
+                });
+            });
+            return formatted;
+        }
+
+        function applyCustomColorSyntaxesForStandardMarkdown(text) {
+            let formatted = text;
+            customColorSyntaxes.forEach(syntax => {
+                if (!syntax.allowInStandardMarkdown || !syntax.marker) return;
+                const escapedMarker = syntax.marker.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&');
+                const regex = new RegExp(escapedMarker + '(.+?)' + escapedMarker, 'g');
+                formatted = formatted.replace(regex, (match, content) => {
+                    let style = 'background: ' + syntax.bgColor + '; color: ' + syntax.fgColor + '; padding: 1px 4px; border-radius: 3px; display: inline; vertical-align: baseline; line-height: 1.3; box-decoration-break: clone; -webkit-box-decoration-break: clone;';
+                    if (syntax.isBold) style += ' font-weight: bold;';
+                    if (syntax.isItalic) style += ' font-style: italic;';
+                    if (syntax.isUnderline) style += ' text-decoration: underline;';
+                    if (syntax.fontSize) style += ' font-size: ' + syntax.fontSize + 'em;';
                     return '<span style="' + style + '">' + content + '</span>';
                 });
             });

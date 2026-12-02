@@ -40,8 +40,8 @@ Independent of the global view mode, individual cells can be switched to **Stand
 | **Storage** | `standardMarkdown: true` in that cell's `cellStyles` entry |
 | **Override** | Renders even when the global mode is Raw |
 | **Styling** | `.standard-markdown-preview` CSS class — `white-space: normal`, heading sizes, list indentation, blockquote border, code fence dark background, GFM table borders |
-| **Export** | `export_static.py` includes the same `marked.js` CDN + KaTeX extension + render branch |
-| **Limitation** | App-specific custom syntax (custom color markers, `##text##`, `@@italic@@`, `[[links]]`, etc.) does not apply — CommonMark only |
+| **Export** | `export_static.py` includes the same `marked.js` CDN + KaTeX extension and applies custom color syntaxes enabled with **In MD** |
+| **Limitation** | App-specific custom syntax does not apply unless that custom color syntax is enabled with **In MD** |
 
 This mode is for cells containing content pasted from websites, documentation, or any source that uses standard markdown rather than the app's custom syntax.
 

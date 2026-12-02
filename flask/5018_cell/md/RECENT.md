@@ -1,5 +1,20 @@
 # Recent Development Log
 
+## [2026-12-02] - Apply Enabled Custom Syntaxes in Exported Standard Markdown
+
+**What Changed:**
+- Fixed `export_static.py` so Standard Markdown cells apply custom color syntaxes that have `allowInStandardMarkdown: true`, matching the app's renderer.
+- Export styling retains bold, italic, underline, and font size options.
+
+**Files Modified:**
+- `export_static.py` — added the filtered Standard Markdown custom-syntax post-pass.
+- `md/CELL_FEATURES.md`, `md/MARKDOWN_MODES.md`, and `md/CUSTOM_SYNTAX.md` — documented matching export behavior.
+- `md/RECENT.md` — this entry.
+
+**Verification:** Not run.
+
+---
+
 ## [2026-12-02] - Custom Syntax "In MD" Toggle for Standard Markdown Cells
 
 **What Changed:**
