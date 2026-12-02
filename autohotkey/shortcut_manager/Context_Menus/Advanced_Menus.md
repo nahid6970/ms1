@@ -43,3 +43,7 @@
 -[name:013][text:nahid697013@gmail.com]
 -[name:014][text:nahid697014@gmail.com]
 -[name:du.ac][text:nahid-2016912207@fin.du.ac.bd]
+
+[name:PDF Prompt]
+-[name:Check Issues][here check if every mcq is correct and tell me if u find any wrong]
+-[name:Subject Specific][all give me all of english questions with answer and why it is right there maybe some confusing ones so i can easily understand]
