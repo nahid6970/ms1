@@ -1,5 +1,29 @@
 # Recent Development Log
 
+## [2026-12-02] - KaTeX Overflow Fix & export_static.py Script Tag Bug
+
+**What Changed:**
+
+### KaTeX Display Math Scrollbar Removal
+- Long display math equations (`$$...$$`) inside standard-markdown cells were showing a horizontal scrollbar within the equation line.
+- Root cause: KaTeX's own stylesheet sets `overflow-x: auto` on `.katex-display`; the app had no override.
+- Fixed by adding a global CSS override (`overflow-x: visible !important; overflow-y: visible !important`) on `.katex-display` and `.katex-html` so equations extend naturally and the table container's own scroll handles navigation.
+- Applied in both `static/style.css` and `export_static.py` inline styles.
+
+### export_static.py Broken Output Fix
+- The previous KaTeX overflow fix accidentally dropped the `<script>` opening tag and `let tableData = ...` line when patching `</style>` → `<script>` in the Python string template.
+- This caused the exported HTML to render all JavaScript as visible page text.
+- Fixed by restoring `</style>\n    <script>\n        let tableData = ...` in the correct order.
+
+**Files Modified:**
+- `static/style.css` — global `.katex-display` and `.katex-html` overflow override appended; `.standard-markdown-preview .katex-display` changed from `overflow-x: auto` to `visible`
+- `export_static.py` — same overflow override added to inline `<style>`, `<script>` tag and `let tableData` line restored
+
+**Verification:**
+- `git diff --check` passed; browser verification was not performed.
+
+---
+
 ## [2026-12-01] - Standard Markdown Mode (Per-Cell) & <br> F3 Offset Fix
 
 **What Changed:**
