@@ -5514,6 +5514,8 @@ function applyMarkdownFormatting(rowIndex, colIndex, value, inputElement = null)
                 breaks: true,
                 gfm: true
             });
+            // Apply whitelisted custom syntaxes on top of the standard markdown output
+            formattedHTML = applyCustomColorSyntaxesForStandardMarkdown(formattedHTML);
         } else {
             formattedHTML = hasMarkdown
                 ? parseMarkdown(value, cellStyle)
@@ -5937,7 +5939,8 @@ function applyMarkdownFormatting(rowIndex, colIndex, value, inputElement = null)
             preview.innerHTML = (() => {
                 const cs = getCellStyle(rowIndex, colIndex);
                 if (cs.standardMarkdown && window.marked) {
-                    return window.marked.parse(String(newRawValue), { breaks: true, gfm: true });
+                    let html = window.marked.parse(String(newRawValue), { breaks: true, gfm: true });
+                    return applyCustomColorSyntaxesForStandardMarkdown(html);
                 }
                 return hasMarkdown ? parseMarkdown(newRawValue, cs) : applyCustomColorSyntaxesRaw(escapeHtml(newRawValue)).replace(/\n/g, '<br>');
             })();
@@ -18874,6 +18877,7 @@ function renderCustomColorSyntaxList() {
         <div style="flex: 0 0 170px;">Marker / Prefix + Suffix</div>
         <div style="flex: 0 0 100px;">Colors</div>
         <div style="flex: 0 0 170px;">Format</div>
+        <div style="flex: 0 0 44px;" title="Apply this syntax in Standard Markdown cells">In MD</div>
         <div style="flex: 1;">Preview</div>
         <div style="flex: 0 0 40px;"></div>
     `;
@@ -18921,6 +18925,12 @@ function renderCustomColorSyntaxList() {
                 <input type="number" value="${syntax.fontSize || ''}" placeholder="em" min="0.5" max="5" step="0.1"
                     onchange="updateCustomSyntax(${index}, 'fontSize', this.value ? parseFloat(this.value) : '')"
                     title="Font size in em (e.g. 1.5 = 1.5× normal)" style="width:44px; padding:2px 4px; font-size:11px; border:1px solid #ccc; border-radius:3px;">
+            </div>
+
+            <div class="cs-col-in-md" title="When enabled, this syntax also applies inside Standard Markdown cells">
+                <label class="toggle-icon ${syntax.allowInStandardMarkdown ? 'active' : ''}" title="Apply in Standard Markdown cells">
+                    <input type="checkbox" ${syntax.allowInStandardMarkdown ? 'checked' : ''} onchange="updateCustomSyntax(${index}, 'allowInStandardMarkdown', this.checked)"> MD
+                </label>
             </div>
 
             <div class="cs-col-preview">
@@ -18988,7 +18998,8 @@ function addCustomColorSyntax() {
         isBold: false,
         isItalic: false,
         isUnderline: false,
-        fontSize: ''
+        fontSize: '',
+        allowInStandardMarkdown: false
     });
     saveCustomColorSyntaxes();
     renderCustomColorSyntaxList();
@@ -19005,7 +19016,8 @@ function addCustomPrefixSuffixSyntax() {
         isBold: false,
         isItalic: false,
         isUnderline: false,
-        fontSize: ''
+        fontSize: '',
+        allowInStandardMarkdown: false
     });
     rebuildCustomSyntaxCache();
     saveCustomColorSyntaxes();
@@ -19461,6 +19473,25 @@ function applyCustomColorSyntaxes(text) {
         });
     });
 
+    return formatted;
+}
+
+// Filtered version for Standard Markdown cells — only applies syntaxes with allowInStandardMarkdown: true
+function applyCustomColorSyntaxesForStandardMarkdown(text) {
+    let formatted = text;
+    customColorSyntaxes.forEach(syntax => {
+        if (!syntax.allowInStandardMarkdown) return;
+        const regex = getCustomSyntaxRegex(syntax, '(.+?)', true);
+        if (!regex) return;
+        formatted = formatted.replace(regex, (match, content) => {
+            let style = `background: ${syntax.bgColor}; color: ${syntax.fgColor}; padding: 1px 4px; border-radius: 3px; display: inline; vertical-align: baseline; line-height: 1.3; box-decoration-break: clone; -webkit-box-decoration-break: clone;`;
+            if (syntax.isBold) style += ' font-weight: bold;';
+            if (syntax.isItalic) style += ' font-style: italic;';
+            if (syntax.isUnderline) style += ' text-decoration: underline;';
+            if (syntax.fontSize) style += ` font-size: ${syntax.fontSize}em;`;
+            return `<span style="${style}">${content}</span>`;
+        });
+    });
     return formatted;
 }
 

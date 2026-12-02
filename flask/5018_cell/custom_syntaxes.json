@@ -21,7 +21,8 @@
     "isBold": true,
     "isItalic": false,
     "isUnderline": false,
-    "marker": "∆∆"
+    "marker": "∆∆",
+    "allowInStandardMarkdown": true
   },
   {
     "bgColor": "#80E5FF",

@@ -1,5 +1,26 @@
 # Recent Development Log
 
+## [2026-12-02] - Custom Syntax "In MD" Toggle for Standard Markdown Cells
+
+**What Changed:**
+
+Each custom color syntax in **Settings → Custom Color Syntax** now has an **"In MD"** checkbox column. When ticked, that syntax is also applied as a post-processing pass on top of the `marked.js` output in Standard Markdown cells. Syntaxes without the flag are ignored in Standard Markdown cells, keeping clean separation between the two render modes.
+
+**Implementation:**
+- New `applyCustomColorSyntaxesForStandardMarkdown(text)` function — same logic as `applyCustomColorSyntaxes` but filters to `syntax.allowInStandardMarkdown === true` only.
+- Called at both Standard Markdown render sites: initial render in `applyMarkdownFormatting()` and the blur-handler IIFE.
+- Settings UI: "In MD" header column added, plus a `.cs-col-in-md` toggle checkbox per row wired to `updateCustomSyntax(index, 'allowInStandardMarkdown', checked)`. Persisted to `custom_syntaxes.json` automatically via the existing save path.
+- New syntaxes default to `allowInStandardMarkdown: false`.
+
+**Files Modified:**
+- `static/script.js` — `applyCustomColorSyntaxesForStandardMarkdown()` function; both `marked.parse()` render sites updated; settings UI row and header updated; `addCustomColorSyntax`/`addCustomPrefixSuffixSyntax` defaults updated
+- `static/style.css` — `.cs-col-in-md` column style added
+
+**Verification:**
+- `git diff --check` passed; browser verification was not performed.
+
+---
+
 ## [2026-12-02] - KaTeX Overflow Fix & export_static.py Script Tag Bug
 
 **What Changed:**
