@@ -1795,8 +1795,8 @@ def generate_static_html(data, custom_syntaxes):
         .katex-display { overflow-x: visible !important; overflow-y: visible !important; }
         .katex-html { overflow-x: visible !important; }
     </style>
-        
-        // Try to restore last viewed sheet from localStorage, fallback to embedded activeSheet
+    <script>
+        let tableData = ''' + json.dumps(data) + ''';
         let currentSheet = parseInt(localStorage.getItem('staticExportActiveSheet')) || ''' + str(active_sheet) + ''';
         
         // Validate the sheet index
