@@ -1360,9 +1360,20 @@ code {
 }
 
 .standard-markdown-preview .katex-display {
-    overflow-x: auto;
-    overflow-y: hidden;
+    overflow-x: visible;
+    overflow-y: visible;
     margin: 0.4em 0;
+}
+
+/* Prevent KaTeX from adding a scrollbar inside cells — let the cell/table scroll instead */
+.markdown-preview .katex-display,
+.markdown-preview .katex-html {
+    overflow-x: visible !important;
+    overflow-y: visible !important;
+}
+
+.markdown-preview .katex-display {
+    margin: 0.3em 0;
 }
 
 /* Standard Markdown mode — proper block-level rendering for website-pasted content */
@@ -6985,3 +6996,13 @@ td.has-cell-ai-rank > .markdown-preview {
 input[type=number]::-webkit-inner-spin-button,
 input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 input[type=number] { -moz-appearance: textfield; }
+
+/* Override KaTeX default overflow — prevent scrollbars inside cells.
+   The table container handles horizontal scrolling. */
+.katex-display {
+    overflow-x: visible !important;
+    overflow-y: visible !important;
+}
+.katex-html {
+    overflow-x: visible !important;
+}

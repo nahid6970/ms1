@@ -723,7 +723,8 @@ def generate_static_html(data, custom_syntaxes):
         .standard-markdown-preview th,.standard-markdown-preview td
             { border: 1px solid #ccc; padding: 4px 8px; text-align: left; }
         .standard-markdown-preview th { background: rgba(0,0,0,0.06); font-weight: 600; }
-        .standard-markdown-preview .katex-display { overflow-x: auto; overflow-y: hidden; margin: 0.4em 0; }
+        .standard-markdown-preview .katex-display { overflow-x: visible; overflow-y: visible; margin: 0.4em 0; }
+        .standard-markdown-preview .katex-html { overflow-x: visible !important; }
 
         /* Text wrapping enabled */
         .wrap-enabled td:not(.row-number) {
@@ -1790,9 +1791,10 @@ def generate_static_html(data, custom_syntaxes):
                 width: 95%;
             }
         }
+        /* Override KaTeX default overflow — prevent scrollbars inside cells */
+        .katex-display { overflow-x: visible !important; overflow-y: visible !important; }
+        .katex-html { overflow-x: visible !important; }
     </style>
-    <script>
-        let tableData = ''' + json.dumps(data) + ''';
         
         // Try to restore last viewed sheet from localStorage, fallback to embedded activeSheet
         let currentSheet = parseInt(localStorage.getItem('staticExportActiveSheet')) || ''' + str(active_sheet) + ''';
