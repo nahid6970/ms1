@@ -1,5 +1,22 @@
 # Problems & Fixes Log
 
+## 2026-12-02 - Modify md File was missing from the generated selection menu
+
+**Problem:** Enabling the Markdown-file toggle did not add the action to the Ctrl+D popup because the first implementation added it to the editor's shortcut-list context menu instead.
+
+**Root Cause:** The requested "context menu" meant the generated selection menu shown by the shortcut, not the GUI's right-click menu.
+
+**Solution:** Append a separator and **Modify md File** to the generated AHK menu when `show_modify_md` is enabled and the shortcut has a `.md` or `.markdown` source file. The action runs Notepad++ with that file. Also fixed an indentation error in the editor context-menu setup.
+
+**Files Modified:**
+
+- `ahk_gui_pyqt.py`
+- `generated_shortcuts.ahk`
+- `md/FEATURES.md`
+- `md/SELECTION_MENU.md`
+- `md/RECENT.md`
+- `md/PROBLEMS_AND_FIXES.md`
+
 ## 2026-09-29 - Exclusion rules did not cover every shortcut type
 
 **Problem:** Key remaps and hotkeys inside background scripts could bypass exclusion rules. Text and file triggers also needed guards when a blank rule excludes all shortcuts.

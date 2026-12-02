@@ -1562,6 +1562,13 @@ SendText("Hello World")"""
             menu_row.addWidget(menu_info_btn)
             menu_row.addStretch()
             replacement_layout.addLayout(menu_row)
+
+            self.show_modify_md_checkbox = QCheckBox('Show "Modify md File" in context menu')
+            self.show_modify_md_checkbox.setToolTip(
+                "Adds a context-menu command that opens this shortcut's linked Markdown file in Notepad++."
+            )
+            self.show_modify_md_checkbox.setStyleSheet(self.show_as_menu_checkbox.styleSheet())
+            replacement_layout.addWidget(self.show_modify_md_checkbox)
             
             top_layout.addLayout(replacement_layout)
         
@@ -1825,6 +1832,7 @@ SendText("Hello World")"""
             method_map = {"paste": 0, "sendtext": 1, "sendinput": 2, "sendevent": 3}
             self.delivery_method_combo.setCurrentIndex(method_map.get(delivery, 0))
             self.show_as_menu_checkbox.setChecked(self.shortcut_data.get("show_as_menu", False))
+            self.show_modify_md_checkbox.setChecked(self.shortcut_data.get("show_modify_md", False))
             
             self.window_title_edit.setText(self.shortcut_data.get("window_title", ""))
             self.process_name_edit.setText(self.shortcut_data.get("process_name", ""))
@@ -2336,6 +2344,7 @@ SendText("Hello World")"""
                 "source_file": source_file,
                 "delivery_method": ["paste", "sendtext", "sendinput", "sendevent"][self.delivery_method_combo.currentIndex()],
                 "show_as_menu": self.show_as_menu_checkbox.isChecked(),
+                "show_modify_md": self.show_modify_md_checkbox.isChecked(),
                 "window_title": self.window_title_edit.text().strip(),
                 "process_name": self.process_name_edit.text().strip(),
                 "window_class": self.window_class_edit.text().strip(),
@@ -5995,6 +6004,16 @@ class AHKShortcutEditor(QMainWindow):
                             else:
                                 action_code = get_modular_action_code(node['tags'], paste_func)
                                 output_lines.append(f'    m.Add("{safe_display}", (ItemName, ItemPos, MyMenu) => {action_code})')
+
+                        # Add an optional final item that opens this menu's Markdown source in Notepad++.
+                        source_ext = os.path.splitext(source_file)[1].lower()
+                        if shortcut.get('show_modify_md', False) and source_ext in ('.md', '.markdown'):
+                            run_command = escape_ahk_string(f'notepad++.exe "{source_file}"')
+                            output_lines.append('    m.Add()')
+                            output_lines.append(
+                                '    m.Add("Modify md File", (ItemName, ItemPos, MyMenu) => '
+                                f'Run("{run_command}"))'
+                            )
                         
                         output_lines.append("    m.Show()")
                         output_lines.append("}")

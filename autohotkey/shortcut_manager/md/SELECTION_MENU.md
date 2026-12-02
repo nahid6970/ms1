@@ -127,4 +127,8 @@ Open the **Settings** dialog in the AutoHotkey Shortcut Editor GUI. You will fin
 
 These values are saved to `ahk_shortcuts.json` under `selection_menu_font_family`, `selection_menu_font_size`, and `use_native_menu` and automatically compiled into `generated_shortcuts.ahk`.
 
+## Open a linked Markdown source from the shortcut context menu
+
+Text shortcuts with a linked Markdown source can enable **Show "Modify md File" in context menu** below the selection-menu checkbox. The generated selection menu then appends **Modify md File** at the bottom, after a separator. Choosing it runs `notepad++.exe` with the linked `.md` or `.markdown` path. Notepad++ must be installed in a standard location or available on `PATH`.
+
 

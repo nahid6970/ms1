@@ -1,5 +1,12 @@
 # Recent Development Log
 
+## 2026-12-02 - Add linked Markdown action to selection menus
+
+- Added a per-text-shortcut **Show "Modify md File" in context menu** toggle. When enabled for a shortcut linked to a `.md` or `.markdown` file, AHK generation appends a separator and **Modify md File** to the bottom of its selection menu; selecting it launches Notepad++ with the source path.
+- Corrected the action's placement after clarifying that it belongs in the generated Ctrl+D selection menu, not the editor's shortcut-list context menu. Updated the local generated AHK output for the existing Ctrl+D shortcut.
+- Fixed an indentation error in the editor context-menu setup and verified `ahk_gui_pyqt.py` with `python -m py_compile`.
+- Updated `FEATURES.md` and `SELECTION_MENU.md` with the setting and behavior.
+
 ## 2026-11-21 - Keep GUI Launcher Windows Visible
 
 - Fixed launcher generation so `Hide Terminal Window` no longer passes AutoHotkey's `Hide` option to direct executables. That option hid GUI applications such as Game Speed Control along with any console window.
