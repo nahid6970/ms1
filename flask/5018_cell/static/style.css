@@ -1135,6 +1135,25 @@ th {
     stroke: #fff !important;
 }
 
+.btn-header-danger {
+    background: #fff1f1 !important;
+    border-color: #dc3545 !important;
+    opacity: 1 !important;
+    filter: none !important;
+}
+.btn-header-danger svg {
+    stroke: #dc3545 !important;
+}
+.btn-header-danger:hover {
+    background: #dc3545 !important;
+    border-color: #b02a37 !important;
+    opacity: 1 !important;
+    filter: none !important;
+}
+.btn-header-danger:hover svg {
+    stroke: #fff !important;
+}
+
 .header-toggle-group {
     display: flex;
     align-items: center;
