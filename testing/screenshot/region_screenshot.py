@@ -58,8 +58,9 @@ def ensure_dependencies():
 ensure_dependencies()
 
 from PIL import ImageGrab, ImageQt
-from PyQt6.QtCore import QPoint, QRect, QSize, Qt, QThread, pyqtSignal
-from PyQt6.QtGui import QColor, QFont, QPainter, QPen, QPixmap
+from PyQt6.QtCore import QByteArray, QPoint, QRect, QSize, Qt, QThread, QTimer, pyqtSignal
+from PyQt6.QtGui import QColor, QFont, QIcon, QPainter, QPen, QPixmap
+from PyQt6.QtSvg import QSvgRenderer
 from PyQt6.QtWidgets import (QApplication, QDialog, QFileDialog, QGridLayout, QHBoxLayout,
     QLabel, QMessageBox, QPushButton, QScrollArea, QTextEdit, QToolButton, QVBoxLayout,
     QWidget, QInputDialog, QMenu, QStyle,
@@ -68,7 +69,28 @@ from PyQt6.QtWidgets import (QApplication, QDialog, QFileDialog, QGridLayout, QH
 # CYBERPUNK THEME PALETTE (THEME_GUIDE.md)
 CP_BG="#050505"; CP_PANEL="#111111"; CP_YELLOW="#FCEE0A"; CP_CYAN="#00F0FF"; CP_RED="#FF003C"; CP_GREEN="#00ff21"; CP_ORANGE="#ff934b"; CP_DIM="#3a3a3a"; CP_TEXT="#E0E0E0"; CP_SUBTEXT="#808080"
 UI_FONT="JetBrainsMono NFP"
-BASE_DIR=Path(__file__).resolve().parent; CONFIG_FILE=BASE_DIR / "folders.json"
+BASE_DIR=Path(__file__).resolve().parent; CONFIG_FILE=BASE_DIR / "folders.json"; SETTINGS_FILE=BASE_DIR / "setting.json"
+CLAUDE_CHAT_URL="https://claude.ai/new"
+ACTION_LABELS={"BROWSER":"OPEN IN CHROME","CLAUDE":"OPEN IN CLAUDE","GOOGLE_IMG":"GOOGLE LENS","OCR":"EXTRACT TEXT"}
+ACTION_GLYPHS={"BROWSER":"🌏","CLAUDE":"🤖","GOOGLE_IMG":"🔍","OCR":"📝"}
+
+def load_settings():
+    try:
+        data=json.loads(SETTINGS_FILE.read_text(encoding="utf-8"))
+        return data if isinstance(data,dict) else {}
+    except (OSError,ValueError): return {}
+
+def save_settings(settings):
+    try: SETTINGS_FILE.write_text(json.dumps(settings,indent=2),encoding="utf-8")
+    except OSError as exc: QMessageBox.critical(None,"Settings error",str(exc))
+
+def svg_icon(svg):
+    if not svg: return QIcon()
+    renderer=QSvgRenderer(QByteArray(svg.encode("utf-8")))
+    if not renderer.isValid(): return QIcon()
+    pixmap=QPixmap(32,32); pixmap.fill(Qt.GlobalColor.transparent)
+    painter=QPainter(pixmap); renderer.render(painter); painter.end()
+    return QIcon(pixmap)
 
 def load_folders():
     try:
@@ -117,6 +139,29 @@ def copy_image_for_browser(image):
     """Put a durable Windows bitmap on the clipboard before opening Chrome."""
     return send_to_clipboard(image)
 
+def paste_image_into_chrome(process_id):
+    """Focus the launched Chrome window and paste its clipboard image."""
+    try:
+        import win32gui, win32process
+        windows=[]
+        def collect(hwnd,_):
+            if win32gui.IsWindowVisible(hwnd):
+                _,pid=win32process.GetWindowThreadProcessId(hwnd)
+                if pid==process_id: windows.append(hwnd)
+        win32gui.EnumWindows(collect,None)
+        if not windows: return
+        hwnd=windows[0]
+        win32gui.ShowWindow(hwnd,5)
+        win32gui.SetForegroundWindow(hwnd)
+        import ctypes
+        user32=ctypes.windll.user32
+        user32.keybd_event(0x11,0,0,0)  # Ctrl down
+        user32.keybd_event(0x56,0,0,0)  # V down
+        user32.keybd_event(0x56,0,2,0)  # V up
+        user32.keybd_event(0x11,0,2,0)  # Ctrl up
+    except Exception as exc:
+        print(f"Could not paste screenshot into Claude: {exc}")
+
 GLOBAL_QSS=f"""QMainWindow,QDialog{{background:{CP_BG};}} QWidget{{color:{CP_TEXT};font-family:'{UI_FONT}';font-size:10pt;}}
 QPushButton,QToolButton{{background:{CP_DIM};border:1px solid {CP_DIM};color:white;padding:7px 12px;font-weight:bold;}}
 QPushButton:hover,QToolButton:hover{{background:#2a2a2a;border-color:{CP_YELLOW};color:{CP_YELLOW};}} QPushButton:pressed,QToolButton:checked{{background:{CP_YELLOW};color:#000;}}
@@ -148,7 +193,30 @@ class RegionSelector(QDialog):
 
 class SettingsDialog(QDialog):
     def __init__(self,parent=None):
-        super().__init__(parent); self.setWindowTitle("SETTINGS"); self.setMinimumWidth(400); l=QVBoxLayout(self); l.addWidget(QLabel("SETTINGS SYSTEM\nReserved for future customizations.")); b=QPushButton("CLOSE"); b.clicked.connect(self.accept); l.addWidget(b)
+        super().__init__(parent); self.setWindowTitle("ACTION BUTTON ICONS"); self.resize(700,620); self.settings=load_settings(); layout=QVBoxLayout(self)
+        layout.addWidget(QLabel("Paste SVG markup for each action button. Changes are saved in setting.json."))
+        for key,label in ACTION_LABELS.items():
+            group=QWidget(); group_layout=QVBoxLayout(group); group_layout.setContentsMargins(0,4,0,4)
+            header=QHBoxLayout(); header.addWidget(QLabel(label)); header.addStretch()
+            status=QLabel("Custom SVG" if self.settings.get("action_icons",{}).get(key) else "Default icon"); header.addWidget(status)
+            reset=QPushButton("RESET"); reset.clicked.connect(lambda checked=False,k=key,s=status:self.clear_svg(k,self.editors[k],s)); header.addWidget(reset)
+            group_layout.addLayout(header)
+            editor=QTextEdit(); editor.setPlaceholderText('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">...</svg>'); editor.setFixedHeight(90)
+            editor.setPlainText(self.settings.get("action_icons",{}).get(key,"")); self.editors=getattr(self,"editors",{}); self.editors[key]=editor; self.status_labels=getattr(self,"status_labels",{}); self.status_labels[key]=status
+            editor.textChanged.connect(lambda k=key,e=editor,s=status:self.save_svg_code(k,e,s))
+            group_layout.addWidget(editor); layout.addWidget(group)
+        close=QPushButton("CLOSE"); close.clicked.connect(self.accept); layout.addWidget(close)
+    def save_svg_code(self,key,editor,state):
+        svg=editor.toPlainText().strip()
+        icons=self.settings.setdefault("action_icons",{})
+        if not svg:
+            icons.pop(key,None); state.setText("Default icon"); save_settings(self.settings); return
+        if not QSvgRenderer(QByteArray(svg.encode("utf-8"))).isValid():
+            state.setText("Invalid SVG"); return
+        icons[key]=svg; state.setText("Custom SVG"); save_settings(self.settings)
+    def clear_svg(self,key,editor,state):
+        editor.blockSignals(True); editor.clear(); editor.blockSignals(False)
+        self.settings.setdefault("action_icons",{}).pop(key,None); save_settings(self.settings); state.setText("Default icon")
 
 class FolderCardButton(QToolButton):
     def __init__(self,parent=None):
@@ -163,13 +231,17 @@ class FolderCardButton(QToolButton):
 class FolderChooser(QDialog):
     def __init__(self,folders,image,parent=None):
         super().__init__(parent); self.folders=folders; self.image=image; self.choice=None; self.edit_mode=False; self.setWindowTitle("DESTINATION SELECTOR"); self.setWindowFlags(Qt.WindowType.FramelessWindowHint|Qt.WindowType.WindowStaysOnTopHint); self.setMinimumSize(760,420)
-        root=QVBoxLayout(self); head=QHBoxLayout(); title=QLabel("DESTINATION SELECTOR"); title.setStyleSheet(f"color:{CP_GREEN};font-weight:bold;font-size:12pt;"); head.addWidget(title); head.addStretch(); temp=QPushButton("TEMP IMAGES"); temp.clicked.connect(self.open_temp_folder); head.addWidget(temp); settings=QPushButton("⚙ SETTINGS"); settings.clicked.connect(lambda:SettingsDialog(self).exec()); head.addWidget(settings); restart=QPushButton("↺ RESTART"); restart.clicked.connect(self.restart); head.addWidget(restart); root.addLayout(head)
+        root=QVBoxLayout(self); head=QHBoxLayout(); title=QLabel("DESTINATION SELECTOR"); title.setStyleSheet(f"color:{CP_GREEN};font-weight:bold;font-size:12pt;"); head.addWidget(title); head.addStretch(); temp=QPushButton("TEMP IMAGES"); temp.clicked.connect(self.open_temp_folder); head.addWidget(temp); settings=QPushButton("⚙ SETTINGS"); settings.clicked.connect(self.open_settings); head.addWidget(settings); restart=QPushButton("↺ RESTART"); restart.clicked.connect(self.restart); head.addWidget(restart); root.addLayout(head)
         action_label=QLabel("WHAT DO YOU WANT TO DO WITH THIS SCREENSHOT?"); action_label.setStyleSheet(f"color:{CP_YELLOW};font-weight:bold;"); root.addWidget(action_label)
-        actions=QHBoxLayout()
-        for text,value,color in (("📋 COPY","CLIPBOARD",CP_CYAN),("💾 COPY + PATH","CLIPBOARD_PATH",CP_GREEN),("📁 MOVE TO FOLDER","MOVE_TO_FOLDER",CP_YELLOW),("🌏 OPEN IN CHROME","BROWSER",CP_ORANGE),("🔍 GOOGLE LENS","GOOGLE_IMG","#4285f4"),("📝 EXTRACT TEXT","OCR","#e040fb")):
+        actions=QHBoxLayout(); self.action_buttons={}; self.action_default_texts={}
+        for text,value,color in (("📋 COPY","CLIPBOARD",CP_CYAN),("💾 COPY + PATH","CLIPBOARD_PATH",CP_GREEN),("📁 MOVE TO FOLDER","MOVE_TO_FOLDER",CP_YELLOW),("🌏 OPEN IN CHROME","BROWSER",CP_ORANGE),("🤖 OPEN IN CLAUDE","CLAUDE","#d97757"),("🔍 GOOGLE LENS","GOOGLE_IMG","#4285f4"),("📝 EXTRACT TEXT","OCR","#e040fb")):
             b=QPushButton(text); b.setStyleSheet(f"QPushButton{{color:{color};}}")
+            if value in ACTION_LABELS:
+                b.setFixedSize(54,44); b.setToolTip(ACTION_LABELS[value])
+                self.action_buttons[value]=b; self.action_default_texts[value]=ACTION_GLYPHS[value]; self.apply_action_icon(value,load_settings().get("action_icons",{}).get(value))
             if value=="MOVE_TO_FOLDER": b.clicked.connect(self.move_to_folder)
             elif value=="BROWSER": b.clicked.connect(self.open_browser)
+            elif value=="CLAUDE": b.clicked.connect(self.open_claude)
             elif value=="GOOGLE_IMG": b.clicked.connect(self.google_images)
             else: b.clicked.connect(lambda checked=False,v=value:self.choose(v))
             actions.addWidget(b)
@@ -178,6 +250,15 @@ class FolderChooser(QDialog):
         self.scroll=QScrollArea(); self.scroll.setWidgetResizable(True); self.host=QWidget(); self.grid=QGridLayout(self.host); self.grid.setSpacing(8); self.scroll.setWidget(self.host); root.addWidget(self.scroll); close=QPushButton("EXIT [ESC]"); close.clicked.connect(self.reject); root.addWidget(close,alignment=Qt.AlignmentFlag.AlignCenter); self.render()
     def keyPressEvent(self,e):
         if e.key()==Qt.Key.Key_Escape: self.reject()
+    def open_settings(self):
+        SettingsDialog(self).exec()
+        icons=load_settings().get("action_icons",{})
+        for key in self.action_buttons: self.apply_action_icon(key,icons.get(key))
+    def apply_action_icon(self,key,svg):
+        button=self.action_buttons[key]
+        button.setIcon(svg_icon(svg))
+        button.setIconSize(QSize(20,20))
+        button.setText("" if svg else self.action_default_texts[key])
     def restart(self): os.execv(sys.executable,[sys.executable]+sys.argv)
     def open_temp_folder(self):
         folder=Path(tempfile.gettempdir())/"screenshot_temp"; folder.mkdir(exist_ok=True); os.startfile(str(folder))
@@ -255,6 +336,17 @@ class FolderChooser(QDialog):
         if (ok and icon.strip()) or c.isValid(): save_folders(self.folders); self.render()
     def open_browser(self):
         f=Path(tempfile.gettempdir())/f"screenshot_{datetime.now():%Y%m%d_%H%M%S}.png"; self.image.save(f); subprocess.Popen(["cmd","/c","start","","chrome",str(f)]); self.accept()
+    def open_claude(self):
+        # Claude's chat page accepts pasted images. Leave the capture on the
+        # clipboard, then open the requested chat so it can be pasted there.
+        if not copy_image_for_browser(self.image):
+            QMessageBox.warning(self,"Clipboard error","Could not copy the screenshot. Please try again.")
+            return
+        chrome=subprocess.Popen(["cmd","/c","start","","chrome",CLAUDE_CHAT_URL])
+        self.choice="CLAUDE"
+        self.accept()
+        # Allow Claude to load its composer before pasting the clipboard image.
+        QTimer.singleShot(5000, lambda: paste_image_into_chrome(chrome.pid))
     def google_images(self):
         f=Path(tempfile.gettempdir())/"google_img_search.png"; self.image.save(f); copy_image_for_browser(self.image); self.accept(); subprocess.Popen(["cmd","/c","start","","chrome","https://lens.google.com/"])
 
@@ -300,6 +392,7 @@ def main():
         if chooser.exec()!=QDialog.DialogCode.Accepted or not chooser.choice: return 0
         target=chooser.choice
         if target=="CLIPBOARD": send_to_clipboard(image)
+        elif target=="CLAUDE": pass  # Clipboard and browser were handled by the chooser action.
         elif target=="CLIPBOARD_PATH":
             d=Path(tempfile.gettempdir())/"screenshot_temp"; d.mkdir(exist_ok=True); f=d/f"screenshot_{datetime.now():%Y%m%d_%H%M%S}.png"; image.save(f); send_to_clipboard(image,f)
         elif target=="OCR": OCRDialog(image).exec()
