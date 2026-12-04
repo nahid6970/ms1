@@ -176,7 +176,7 @@
                     "border_px": 2
                 }
             },
-            "svg_content": "<svg viewBox=\"0 0 1024 1024\" class=\"icon\" version=\"1.1\" xmlns=\"http://www.w3.org/2000/svg\" fill=\"#000000\"><g id=\"SVGRepo_bgCarrier\" stroke-width=\"0\"></g><g id=\"SVGRepo_tracerCarrier\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></g><g id=\"SVGRepo_iconCarrier\"><!-- Uploaded to: SVG Repo, www.svgrepo.com, Generator: SVG Repo Mixer Tools --><path d=\"M887.3 981.3H136.7C61.3 981.3 0 920 0 844.6V179.4C0 104 61.3 42.7 136.7 42.7h184.6c25.5 0 49.4 11.2 65.7 30.8l81 97.2h427.1c71.1 0 128.9 57.8 128.9 128.9v545.1c0 75.3-61.3 136.6-136.7 136.6zM136.7 128c-28.3 0-51.4 23-51.4 51.4v665.2c0 28.3 23 51.4 51.4 51.4h750.6c28.3 0 51.4-23 51.4-51.4V299.5c0-24-19.5-43.5-43.6-43.5h-427c-25.5 0-49.4-11.2-65.7-30.8l-81-97.2H136.7z\" fill=\"#55AAFF\"></path><path d=\"M970.7 458.7H448c-23.6 0-42.7-19.1-42.7-42.7s19.1-42.7 42.7-42.7h522.7c23.6 0 42.7 19.1 42.7 42.7s-19.2 42.7-42.7 42.7z\" fill=\"#FFAA7F\"></path></g></svg>",
+            "svg_content": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<svg id=\"Capa_2\" data-name=\"Capa 2\" xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" viewBox=\"0 0 106.63 104.31\">\n  <defs>\n    <style>\n      .cls-1 {\n        fill: url(#Degradado_sin_nombre_57-2);\n      }\n\n      .cls-2 {\n        fill: url(#Degradado_sin_nombre_17);\n      }\n\n      .cls-3 {\n        fill: #3a96dd;\n        filter: url(#drop-shadow-1);\n      }\n\n      .cls-4 {\n        fill: url(#Degradado_sin_nombre_57);\n      }\n    </style>\n    <linearGradient id=\"Degradado_sin_nombre_57\" data-name=\"Degradado sin nombre 57\" x1=\"53.32\" y1=\"84.9\" x2=\"53.32\" y2=\"62.39\" gradientUnits=\"userSpaceOnUse\">\n      <stop offset=\"0\" stop-color=\"#f0b92d\"/>\n      <stop offset=\".43\" stop-color=\"#f5c548\"/>\n      <stop offset=\"1\" stop-color=\"#feda74\"/>\n    </linearGradient>\n    <linearGradient id=\"Degradado_sin_nombre_57-2\" data-name=\"Degradado sin nombre 57\" x1=\"53.31\" x2=\"53.31\" y2=\"9.07\" xlink:href=\"#Degradado_sin_nombre_57\"/>\n    <filter id=\"drop-shadow-1\" x=\"2.27\" y=\"29.31\" width=\"102\" height=\"75\" filterUnits=\"userSpaceOnUse\">\n      <feOffset dx=\"0\" dy=\"0\"/>\n      <feGaussianBlur result=\"blur\" stdDeviation=\"5\"/>\n      <feFlood flood-color=\"#000\" flood-opacity=\".1\"/>\n      <feComposite in2=\"blur\" operator=\"in\"/>\n      <feComposite in=\"SourceGraphic\"/>\n    </filter>\n    <linearGradient id=\"Degradado_sin_nombre_17\" data-name=\"Degradado sin nombre 17\" x1=\"26.19\" y1=\"17.93\" x2=\"26.19\" y2=\"0\" gradientUnits=\"userSpaceOnUse\">\n      <stop offset=\"0\" stop-color=\"#d18b00\"/>\n      <stop offset=\".16\" stop-color=\"#d59100\"/>\n      <stop offset=\".54\" stop-color=\"#dd9b00\"/>\n      <stop offset=\"1\" stop-color=\"#e09f00\"/>\n    </linearGradient>\n  </defs>\n  <g id=\"Capa_3\" data-name=\"Capa 3\">\n    <path class=\"cls-4\" d=\"M35.71,62.39v22.51h35.22v-22.51h-35.22Z\"/>\n    <path class=\"cls-1\" d=\"M106.63,14.91v64.14c0,3.23-2.62,5.85-5.85,5.85h-11.75v-30.09c0-5.52-4.48-10-10-10H27.59c-5.53,0-10,4.48-10,10v30.09H5.85c-3.23,0-5.85-2.62-5.85-5.85V17.93h41.12c.95,0,1.88-.31,2.64-.89.06-.04.12-.09.18-.14l.12-.11h0s8.31-7.72,8.31-7.72h48.41c3.23,0,5.84,2.62,5.84,5.84Z\"/>\n    <path class=\"cls-3\" d=\"M89.03,54.81v34.17h-18.1v-26.59h-35.22v26.59h-18.12v-34.17c0-5.52,4.47-10,10-10h51.44c5.52,0,10,4.48,10,10Z\"/>\n    <path class=\"cls-2\" d=\"M52.38,9.07l-8.31,7.71h0c-.1.1-.2.18-.3.26-.76.58-1.69.89-2.64.89H0V6.05C0,2.71,2.71,0,6.05,0h34.08c1.73,0,3.4.66,4.67,1.84,2.53,2.41,5.05,4.82,7.58,7.23Z\"/>\n  </g>\n</svg>",
             "svg_hover_map": {
                 "#FFAA7F": "#FFFF7F"
             },
@@ -191,12 +191,12 @@
             "margin_left": 0,
             "margin_right": 0,
             "icon_path": "",
-            "nf_char": "",
+            "nf_char": "",
             "icon_width": 25,
             "icon_height": 25,
             "icon_gap": 4,
             "icon_position": "left",
-            "pady_top": 0,
+            "pady_top": 5,
             "pady_bottom": 0,
             "margin_top": 0,
             "margin_bottom": 0,
@@ -217,6 +217,11 @@
                     "row_limit": 10,
                     "item_spacing": 4,
                     "compact_rows": false,
+                    "child_font": [
+                        "Arial",
+                        15,
+                        "normal"
+                    ],
                     "bg_color": "",
                     "transparent_bg": false,
                     "border_color": "yellow",
@@ -250,7 +255,8 @@
             "pady_top": 0,
             "pady_bottom": 0,
             "margin_top": 0,
-            "margin_bottom": 0
+            "margin_bottom": 0,
+            "font_override": false
         },
         {
             "id": "AHKPY_BT",
