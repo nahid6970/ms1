@@ -14,7 +14,7 @@ from __future__ import annotations
 # ///
 
 import importlib.util
-import io, json, os, struct, subprocess, sys, tempfile
+import io, json, os, struct, subprocess, sys, tempfile, time
 import shutil
 from datetime import datetime
 from pathlib import Path
@@ -58,7 +58,7 @@ def ensure_dependencies():
 ensure_dependencies()
 
 from PIL import ImageGrab, ImageQt
-from PyQt6.QtCore import QByteArray, QPoint, QRect, QSize, Qt, QThread, QTimer, pyqtSignal
+from PyQt6.QtCore import QByteArray, QPoint, QRect, QSize, Qt, QThread, pyqtSignal
 from PyQt6.QtGui import QColor, QFont, QIcon, QPainter, QPen, QPixmap
 from PyQt6.QtSvg import QSvgRenderer
 from PyQt6.QtWidgets import (QApplication, QDialog, QFileDialog, QGridLayout, QHBoxLayout,
@@ -139,28 +139,92 @@ def copy_image_for_browser(image):
     """Put a durable Windows bitmap on the clipboard before opening Chrome."""
     return send_to_clipboard(image)
 
-def paste_image_into_chrome(process_id):
-    """Focus the launched Chrome window and paste its clipboard image."""
+def paste_image_into_browser():
+    """Focus the Claude browser window and paste the clipboard screenshot.
+
+    Uses SendInput instead of keybd_event so the keystrokes are attributed to
+    the correct window and cannot accidentally fire Ctrl+W or close a tab.
+    """
+    log_file = Path(tempfile.gettempdir()) / "claude_paste_debug.txt"
     try:
-        import win32gui, win32process
-        windows=[]
-        def collect(hwnd,_):
+        import ctypes, ctypes.wintypes
+        import win32gui
+
+        # Find a visible Chrome window (which should have Claude loaded)
+        windows: list[tuple[int, str]] = []
+        def collect(hwnd: int, _: object) -> None:
             if win32gui.IsWindowVisible(hwnd):
-                _,pid=win32process.GetWindowThreadProcessId(hwnd)
-                if pid==process_id: windows.append(hwnd)
-        win32gui.EnumWindows(collect,None)
-        if not windows: return
-        hwnd=windows[0]
-        win32gui.ShowWindow(hwnd,5)
+                title = win32gui.GetWindowText(hwnd)
+                if "chrome" in title.lower():
+                    windows.append((hwnd, title))
+        win32gui.EnumWindows(collect, None)
+        
+        log_file.write_text(f"Found Chrome windows: {windows}\n", encoding="utf-8")
+        
+        if not windows:
+            log_file.write_text("No Chrome window found\n", encoding="utf-8")
+            return False
+
+        # Pick the first Chrome window
+        hwnd, title = windows[0]
+        log_file.write_text(f"Using window {hwnd}: {title}\n", encoding="utf-8")
+        
+        win32gui.ShowWindow(hwnd, 5)       # SW_SHOW
         win32gui.SetForegroundWindow(hwnd)
-        import ctypes
-        user32=ctypes.windll.user32
-        user32.keybd_event(0x11,0,0,0)  # Ctrl down
-        user32.keybd_event(0x56,0,0,0)  # V down
-        user32.keybd_event(0x56,0,2,0)  # V up
-        user32.keybd_event(0x11,0,2,0)  # Ctrl up
+        time.sleep(0.8)                    # let the window come to the front
+
+        # Confirm the right window is now in the foreground
+        fg = win32gui.GetForegroundWindow()
+        fg_title = win32gui.GetWindowText(fg)
+        log_file.write_text(f"Foreground window: {fg}: {fg_title}\n", encoding="utf-8")
+        
+        if "chrome" not in fg_title.lower():
+            log_file.write_text("Chrome not in foreground\n", encoding="utf-8")
+            return False
+
+        # Build a SendInput sequence: Ctrl down, V down, V up, Ctrl up
+        # Using SendInput avoids the race conditions keybd_event has.
+        user32 = ctypes.windll.user32
+        INPUT_KEYBOARD = 1
+        KEYEVENTF_KEYUP = 0x0002
+
+        class KEYBDINPUT(ctypes.Structure):
+            _fields_ = [
+                ("wVk",         ctypes.wintypes.WORD),
+                ("wScan",       ctypes.wintypes.WORD),
+                ("dwFlags",     ctypes.wintypes.DWORD),
+                ("time",        ctypes.wintypes.DWORD),
+                ("dwExtraInfo", ctypes.POINTER(ctypes.c_ulong)),
+            ]
+
+        class INPUT(ctypes.Structure):
+            class _I(ctypes.Union):
+                _fields_ = [("ki", KEYBDINPUT)]
+            _anonymous_ = ("_i",)
+            _fields_ = [("type", ctypes.wintypes.DWORD), ("_i", _I)]
+
+        def make_key(vk: int, flags: int = 0) -> INPUT:
+            inp = INPUT()
+            inp.type = INPUT_KEYBOARD
+            inp.ki.wVk = vk
+            inp.ki.dwFlags = flags
+            return inp
+
+        VK_CTRL = 0x11
+        VK_V    = 0x56
+        seq = (INPUT * 4)(
+            make_key(VK_CTRL),
+            make_key(VK_V),
+            make_key(VK_V,    KEYEVENTF_KEYUP),
+            make_key(VK_CTRL, KEYEVENTF_KEYUP),
+        )
+        result = user32.SendInput(4, seq, ctypes.sizeof(INPUT))
+        log_file.write_text(f"SendInput result: {result}\n", encoding="utf-8")
+        return True
     except Exception as exc:
+        log_file.write_text(f"Exception: {exc}\n", encoding="utf-8")
         print(f"Could not paste screenshot into Claude: {exc}")
+        return False
 
 GLOBAL_QSS=f"""QMainWindow,QDialog{{background:{CP_BG};}} QWidget{{color:{CP_TEXT};font-family:'{UI_FONT}';font-size:10pt;}}
 QPushButton,QToolButton{{background:{CP_DIM};border:1px solid {CP_DIM};color:white;padding:7px 12px;font-weight:bold;}}
@@ -342,11 +406,14 @@ class FolderChooser(QDialog):
         if not copy_image_for_browser(self.image):
             QMessageBox.warning(self,"Clipboard error","Could not copy the screenshot. Please try again.")
             return
-        chrome=subprocess.Popen(["cmd","/c","start","","chrome",CLAUDE_CHAT_URL])
-        self.choice="CLAUDE"
+        os.startfile(CLAUDE_CHAT_URL)
+        self.choice = "CLAUDE"
         self.accept()
-        # Allow Claude to load its composer before pasting the clipboard image.
-        QTimer.singleShot(5000, lambda: paste_image_into_chrome(chrome.pid))
+        # Launch the paste helper script in the background (pythonw = no console)
+        paste_script = BASE_DIR / "paste_to_claude.py"
+        pythonw = Path(sys.executable).with_name("pythonw.exe")
+        subprocess.Popen([str(pythonw), str(paste_script)], 
+                        creationflags=subprocess.CREATE_NO_WINDOW if hasattr(subprocess, 'CREATE_NO_WINDOW') else 0)
     def google_images(self):
         f=Path(tempfile.gettempdir())/"google_img_search.png"; self.image.save(f); copy_image_for_browser(self.image); self.accept(); subprocess.Popen(["cmd","/c","start","","chrome","https://lens.google.com/"])
 
