@@ -12923,6 +12923,10 @@ function renderTable(preserveScroll = true) {
                     // Update the stored original value
                     e.target.dataset.originalValue = e.target.value;
                 };
+                input.oninput = (e) => {
+                    updateCell(rowIndex, colIndex, e.target.value, e.target);
+                    e.target.dataset.originalValue = e.target.value;
+                };
                 input.onfocus = () => {
                     lastFocusedCell = { row: rowIndex, col: colIndex };
                 };

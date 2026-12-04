@@ -1,5 +1,19 @@
 # Recent Development Log
 
+## [2026-12-04] - Preserve Formatting in Single-Line Input Cells
+
+**What Changed:**
+- Plain one-line cell inputs now process `input` events and immediately sync edits through `updateCell`, like multiline textareas.
+- This preserves syntax applied by the quick formatter in newly created one-line cells instead of losing it on the next render.
+
+**Files Modified:**
+- `static/script.js` — added a live input handler for single-line cells and kept their original-value dataset in sync.
+- `md/RECENT.md` — this entry.
+
+**Verification:** Not run.
+
+---
+
 ## [2026-12-02] - Apply Enabled Custom Syntaxes in Exported Standard Markdown
 
 **What Changed:**

@@ -35,6 +35,7 @@ Complete guide to all keyboard shortcuts available in the application.
 
 ### Quick Formatter (F3) Features
 When text is selected, press F3 to open the formatter with these options:
+- Applying a format to a one-line cell saves the syntax immediately, just like applying it in a multiline cell.
 - **Bold** (`**text**`)
 - **Italic** (`@@text@@`)
 - **Underline** (`__text__`)
