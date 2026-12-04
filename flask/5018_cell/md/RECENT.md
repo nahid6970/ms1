@@ -1,5 +1,19 @@
 # Recent Development Log
 
+## [2026-12-04] - Jump to a Row from the Single Row Counter
+
+**What Changed:**
+- Right-clicking the Single Row View counter prompts for a row number and jumps directly to that row.
+- Input is validated against the current sheet's row count; click-to-exit and arrow navigation are unchanged.
+
+**Files Modified:**
+- `static/script.js` — added the counter context-menu handler and direct row navigation.
+- `md/CELL_FEATURES.md` and `md/RECENT.md` — documented the behavior.
+
+**Verification:** Not run.
+
+---
+
 ## [2026-12-04] - Preserve Formatting in Single-Line Input Cells
 
 **What Changed:**

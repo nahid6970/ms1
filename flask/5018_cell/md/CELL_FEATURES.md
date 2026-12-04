@@ -49,6 +49,7 @@ The cell AI editor's **Copy CLI task** button copies a stable cell reference and
 **Logic:** 
 - `renderTable()` filters for only one row index when active.
 - **Interactivity:** Click the **Row Counter** directly to exit Single Row Mode and return to the full table.
+- **Direct Navigation:** Right-click the row counter, enter a 1-based row number, and jump directly to it. Invalid row numbers are rejected.
 - **Streamlined UI:** The primary "📖 Toggle" icon is automatically hidden while the mode is active to reduce header clutter.
 - **Per-Sheet Persistence**: Each sheet remembers its own "Single Row Mode" state (On/Off) and the last viewed row index.
 - **State Management**: Saved to `localStorage` under `sheetSingleRowStates`.
