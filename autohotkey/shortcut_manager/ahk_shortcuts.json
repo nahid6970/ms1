@@ -206,7 +206,7 @@
             "name": "Quick Shortcut"
         },
         {
-            "action": "Run(\"C:\\@delta\\ms1\\testing\\screenshot\\region_screenshot.py\", \"\", \"Hide\")",
+            "action": "Run('pythonw.exe \"C:\\@delta\\ms1\\testing\\screenshot\\region_screenshot.py\"', , \"Hide\")",
             "category": "General",
             "description": "",
             "enabled": true,
