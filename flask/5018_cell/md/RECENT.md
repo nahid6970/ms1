@@ -1,5 +1,18 @@
 # Recent Development Log
 
+## [2026-12-05] - Preserve Bengali Shaping in Inline Code
+
+**What Changed:**
+- Inline code in app and Standard Markdown previews now uses a Bengali-capable fallback font after JetBrains Mono, retaining monospace styling for supported Latin characters while preserving Bengali shaping.
+
+**Files Modified:**
+- `static/style.css` — updated inline-code font stacks for both preview modes.
+- `md/MARKDOWN_SPECIAL.md` and `md/RECENT.md` — documented the behavior.
+
+**Verification:** Not run.
+
+---
+
 ## [2026-12-04] - Jump to a Row from the Single Row Counter
 
 **What Changed:**

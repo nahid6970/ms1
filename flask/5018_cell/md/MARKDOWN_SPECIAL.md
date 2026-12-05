@@ -16,6 +16,8 @@ Use these project-specific forms for common cell text formatting:
 
 Do not use single-star emphasis (`*text*`) or asterisk bullets; these are not project syntax. AI cell instructions follow the same formatting rules. See [AI Cell Instructions](AI_CELL_INSTRUCTIONS.md).
 
+Inline code using backticks keeps a monospace font for Latin text and falls back to the app's Bengali-capable font stack for Bengali text, so Bengali conjuncts remain properly shaped.
+
 ## Text Stroke
 **Syntax:** `ŝŝthickness:textŝŝ` or `ŝŝtextŝŝ` (default 2px)
 **Output:** Text with a thick outline/border around letters

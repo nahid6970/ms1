@@ -1344,12 +1344,16 @@ code {
     border: 1px solid #d1d5da;
     border-radius: 4px;
     padding: 2px 6px;
-    font-family: ui-monospace, SFMono-Regular, SF Mono, Menlo, Consolas, Liberation Mono, monospace;
+    font-family: 'JetBrains Mono', Vrinda, 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
     font-size: 0.9em;
     color: #24292e;
     line-height: 1.6;
     box-decoration-break: clone;
     -webkit-box-decoration-break: clone;
+}
+
+.standard-markdown-preview code {
+    font-family: 'JetBrains Mono', Vrinda, 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
 }
 
 .markdown-preview img {
