@@ -1,5 +1,20 @@
 # Recent Development Log
 
+## [2026-12-05] - Add Code-Style Toggle for Custom Syntaxes
+
+**What Changed:**
+- Added a per-syntax **&lt;/&gt;** toggle in Custom Color Syntax settings.
+- Enabled syntaxes use a monospace font stack, border, and compact padding in app and export rendering; custom colors and formatting remain supported.
+
+**Files Modified:**
+- `static/script.js` and `static/style.css` — settings toggle and renderer styling.
+- `export_static.py` — apply code-style styling in exported HTML.
+- `md/CUSTOM_SYNTAX.md`, `md/CELL_FEATURES.md`, and `md/RECENT.md` — documentation.
+
+**Verification:** Not run.
+
+---
+
 ## [2026-12-05] - Preserve Bengali Shaping in Inline Code
 
 **What Changed:**

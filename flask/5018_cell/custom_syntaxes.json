@@ -18,6 +18,7 @@
   {
     "allowInStandardMarkdown": true,
     "bgColor": "#FF1A1A",
+    "codeStyle": true,
     "fgColor": "#FFFFFF",
     "isBold": true,
     "isItalic": false,
@@ -25,13 +26,13 @@
     "marker": "∆∆"
   },
   {
+    "allowInStandardMarkdown": true,
     "bgColor": "#80E5FF",
     "fgColor": "#212529",
     "isBold": false,
     "isItalic": false,
     "isUnderline": false,
-    "marker": "¡¡",
-    "allowInStandardMarkdown": true
+    "marker": "¡¡"
   },
   {
     "bgColor": "transparent",
@@ -68,6 +69,7 @@
   {
     "allowInStandardMarkdown": true,
     "bgColor": "#212529",
+    "codeStyle": true,
     "fgColor": "#FFFFFF",
     "isBold": true,
     "isItalic": false,

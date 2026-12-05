@@ -4355,18 +4355,32 @@ def generate_static_html(data, custom_syntaxes):
             // Syntaxes are embedded from JSON file during export
         }
 
+        function getCustomSyntaxCodeStyle(syntax) {
+            if (!syntax.codeStyle) return '';
+            return " font-family: 'JetBrains Mono', Vrinda, 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; border: 1px solid rgba(0, 0, 0, 0.22); border-radius: 4px; padding: 2px 5px; font-size: " + (syntax.fontSize || 0.9) + 'em;';
+        }
+
+        function getExportCustomSyntaxRegex(syntax) {
+            const prefix = syntax.type === 'prefixSuffix' ? syntax.prefix : syntax.marker;
+            const suffix = syntax.type === 'prefixSuffix' ? syntax.suffix : syntax.marker;
+            if (!prefix || !suffix) return null;
+            const escapeRegex = value => value.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&');
+            return new RegExp(escapeRegex(prefix) + '(.+?)' + escapeRegex(suffix), 'g');
+        }
+
         function applyCustomColorSyntaxes(text) {
             let formatted = text;
             customColorSyntaxes.forEach(syntax => {
-                if (!syntax.marker) return;
-                const escapedMarker = syntax.marker.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&');
-                const regex = new RegExp(escapedMarker + '(.+?)' + escapedMarker, 'g');
+                const regex = getExportCustomSyntaxRegex(syntax);
+                if (!regex) return;
                 formatted = formatted.replace(regex, (match, content) => {
                     let style = 'background: ' + syntax.bgColor + '; color: ' + syntax.fgColor + '; padding: 1px 4px; border-radius: 3px; display: inline; vertical-align: baseline; line-height: 1.3; box-decoration-break: clone; -webkit-box-decoration-break: clone;';
+                    style += getCustomSyntaxCodeStyle(syntax);
                     
                     if (syntax.isBold) style += ' font-weight: bold;';
                     if (syntax.isItalic) style += ' font-style: italic;';
                     if (syntax.isUnderline) style += ' text-decoration: underline;';
+                    if (syntax.fontSize) style += ' font-size: ' + syntax.fontSize + 'em;';
                     
                     return '<span style="' + style + '">' + content + '</span>';
                 });
@@ -4377,11 +4391,12 @@ def generate_static_html(data, custom_syntaxes):
         function applyCustomColorSyntaxesForStandardMarkdown(text) {
             let formatted = text;
             customColorSyntaxes.forEach(syntax => {
-                if (!syntax.allowInStandardMarkdown || !syntax.marker) return;
-                const escapedMarker = syntax.marker.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&');
-                const regex = new RegExp(escapedMarker + '(.+?)' + escapedMarker, 'g');
+                if (!syntax.allowInStandardMarkdown) return;
+                const regex = getExportCustomSyntaxRegex(syntax);
+                if (!regex) return;
                 formatted = formatted.replace(regex, (match, content) => {
                     let style = 'background: ' + syntax.bgColor + '; color: ' + syntax.fgColor + '; padding: 1px 4px; border-radius: 3px; display: inline; vertical-align: baseline; line-height: 1.3; box-decoration-break: clone; -webkit-box-decoration-break: clone;';
+                    style += getCustomSyntaxCodeStyle(syntax);
                     if (syntax.isBold) style += ' font-weight: bold;';
                     if (syntax.isItalic) style += ' font-style: italic;';
                     if (syntax.isUnderline) style += ' text-decoration: underline;';

@@ -106,3 +106,4 @@ The cell AI editor's **Copy CLI task** button copies a stable cell reference and
 **Purpose:** Opt individual custom syntaxes into Standard Markdown cells and exported Standard Markdown cells. Only syntaxes with "In MD" ticked are applied after `marked.js` parsing. Syntaxes without the flag remain exclusive to the app's custom renderer.
 **Storage:** `allowInStandardMarkdown: true/false` field on each syntax object in `custom_syntaxes.json`.
 **Default:** Off for all new syntaxes.
+**Code styling:** The adjacent **&lt;/&gt;** toggle adds a code-like font, border, and padding to that syntax's rendered content without changing its selected colors.

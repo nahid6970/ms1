@@ -4374,6 +4374,11 @@ function getCustomSyntaxParts(syntax) {
     return { prefix, suffix };
 }
 
+function getCustomSyntaxCodeStyle(syntax) {
+    if (!syntax?.codeStyle) return '';
+    return ` font-family: 'JetBrains Mono', Vrinda, 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; border: 1px solid rgba(0, 0, 0, 0.22); border-radius: 4px; padding: 2px 5px; font-size: ${syntax.fontSize || 0.9}em;`;
+}
+
 function getCustomSyntaxRegex(syntax, contentPattern = '(.+?)', htmlEscaped = false) {
     const parts = getCustomSyntaxParts(syntax);
     return getSyntaxPairRegex(parts.prefix, parts.suffix, contentPattern, htmlEscaped);
@@ -18873,6 +18878,7 @@ function rebuildCustomSyntaxCache() {
         const regex = getCustomSyntaxRegex(syntax, '(.*?)', true);
         if (!regex) return null;
         let style = `background: ${syntax.bgColor || 'transparent'}; color: ${syntax.fgColor || 'inherit'};`;
+        style += getCustomSyntaxCodeStyle(syntax);
         if (syntax.isBold) style += ' font-weight: bold;';
         if (syntax.isItalic) style += ' font-style: italic;';
         if (syntax.isUnderline) style += ' text-decoration: underline;';
@@ -18913,6 +18919,7 @@ function renderCustomColorSyntaxList() {
         <div style="flex: 0 0 100px;">Colors</div>
         <div style="flex: 0 0 170px;">Format</div>
         <div style="flex: 0 0 44px;" title="Apply this syntax in Standard Markdown cells">In MD</div>
+        <div style="flex: 0 0 52px;" title="Use inline-code-like styling">Code</div>
         <div style="flex: 1;">Preview</div>
         <div style="flex: 0 0 40px;"></div>
     `;
@@ -18968,8 +18975,14 @@ function renderCustomColorSyntaxList() {
                 </label>
             </div>
 
+            <div class="cs-col-code-style" title="Use inline-code-like styling for this syntax">
+                <label class="toggle-icon ${syntax.codeStyle ? 'active' : ''}" title="Code-style font and outline">
+                    <input type="checkbox" ${syntax.codeStyle ? 'checked' : ''} onchange="updateCustomSyntax(${index}, 'codeStyle', this.checked)"> &lt;/&gt;
+                </label>
+            </div>
+
             <div class="cs-col-preview">
-                <div class="preview-box" style="background: ${syntax.bgColor}; color: ${syntax.fgColor}; ${syntax.isBold ? 'font-weight: bold;' : ''} ${syntax.isItalic ? 'font-style: italic;' : ''} ${syntax.isUnderline ? 'text-decoration: underline;' : ''} ${syntax.fontSize ? 'font-size:' + syntax.fontSize + 'em;' : ''}">
+                <div class="preview-box" style="background: ${syntax.bgColor}; color: ${syntax.fgColor}; ${syntax.codeStyle ? "font-family:'JetBrains Mono',Vrinda,'Segoe UI',Tahoma,Geneva,Verdana,sans-serif;border:1px solid rgba(0,0,0,.22);border-radius:4px;padding:2px 5px;font-size:" + (syntax.fontSize || 0.9) + 'em;' : ''} ${syntax.isBold ? 'font-weight: bold;' : ''} ${syntax.isItalic ? 'font-style: italic;' : ''} ${syntax.isUnderline ? 'text-decoration: underline;' : ''} ${syntax.fontSize ? 'font-size:' + syntax.fontSize + 'em;' : ''}">
                     ${escapeHtml(prefix || '..')}${escapeHtml(suffix || '..')}
                 </div>
             </div>
@@ -19034,7 +19047,8 @@ function addCustomColorSyntax() {
         isItalic: false,
         isUnderline: false,
         fontSize: '',
-        allowInStandardMarkdown: false
+        allowInStandardMarkdown: false,
+        codeStyle: false
     });
     saveCustomColorSyntaxes();
     renderCustomColorSyntaxList();
@@ -19052,7 +19066,8 @@ function addCustomPrefixSuffixSyntax() {
         isItalic: false,
         isUnderline: false,
         fontSize: '',
-        allowInStandardMarkdown: false
+        allowInStandardMarkdown: false,
+        codeStyle: false
     });
     rebuildCustomSyntaxCache();
     saveCustomColorSyntaxes();
@@ -19499,6 +19514,7 @@ function applyCustomColorSyntaxes(text) {
         formatted = formatted.replace(regex, (match, content) => {
             let style = `background: ${syntax.bgColor}; color: ${syntax.fgColor}; padding: 1px 4px; border-radius: 3px; display: inline; vertical-align: baseline; line-height: 1.3; box-decoration-break: clone; -webkit-box-decoration-break: clone;`;
 
+            style += getCustomSyntaxCodeStyle(syntax);
             if (syntax.isBold) style += ' font-weight: bold;';
             if (syntax.isItalic) style += ' font-style: italic;';
             if (syntax.isUnderline) style += ' text-decoration: underline;';
@@ -19520,6 +19536,7 @@ function applyCustomColorSyntaxesForStandardMarkdown(text) {
         if (!regex) return;
         formatted = formatted.replace(regex, (match, content) => {
             let style = `background: ${syntax.bgColor}; color: ${syntax.fgColor}; padding: 1px 4px; border-radius: 3px; display: inline; vertical-align: baseline; line-height: 1.3; box-decoration-break: clone; -webkit-box-decoration-break: clone;`;
+            style += getCustomSyntaxCodeStyle(syntax);
             if (syntax.isBold) style += ' font-weight: bold;';
             if (syntax.isItalic) style += ' font-style: italic;';
             if (syntax.isUnderline) style += ' text-decoration: underline;';
@@ -19541,6 +19558,7 @@ function applyCustomColorSyntaxesRaw(text) {
         formatted = formatted.replace(regex, (match, content) => {
             let style = `background: ${syntax.bgColor}; color: ${syntax.fgColor}; padding: 1px 4px; border-radius: 3px; display: inline; vertical-align: baseline; line-height: 1.3; box-decoration-break: clone; -webkit-box-decoration-break: clone;`;
 
+            style += getCustomSyntaxCodeStyle(syntax);
             if (syntax.isBold) style += ' font-weight: bold;';
             if (syntax.isItalic) style += ' font-style: italic;';
             if (syntax.isUnderline) style += ' text-decoration: underline;';

@@ -6523,6 +6523,13 @@ td.has-cell-ai-rank > .markdown-preview {
     justify-content: center;
 }
 
+.cs-col-code-style {
+    flex: 0 0 52px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
 .cs-col-preview {
     flex: 1;
     min-width: 0;
