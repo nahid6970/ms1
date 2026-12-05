@@ -233,6 +233,7 @@ Always state one clear outcome at the end of the response. Do not say “restart
 **Implementation:** Backend serves directory listings. Frontend renders tree with lazy-loading subdirectories.
 **Files Involved:** `app.py` (routes: `/api/project/<project>/files`, `file-content`, `file-delete`, `file-write`, `paste-clipboard`), `templates/index.html` (explorer panel + file viewer modal)
 **Usage:** Click folder icon in toolbar → browse files → hover for action buttons.
+Right-click the same folder button to open the active project folder in Windows Explorer.
 **Sub-features:**
 - View file content with syntax highlighting and line numbers
 - Run scripts (opens card-style modal: PowerShell / CMD / Raw)

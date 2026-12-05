@@ -1,5 +1,13 @@
 # Recent Development Log
 
+## [2026-12-05] - Combine Explorer and Project Path Buttons
+
+- Kept the file explorer toolbar button and moved the project-folder action to its right-click context menu.
+- Removed the separate project path button and migrated saved toolbar ordering to omit it.
+- Updated the toolbar documentation.
+
+**Files Modified:** `templates/index.html`, `app.py`, `md/FEATURES.md`, `md/UI_UX.md`, `md/RECENT.md`
+
 ## [2026-12-01] - Bookmark Local Directory Picker Paths
 
 - Added a Bookmarked Directories section to the Add Workspace folder picker. Save the current directory, click a saved path to navigate directly to it, and remove bookmarks as needed. Bookmarks persist in browser localStorage.

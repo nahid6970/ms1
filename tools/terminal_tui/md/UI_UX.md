@@ -60,7 +60,7 @@ Dark-themed, compact, power-user focused. Every pixel serves a purpose. Icons ov
 ### Sidebar
 - Fixed width, collapsible via toggle button
 - Contains: workspace selector, toolbar buttons, workspace cards
-- Toolbar: explorer, workspace selector, branch info, path opener, bookmarks, split, search, scratchpad, settings, reset
+- Toolbar: explorer button (left-click toggles the panel; right-click opens the active project folder in Windows Explorer), workspace selector, branch info, bookmarks, split, search, scratchpad, settings, reset
 
 ### Status Bar
 - Anchored to bottom

@@ -2396,7 +2396,7 @@
                         <line x1="5" y1="12" x2="19" y2="12"></line>
                     </svg>
                 </button>
-                <button class="action-btn workspace-header-reorderable-action" draggable="true" id="explorer-toggle-btn" onclick="toggleExplorer(event)" title="Workspace File Explorer — drag to reposition" aria-label="Workspace File Explorer" style="height:34px;width:34px;padding:0;display:flex;align-items:center;justify-content:center;background-color:var(--bg-sidebar);border:1px solid var(--border-color);border-radius:8px;cursor:pointer;color:#f59e0b;transition:all .2s;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg></button></div><div class="branch-badge" id="active-project-branch" style="display: none;">
+                <button class="action-btn workspace-header-reorderable-action" draggable="true" id="explorer-toggle-btn" onclick="toggleExplorer(event)" oncontextmenu="event.preventDefault(); event.stopPropagation(); openProjectInExplorer();" title="Left-click: Workspace File Explorer · Right-click: Open project folder in Explorer" aria-label="Workspace File Explorer; right-click to open project folder in Explorer" style="height:34px;width:34px;padding:0;display:flex;align-items:center;justify-content:center;background-color:var(--bg-sidebar);border:1px solid var(--border-color);border-radius:8px;cursor:pointer;color:#f59e0b;transition:all .2s;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg></button></div><div class="branch-badge" id="active-project-branch" style="display: none;">
                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                         <circle cx="18" cy="18" r="3"/>
                         <circle cx="6" cy="6" r="3"/>
@@ -2405,9 +2405,6 @@
                     </svg>
                     <span id="active-project-branch-text">main</span>
                 </div>
-                <button class="action-btn workspace-header-reorderable-action" draggable="true" id="active-project-path-btn" title="Open in Explorer" style="display: none; align-items: center; justify-content: center; width: 34px; height: 34px; background-color: var(--bg-sidebar); border: 1px solid var(--border-color); border-radius: 8px; cursor: pointer; font-size: 0.85rem; color: var(--text-primary); transition: all 0.2s; padding: 0;" onclick="openProjectInExplorer()">
-                    📂
-                </button>
                 <!-- Quick Path Bar -->
                 <div id="quick-path-bar" style="position: relative; display: inline-flex; align-items: center; flex: 1; min-width: 0;">
                     <div id="quick-path-input-wrap" style="display: flex; align-items: center; height: 34px; width: 100%; background-color: var(--bg-sidebar); border: 1px solid transparent; border-radius: 4px; overflow: hidden; transition: border-color 0.15s;">
@@ -13815,7 +13812,6 @@ kiro-cli whoami --format json</code></pre>
             // 4. Update visibility of project-specific widgets based on activeProject
             const nameContainer = document.getElementById('project-name-dropdown-container');
             const branch = document.getElementById('active-project-branch');
-            const pathBtn = document.getElementById('active-project-path-btn');
             const projActions = document.getElementById('project-specific-actions');
             const divider = document.getElementById('header-toolbar-divider');
             const quickThemeBtn = document.getElementById('workspace-quick-theme-btn');
@@ -13824,7 +13820,6 @@ kiro-cli whoami --format json</code></pre>
             if (!activeProject) {
                 if (nameContainer) nameContainer.style.display = 'none';
                 if (branch) branch.style.display = 'none';
-                if (pathBtn) pathBtn.style.display = 'none';
                 if (projActions) projActions.style.display = 'none';
                 if (divider) divider.style.display = 'none';
                 if (quickThemeBtn) quickThemeBtn.style.display = 'none';
@@ -13835,10 +13830,6 @@ kiro-cli whoami --format json</code></pre>
             } else {
                 if (nameContainer) nameContainer.style.display = 'inline-block';
                 // Branch badge visibility is controlled by updateStatsMonitor (git polling)
-                if (pathBtn) {
-                    const currentProj = projects.find(p => p.name === activeProject);
-                    pathBtn.style.display = (currentProj && currentProj.path) ? 'flex' : 'none';
-                }
                 if (projActions) projActions.style.display = 'flex';
                 if (divider) divider.style.display = 'block';
                 if (quickThemeBtn) quickThemeBtn.style.display = 'flex';
@@ -15717,7 +15708,7 @@ kiro-cli whoami --format json</code></pre>
         }
 
         function openProjectInExplorer() {
-            const pathBtn = document.getElementById('active-project-path-btn');
+            const pathBtn = document.getElementById('explorer-toggle-btn');
             if (pathBtn && pathBtn.dataset.path) {
                 fetch('/api/open-explorer', {
                     method: 'POST',
@@ -16370,14 +16361,12 @@ kiro-cli whoami --format json</code></pre>
                 // Update workspace selector button to show active workspace name + theme
                 updateWorkspaceSelectorBtn(currentProjDetails);
                 
-                const pathBtn = document.getElementById('active-project-path-btn');
+                const pathBtn = document.getElementById('explorer-toggle-btn');
                 if (pathBtn) {
                     if (currentProjDetails.path) {
                         pathBtn.dataset.path = currentProjDetails.path;
-                        pathBtn.style.display = 'flex';
                     } else {
                         pathBtn.dataset.path = '';
-                        pathBtn.style.display = 'none';
                     }
                 }
                 
@@ -16575,8 +16564,8 @@ kiro-cli whoami --format json</code></pre>
             // Hide workspace-specific toolbar buttons
             const wsDropdown = document.getElementById('workspace-selector-dropdown-container');
             if (wsDropdown) wsDropdown.style.display = 'none';
-            const pathBtn = document.getElementById('active-project-path-btn');
-            if (pathBtn) pathBtn.style.display = 'none';
+            const explorerBtn = document.getElementById('explorer-toggle-btn');
+            if (explorerBtn) explorerBtn.dataset.path = '';
             const projNameDd = document.getElementById('project-name-dropdown-container');
             if (projNameDd) projNameDd.style.display = 'none';
             // Update placeholder content (shows active sessions if any)
@@ -26091,7 +26080,6 @@ Always wrap your **entire response** in a single markdown code block.`;
         const WORKSPACE_HEADER_ACTION_IDS = [
             'rclone-btn', 'workspace-delete-btn', 'workspace-quick-theme-btn',
             'workspace-duplicate-btn', 'workspace-add-btn', 'explorer-toggle-btn',
-            'active-project-path-btn'
         ];
         const PROJECT_SPECIFIC_ACTION_SETTING_MAP = [
             {actionId: 'bookmark-dropdown-container', checkboxId: 'settings-show-project-action-bookmarks'},

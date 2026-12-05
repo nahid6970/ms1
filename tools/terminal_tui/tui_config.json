@@ -2534,12 +2534,11 @@
   },
   "workspace_header_action_order": [
     "explorer-toggle-btn",
-    "active-project-path-btn",
     "workspace-quick-theme-btn",
     "rclone-btn",
     "workspace-duplicate-btn",
-    "workspace-add-btn",
-    "workspace-delete-btn"
+    "workspace-delete-btn",
+    "workspace-add-btn"
   ],
   "hidden_project_specific_actions": [
     "project-action-export-log-btn",
