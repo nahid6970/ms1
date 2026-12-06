@@ -13,7 +13,8 @@
     "isBold": false,
     "isItalic": false,
     "isUnderline": false,
-    "marker": "%%"
+    "marker": "%%",
+    "allowInStandardMarkdown": true
   },
   {
     "allowInStandardMarkdown": true,
