@@ -1,5 +1,6 @@
 import sys
 import os
+import shutil
 import subprocess
 import struct
 import zlib
@@ -264,6 +265,11 @@ class App(QMainWindow):
             return
         if not os.path.exists(input_file):
             self.status.setText("ERROR: Input file not found")
+            self.status.setStyleSheet(f"color: {CP_RED}; padding: 10px;")
+            return
+
+        if not shutil.which('magick'):
+            self.status.setText("ERROR: ImageMagick not found. Install it and add magick.exe to PATH.")
             self.status.setStyleSheet(f"color: {CP_RED}; padding: 10px;")
             return
 
