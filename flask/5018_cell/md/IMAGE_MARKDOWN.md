@@ -12,6 +12,7 @@ Added support for standard markdown image syntax with extended options for custo
 - **Responsive by Default:** Images without specified width use `max-width: 100%` and `height: auto` to fit cell boundaries.
 - **Custom Sizing:** Support for any CSS units (`px`, `%`, `em`, etc.) via the alt-text parameter splitting logic.
 - **Alt Text:** Preserves standard accessibility by mapping the first part of the brackets to the `alt` attribute.
+- **F3 Formatter:** Select a URL and use the image button next to Link to wrap it as `![Image](url)`.
 - **Static Export Support:** Full compatibility with `export_static.py` for offline viewing.
 
 ## Implementation Details

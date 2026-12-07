@@ -1,5 +1,19 @@
 # Recent Development Log
 
+## [2026-12-07] - Add Image Formatting to F3
+
+**What Changed:**
+- Added an image button beside Link in the F3 quick formatter. It wraps the selected URL in `![Image](url)` for inline photo display.
+- Supports both regular input cells and WYSIWYG contenteditable cells.
+
+**Files Modified:**
+- `templates/index.html` and `static/script.js` — F3 image action and selection-aware replacement.
+- `md/IMAGE_MARKDOWN.md` and `md/RECENT.md` — documented the formatter button.
+
+**Verification:** `git diff --check` passed; app interaction was not exercised.
+
+---
+
 ## [2026-12-07] - Upload Images to Convex Storage
 
 **What Changed:**

@@ -14228,6 +14228,62 @@ function applyLinkFormat(event) {
     showToast('Link applied', 'success');
 }
 
+function applyImageFormat(event) {
+    if (event) event.preventDefault();
+    if (!quickFormatterTarget) return;
+
+    const input = quickFormatterTarget;
+    const altText = 'Image';
+
+    if (quickFormatterSelection.isContentEditable) {
+        const selectedUrl = quickFormatterSelection.text || '';
+        if (!selectedUrl) {
+            showToast('Please select URL first', 'warning');
+            return;
+        }
+
+        const formattedText = `![${altText}](${selectedUrl})`;
+        const range = quickFormatterSelection.range;
+        range.deleteContents();
+        const textNode = document.createTextNode(formattedText);
+        range.insertNode(textNode);
+
+        const cell = input.closest('td');
+        const inputElement = cell && cell.querySelector('input, textarea');
+        if (inputElement) {
+            inputElement.value = extractRawText(input);
+            inputElement.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+
+        const newRange = document.createRange();
+        newRange.setStartAfter(textNode);
+        newRange.collapse(true);
+        const selection = window.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(newRange);
+        closeQuickFormatter();
+        showToast('Image syntax applied', 'success');
+        return;
+    }
+
+    const start = quickFormatterSelection.start;
+    const end = quickFormatterSelection.end;
+    const selectedUrl = input.value.substring(start, end);
+    if (!selectedUrl) {
+        showToast('Please select URL first', 'warning');
+        return;
+    }
+
+    const formattedText = `![${altText}](${selectedUrl})`;
+    input.value = input.value.substring(0, start) + formattedText + input.value.substring(end);
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    const newCursorPos = start + formattedText.length;
+    input.setSelectionRange(newCursorPos, newCursorPos);
+    input.focus();
+    closeQuickFormatter();
+    showToast('Image syntax applied', 'success');
+}
+
 function searchGoogle(event) {
     if (!quickFormatterTarget) return;
 
