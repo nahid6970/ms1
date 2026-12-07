@@ -1,5 +1,20 @@
 # Recent Development Log
 
+## [2026-12-07] - Upload Images to Convex Storage
+
+**What Changed:**
+- Added an image upload button beside Settings with multi-file selection and drag-and-drop.
+- Uploaded files use the shared Convex deployment's existing `generateUploadUrl` and `getAttachmentUrl` functions; each resulting link can be copied for use in a cell.
+- This Flask app uses browser `fetch` directly. The Chrome extension guide's `chrome.storage` and service-worker code does not apply here.
+
+**Files Modified:**
+- `templates/index.html`, `static/convex_image_uploads.js`, and `static/style.css` — upload button, modal, upload and link-copy flow, and styles.
+- `md/RECENT.md` — documented the feature.
+
+**Verification:** `git diff --check` passed; upload was not exercised against Convex.
+
+---
+
 ## [2026-12-05] - Add Code-Style Toggle for Custom Syntaxes
 
 **What Changed:**

@@ -172,6 +172,7 @@
                     </div>
                 </div>
                 <button onclick="openSettings()" class="btn-sheet-action" title="Settings">⚙️</button>
+                <button type="button" class="btn-sheet-action" id="btnImageUploads" onclick="openImageUploads()" title="Upload images to Convex">🖼️</button>
                 <div id="rowCount" class="load-time-indicator" title="Total number of rows in current sheet"
                     style="display: none;">
                     <span>#️⃣</span>
@@ -263,6 +264,19 @@
                 </thead>
                 <tbody id="tableBody"></tbody>
             </table>
+        </div>
+    </div>
+
+    <div id="imageUploadModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="imageUploadTitle" style="display:none;">
+        <div class="modal-content image-upload-modal">
+            <div class="modal-header"><h2 id="imageUploadTitle">Image uploads</h2><button type="button" class="settings-close" onclick="closeImageUploads()" aria-label="Close image uploads">&times;</button></div>
+            <p class="settings-description">Drop images here or choose files. Uploaded images are stored in Convex and their links are listed below.</p>
+            <div id="imageUploadDropzone" class="image-upload-dropzone" tabindex="0">
+                <span>⬆</span><strong>Drag images here</strong><small>or choose one or more image files</small>
+                <input id="imageUploadInput" type="file" accept="image/*" multiple aria-label="Choose images to upload">
+            </div>
+            <div id="imageUploadStatus" class="image-upload-status" aria-live="polite"></div>
+            <div id="imageUploadResults" class="image-upload-results"></div>
         </div>
     </div>
 
@@ -1818,4 +1832,5 @@
     </script>
 </body>
 
+    <script src="{{ url_for('static', filename='convex_image_uploads.js') }}"></script>
 </html>
