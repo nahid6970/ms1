@@ -6,10 +6,12 @@
 - Added an image upload button beside Settings with multi-file selection and drag-and-drop.
 - Uploaded files use the shared Convex deployment's existing `generateUploadUrl` and `getAttachmentUrl` functions; each resulting link can be copied for use in a cell.
 - Replaced the toolbar emoji with the supplied purple SVG icon before Settings. The dialog now sizes to its contents and scrolls its results when many images are listed.
+- Added persistent upload history with file name, size, and upload time, plus deletion of both the history record and stored file.
 - This Flask app uses browser `fetch` directly. The Chrome extension guide's `chrome.storage` and service-worker code does not apply here.
 
 **Files Modified:**
 - `templates/index.html`, `static/convex_image_uploads.js`, and `static/style.css` — upload button, modal, upload and link-copy flow, and styles.
+- `C:\Users\nahid\delta\extension\_convex\convex\schema.ts` and `functions.ts` — separate metadata table and list/delete functions; existing extension backup APIs are unchanged.
 - `md/RECENT.md` — documented the feature.
 
 **Verification:** `git diff --check` passed; upload was not exercised against Convex.

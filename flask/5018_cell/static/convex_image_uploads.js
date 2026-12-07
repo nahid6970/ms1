@@ -21,6 +21,7 @@
     window.openImageUploads = () => {
         byId('imageUploadModal').style.display = 'flex';
         byId('imageUploadInput').focus();
+        window.loadImageUploadHistory();
     };
     window.closeImageUploads = () => {
         if (!uploading) byId('imageUploadModal').style.display = 'none';
@@ -60,7 +61,12 @@
                 }
                 const url = await convexRequest('query', 'functions:getAttachmentUrl', { storageId: uploaded.storageId });
                 if (!url) throw new Error(`Convex did not return a public link for ${file.name}`);
-                addUploadResult(file.name, url);
+                await convexRequest('mutation', 'functions:recordCellImageUpload', {
+                    storageId: uploaded.storageId,
+                    name: file.name,
+                    contentType: file.type || 'application/octet-stream',
+                    size: file.size
+                });
             }
             setStatus(`Uploaded ${files.length} image${files.length === 1 ? '' : 's'}.`);
         } catch (error) {
@@ -69,28 +75,56 @@
             uploading = false;
             input.disabled = false;
             input.value = '';
+            window.loadImageUploadHistory();
         }
     }
 
-    function addUploadResult(name, url) {
+    window.loadImageUploadHistory = async () => {
+        const results = byId('imageUploadResults');
+        results.textContent = '';
+        try {
+            const uploads = await convexRequest('query', 'functions:listCellImageUploads', {});
+            if (!uploads || !uploads.length) {
+                results.textContent = 'No uploaded images yet.';
+                results.classList.add('empty');
+                return;
+            }
+            results.classList.remove('empty');
+            uploads.forEach(addUploadResult);
+        } catch (error) {
+            results.textContent = error.message || 'Could not load image history.';
+            results.classList.add('empty');
+        }
+    };
+
+    function addUploadResult(upload) {
+        const { name, url, storageId, size, uploadedAt } = upload;
         const row = document.createElement('div');
         row.className = 'image-upload-result';
         const details = document.createElement('div');
         details.className = 'image-upload-result-details';
         const title = document.createElement('strong');
         title.textContent = name;
+        const meta = document.createElement('small');
+        const date = new Date(uploadedAt);
+        meta.textContent = `${formatFileSize(size)} · ${date.toLocaleString()}`;
         const link = document.createElement('a');
-        link.href = url;
-        link.target = '_blank';
-        link.rel = 'noopener noreferrer';
-        link.textContent = url;
-        link.title = url;
+        if (url) {
+            link.href = url;
+            link.target = '_blank';
+            link.rel = 'noopener noreferrer';
+            link.textContent = url;
+            link.title = url;
+        } else {
+            link.textContent = 'File link unavailable';
+        }
         const copy = document.createElement('button');
         copy.type = 'button';
         copy.className = 'settings-action-button';
         copy.textContent = 'Copy link';
         copy.addEventListener('click', async () => {
             try {
+                if (!url) throw new Error('Image link is unavailable.');
                 await navigator.clipboard.writeText(url);
                 copy.textContent = 'Copied';
                 setTimeout(() => { copy.textContent = 'Copy link'; }, 1400);
@@ -98,9 +132,41 @@
                 setStatus('Clipboard access was blocked. Select and copy the link directly.', true);
             }
         });
-        details.append(title, link);
-        row.append(details, copy);
-        byId('imageUploadResults').prepend(row);
+        const remove = document.createElement('button');
+        remove.type = 'button';
+        remove.className = 'image-upload-delete';
+        remove.textContent = 'Delete';
+        remove.title = 'Delete this image from Convex storage';
+        remove.addEventListener('click', async () => {
+            if (!window.confirm(`Delete uploaded image “${name}”? Existing links to this file will stop working.`)) return;
+            remove.disabled = true;
+            try {
+                const deletion = await convexRequest('mutation', 'functions:deleteCellImageUpload', { storageId });
+                if (!deletion?.success) throw new Error('This upload was not found in the history. Refresh the list and try again.');
+                row.remove();
+                if (!byId('imageUploadResults').children.length) {
+                    byId('imageUploadResults').textContent = 'No uploaded images yet.';
+                    byId('imageUploadResults').classList.add('empty');
+                }
+                setStatus(`Deleted ${name}.`);
+            } catch (error) {
+                remove.disabled = false;
+                setStatus(error.message || `Could not delete ${name}.`, true);
+            }
+        });
+        details.append(title, meta, link);
+        const actions = document.createElement('div');
+        actions.className = 'image-upload-result-actions';
+        actions.append(copy, remove);
+        row.append(details, actions);
+        byId('imageUploadResults').append(row);
+    }
+
+    function formatFileSize(size) {
+        if (!Number.isFinite(size) || size < 0) return 'Unknown size';
+        if (size < 1024) return `${size} B`;
+        if (size < 1024 * 1024) return `${(size / 1024).toFixed(1)} KB`;
+        return `${(size / (1024 * 1024)).toFixed(1)} MB`;
     }
 
     document.addEventListener('DOMContentLoaded', () => {
