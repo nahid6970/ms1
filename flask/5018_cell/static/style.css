@@ -6391,7 +6391,12 @@ td.has-cell-ai-rank > .markdown-preview {
 .settings-empty { padding:35px 12px; color:#8790a0; text-align:center; font-size:13px; }
 .settings-content .custom-syntax-list { margin-top:16px; }
 .settings-content [hidden] { display:none !important; }
-.image-upload-modal { width:min(560px,92vw); max-height:82vh; overflow:auto; padding:24px; }
+#imageUploadModal { align-items:center; justify-content:center; padding:20px; box-sizing:border-box; }
+.image-upload-modal { box-sizing:border-box; width:min(560px,92vw); max-height:calc(100vh - 40px); margin:0; overflow:hidden; padding:24px; }
+.image-upload-modal .image-upload-results { min-height:0; max-height:45vh; overflow:auto; }
+.image-upload-toolbar-button .icon { display:block; width:20px; height:20px; fill:#a270f4; }
+.image-upload-toolbar-button:hover .icon { fill:#8656d3; }
+.image-upload-toolbar-button { display:grid; place-items:center; }
 .image-upload-modal .modal-header { margin-bottom:8px; }
 .image-upload-modal .modal-header h2 { margin:0; color:#263247; font-size:19px; }
 .image-upload-modal > .settings-description { margin:0 36px 16px 0; line-height:1.5; }
@@ -6409,7 +6414,7 @@ td.has-cell-ai-rank > .markdown-preview {
 .image-upload-result-details { display:grid; min-width:0; gap:5px; }
 .image-upload-result-details strong { overflow:hidden; color:#394258; font-size:12px; text-overflow:ellipsis; white-space:nowrap; }
 .image-upload-result-details a { overflow:hidden; color:#5969d8; font-size:11px; text-overflow:ellipsis; white-space:nowrap; }
-@media (max-width:600px) { .image-upload-modal { padding:18px; } .image-upload-result { align-items:flex-start; flex-direction:column; } }
+@media (max-width:600px) { .image-upload-modal { padding:18px; } .image-upload-modal .image-upload-results { max-height:40vh; } .image-upload-result { align-items:flex-start; flex-direction:column; } }
 .settings-shortcuts-reference h3 { margin:18px 0 8px !important; color:#3949ab !important; font-size:14px; }
 .settings-shortcuts-reference h3:first-child { margin-top:0 !important; }
 .settings-shortcuts-reference table { width:100%; border-collapse:collapse; margin-bottom:14px !important; font-size:12px; }
