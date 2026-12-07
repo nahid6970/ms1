@@ -20913,8 +20913,10 @@ function removeFormatting(event) {
         return;
     }
 
-    // Use the stripMarkdown function to remove all formatting
-    const cleanText = stripMarkdown(selectedText);
+    // For image markdown, keep the destination URL and discard alt text and size options
+    // before stripping the remaining formatting syntax.
+    const textWithImageUrls = selectedText.replace(/!\[[^\]]*\]\(([^)]*)\)/g, '$1');
+    const cleanText = stripMarkdown(textWithImageUrls);
 
     // Handle contentEditable (WYSIWYG mode)
     if (quickFormatterSelection.isContentEditable) {

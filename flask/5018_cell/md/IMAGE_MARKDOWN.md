@@ -13,6 +13,7 @@ Added support for standard markdown image syntax with extended options for custo
 - **Custom Sizing:** Support for any CSS units (`px`, `%`, `em`, etc.) via the alt-text parameter splitting logic.
 - **Alt Text:** Preserves standard accessibility by mapping the first part of the brackets to the `alt` attribute.
 - **F3 Formatter:** Select a URL and use the image button next to Link to open optional Alt text, Width, and Height fields. For example, `![Product photo;300px;200px](url)`. Leave all fields blank for `![](url)`.
+- **Clear Syntax:** The F3 clear formatting action removes image alt text and dimensions while keeping the image URL.
 - **Static Export Support:** Full compatibility with `export_static.py` for offline viewing.
 
 ## Implementation Details

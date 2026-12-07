@@ -1,5 +1,18 @@
 # Recent Development Log
 
+## [2026-12-07] - Preserve Image URLs When Clearing Syntax
+
+**What Changed:**
+- F3's clear formatting action now removes image alt text and dimensions such as `img;300;300` while retaining the image URL.
+
+**Files Modified:**
+- `static/script.js` — preserve image destinations before stripping other formatting.
+- `md/IMAGE_MARKDOWN.md` and `md/RECENT.md` — documented clear syntax behavior.
+
+**Verification:** `git diff --check` passed; app interaction was not exercised.
+
+---
+
 ## [2026-12-07] - Add Optional Image Fields to F3
 
 **What Changed:**
