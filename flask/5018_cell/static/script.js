@@ -6527,7 +6527,7 @@ function parseMarkdownInline(text, cellStyle = {}) {
     }
 
     // Images: ![alt](url) or ![alt;width](url) or ![alt;width;height](url)
-    formatted = formatted.replace(/!\[([^\]]+)\]\(([^)]+)\)/g, (match, alt, url) => {
+    formatted = formatted.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, (match, alt, url) => {
         const parts = alt.split(';');
         const altText = parts[0];
         const width = parts[1] ? `width="${parts[1]}" ` : 'style="max-width: 100%;" ';
@@ -7392,7 +7392,7 @@ function oldParseMarkdownBody(lines, cellStyle = {}) {
         });
 
         // Images: ![alt](url) or ![alt;width](url) or ![alt;width;height](url)
-        formatted = formatted.replace(/!\[([^\]]+)\]\(([^)]+)\)/g, (match, alt, url) => {
+        formatted = formatted.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, (match, alt, url) => {
             const parts = alt.split(';');
             const altText = parts[0];
             const width = parts[1] ? `width="${parts[1]}" ` : 'style="max-width: 100%;" ';
@@ -13927,6 +13927,8 @@ function getQuickFormatterSyntaxReplacement(input) {
 function closeQuickFormatter() {
     const formatter = document.getElementById('quickFormatter');
     formatter.style.display = 'none';
+    const imageOptions = document.getElementById('f3ImageOptions');
+    if (imageOptions) imageOptions.style.display = 'none';
     quickFormatterTarget = null;
     selectedFormats = [];
     clearF10SelectionMode();
@@ -14228,12 +14230,48 @@ function applyLinkFormat(event) {
     showToast('Link applied', 'success');
 }
 
+function showImageFormatOptions(event) {
+    if (event) event.preventDefault();
+    if (!quickFormatterTarget) return;
+    const selectedUrl = quickFormatterSelection.isContentEditable
+        ? (quickFormatterSelection.text || '')
+        : quickFormatterTarget.value.substring(quickFormatterSelection.start, quickFormatterSelection.end);
+    if (!selectedUrl) {
+        showToast('Please select URL first', 'warning');
+        return;
+    }
+    const panel = document.getElementById('f3ImageOptions');
+    document.getElementById('f3ImageAlt').value = '';
+    document.getElementById('f3ImageWidth').value = '';
+    document.getElementById('f3ImageHeight').value = '';
+    panel.style.display = 'flex';
+    document.getElementById('f3ImageAlt').focus();
+}
+
+function hideImageFormatOptions() {
+    const panel = document.getElementById('f3ImageOptions');
+    if (panel) panel.style.display = 'none';
+}
+
 function applyImageFormat(event) {
     if (event) event.preventDefault();
     if (!quickFormatterTarget) return;
 
     const input = quickFormatterTarget;
-    const altText = 'Image';
+    const altText = document.getElementById('f3ImageAlt').value.trim().replace(/[;\]\n\r]/g, ' ');
+    const width = document.getElementById('f3ImageWidth').value.trim();
+    const height = document.getElementById('f3ImageHeight').value.trim();
+    const validDimension = value => !value || /^\d+(?:\.\d+)?(?:px|%|em|rem|vw|vh)?$/i.test(value);
+    if (!validDimension(width) || !validDimension(height)) {
+        showToast('Use a number with an optional unit, like 300px or 100%', 'warning');
+        return;
+    }
+    const imageParts = [altText];
+    if (width || height) {
+        imageParts.push(width);
+        if (height) imageParts.push(height);
+    }
+    const imageAlt = imageParts.join(';');
 
     if (quickFormatterSelection.isContentEditable) {
         const selectedUrl = quickFormatterSelection.text || '';
@@ -14242,7 +14280,7 @@ function applyImageFormat(event) {
             return;
         }
 
-        const formattedText = `![${altText}](${selectedUrl})`;
+        const formattedText = `![${imageAlt}](${selectedUrl})`;
         const range = quickFormatterSelection.range;
         range.deleteContents();
         const textNode = document.createTextNode(formattedText);
@@ -14274,7 +14312,7 @@ function applyImageFormat(event) {
         return;
     }
 
-    const formattedText = `![${altText}](${selectedUrl})`;
+    const formattedText = `![${imageAlt}](${selectedUrl})`;
     input.value = input.value.substring(0, start) + formattedText + input.value.substring(end);
     input.dispatchEvent(new Event('input', { bubbles: true }));
     const newCursorPos = start + formattedText.length;

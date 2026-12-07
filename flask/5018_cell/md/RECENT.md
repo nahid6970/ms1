@@ -1,9 +1,23 @@
 # Recent Development Log
 
+## [2026-12-07] - Add Optional Image Fields to F3
+
+**What Changed:**
+- The F3 image button opens a separate popup with optional Alt text, Width, and Height fields, placeholders, units, and a complete example.
+- Supports width-only, height-only, and empty alt text forms; app and static export parsers now accept `![](url)`.
+
+**Files Modified:**
+- `templates/index.html`, `static/script.js`, `static/style.css`, and `export_static.py` — image options and empty alt text parsing.
+- `md/IMAGE_MARKDOWN.md` and `md/RECENT.md` — examples and usage notes.
+
+**Verification:** `git diff --check` passed; app interaction was not exercised.
+
+---
+
 ## [2026-12-07] - Add Image Formatting to F3
 
 **What Changed:**
-- Added an image button beside Link in the F3 quick formatter. It wraps the selected URL in `![Image](url)` for inline photo display.
+- Added an image button beside Link in the F3 quick formatter. It wraps the selected URL in image markdown for inline photo display.
 - Supports both regular input cells and WYSIWYG contenteditable cells.
 
 **Files Modified:**

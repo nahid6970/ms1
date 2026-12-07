@@ -1432,7 +1432,7 @@
             <button class="format-btn" onclick="applyLinkFormat(event)" title="Link">
                 🔗
             </button>
-            <button class="format-btn" onclick="applyImageFormat(event)" title="Display selected URL as an image: ![Image](url)" aria-label="Format selected URL as an image">
+            <button class="format-btn" onclick="showImageFormatOptions(event)" title="Display selected URL as an image with optional text and dimensions" aria-label="Format selected URL as an image">
                 🖼️
             </button>
             <button class="format-btn" onclick="searchGoogle(event)" title="Search in Google">
@@ -1621,6 +1621,25 @@
                     <input type="checkbox" id="noBgCheckbox" style="cursor: pointer;" onchange="applyColorFormat()">
                     <span>Don't use BG</span>
                 </label>
+            </div>
+        </div>
+    </div>
+
+    <div id="f3ImageOptions" class="f3-image-popup-overlay" role="dialog" aria-modal="true" aria-labelledby="f3ImageOptionsTitle" style="display:none;" onclick="event.stopPropagation(); if(event.target===this) hideImageFormatOptions()">
+        <div class="f3-image-popup">
+            <div class="f3-image-popup-header"><strong id="f3ImageOptionsTitle">Insert image syntax</strong><button type="button" onclick="hideImageFormatOptions()" aria-label="Close">&times;</button></div>
+            <div class="f3-image-options-fields">
+                <label>Alt text <span>optional</span><input id="f3ImageAlt" type="text" placeholder="e.g. Product photo"></label>
+                <label>Width <span>optional</span><input id="f3ImageWidth" type="text" placeholder="e.g. 300px or 100%"></label>
+                <label>Height <span>optional</span><input id="f3ImageHeight" type="text" placeholder="e.g. 200px"></label>
+            </div>
+            <div class="f3-image-options-example">
+                Example: <code>![Product photo;300px;200px](image-url)</code><br>
+                Leave width and height empty for automatic sizing. Leave alt text empty for decorative images.
+            </div>
+            <div class="f3-image-options-actions">
+                <button type="button" onclick="hideImageFormatOptions()">Cancel</button>
+                <button type="button" class="primary" onclick="applyImageFormat(event)">Insert image</button>
             </div>
         </div>
     </div>

@@ -12,7 +12,7 @@ Added support for standard markdown image syntax with extended options for custo
 - **Responsive by Default:** Images without specified width use `max-width: 100%` and `height: auto` to fit cell boundaries.
 - **Custom Sizing:** Support for any CSS units (`px`, `%`, `em`, etc.) via the alt-text parameter splitting logic.
 - **Alt Text:** Preserves standard accessibility by mapping the first part of the brackets to the `alt` attribute.
-- **F3 Formatter:** Select a URL and use the image button next to Link to wrap it as `![Image](url)`.
+- **F3 Formatter:** Select a URL and use the image button next to Link to open optional Alt text, Width, and Height fields. For example, `![Product photo;300px;200px](url)`. Leave all fields blank for `![](url)`.
 - **Static Export Support:** Full compatibility with `export_static.py` for offline viewing.
 
 ## Implementation Details
@@ -50,8 +50,11 @@ Added support for standard markdown image syntax with extended options for custo
 | Syntax | Description |
 |--------|-------------|
 | `![Logo](https://example.com/logo.png)` | Default fit (max-width 100%) |
+| `![](https://example.com/logo.png)` | No alt text or explicit dimensions |
 | `![Banner;100%](https://example.com/b.jpg)` | Full cell width |
 | `![Icon;32px;32px](https://example.com/i.png)` | Specific thumbnail size |
+
+When setting only a height, leave the width position empty, for example `![Photo;;200px](https://example.com/photo.jpg)`.
 
 ## Date Completed
 2026-04-18
