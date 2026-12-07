@@ -54,7 +54,7 @@
 **Files Modified:**
 - `templates/index.html`, `static/convex_image_uploads.js`, and `static/style.css` — upload button, modal, upload and link-copy flow, and styles.
 - `C:\Users\nahid\delta\extension\_convex\convex\schema.ts` and `functions.ts` — separate metadata table and list/delete functions; existing extension backup APIs are unchanged.
-- `md/RECENT.md` — documented the feature.
+- `md/CONVEX_IMAGE_UPLOADS.md`, `md/IMAGE_MARKDOWN.md`, `md/README.md`, and `md/RECENT.md` — documented uploads, preview behavior, history, and links.
 
 **Verification:** `git diff --check` passed; upload was not exercised against Convex.
 
