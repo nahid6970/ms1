@@ -20,6 +20,8 @@
 
     window.openImageUploads = () => {
         byId('imageUploadModal').style.display = 'flex';
+        byId('imageUploadNewPreviews').textContent = '';
+        byId('imageUploadNewSection').hidden = true;
         byId('imageUploadInput').focus();
     };
     window.closeImageUploads = () => {
@@ -66,6 +68,7 @@
                     contentType: file.type || 'application/octet-stream',
                     size: file.size
                 });
+                addUploadedImagePreview(file, url);
             }
             setStatus(`Uploaded ${files.length} image${files.length === 1 ? '' : 's'}.`);
         } catch (error) {
@@ -167,6 +170,43 @@
         actions.append(copy, remove);
         row.append(details, actions);
         byId('imageUploadResults').append(row);
+    }
+
+    function addUploadedImagePreview(file, url) {
+        const section = byId('imageUploadNewSection');
+        const row = document.createElement('div');
+        row.className = 'image-upload-new-preview';
+        const image = document.createElement('img');
+        image.src = url;
+        image.alt = file.name;
+        image.loading = 'lazy';
+        const details = document.createElement('div');
+        details.className = 'image-upload-new-details';
+        const name = document.createElement('strong');
+        name.textContent = file.name;
+        const link = document.createElement('a');
+        link.href = url;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.textContent = url;
+        link.title = url;
+        const copy = document.createElement('button');
+        copy.type = 'button';
+        copy.className = 'settings-action-button';
+        copy.textContent = 'Copy link';
+        copy.addEventListener('click', async () => {
+            try {
+                await navigator.clipboard.writeText(url);
+                copy.textContent = 'Copied';
+                setTimeout(() => { copy.textContent = 'Copy link'; }, 1400);
+            } catch (_) {
+                setStatus('Clipboard access was blocked. Select and copy the link directly.', true);
+            }
+        });
+        details.append(name, link, copy);
+        row.append(image, details);
+        byId('imageUploadNewPreviews').append(row);
+        section.hidden = false;
     }
 
     function formatFileSize(size) {

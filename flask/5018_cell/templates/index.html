@@ -278,6 +278,10 @@
                 <input id="imageUploadInput" type="file" accept="image/*" multiple aria-label="Choose images to upload">
             </div>
             <div id="imageUploadStatus" class="image-upload-status" aria-live="polite"></div>
+            <section id="imageUploadNewSection" class="image-upload-new-section" hidden aria-label="Images uploaded in this session">
+                <strong class="image-upload-new-heading">Uploaded images</strong>
+                <div id="imageUploadNewPreviews" class="image-upload-new-previews"></div>
+            </section>
             <div class="image-upload-history-controls">
                 <button id="imageUploadHistoryToggle" type="button" class="settings-action-button" aria-expanded="false" aria-controls="imageUploadHistoryPanel" onclick="toggleImageUploadHistory()">History</button>
             </div>

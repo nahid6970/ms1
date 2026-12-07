@@ -48,6 +48,7 @@
 - Uploaded files use the shared Convex deployment's existing `generateUploadUrl` and `getAttachmentUrl` functions; each resulting link can be copied for use in a cell.
 - Replaced the toolbar emoji with the supplied purple SVG icon before Settings. The dialog now sizes to its contents and scrolls its results when many images are listed.
 - Added persistent upload history with file name, size, and upload time, plus deletion of both the history record and stored file.
+- Newly uploaded images now show an immediate preview and copyable link; older uploads remain hidden until History is opened.
 - This Flask app uses browser `fetch` directly. The Chrome extension guide's `chrome.storage` and service-worker code does not apply here.
 
 **Files Modified:**
