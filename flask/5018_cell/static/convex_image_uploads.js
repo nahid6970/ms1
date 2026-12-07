@@ -21,7 +21,6 @@
     window.openImageUploads = () => {
         byId('imageUploadModal').style.display = 'flex';
         byId('imageUploadInput').focus();
-        window.loadImageUploadHistory();
     };
     window.closeImageUploads = () => {
         if (!uploading) byId('imageUploadModal').style.display = 'none';
@@ -75,9 +74,17 @@
             uploading = false;
             input.disabled = false;
             input.value = '';
-            window.loadImageUploadHistory();
+            if (!byId('imageUploadHistoryPanel').hidden) window.loadImageUploadHistory();
         }
     }
+
+    window.toggleImageUploadHistory = () => {
+        const panel = byId('imageUploadHistoryPanel');
+        const button = byId('imageUploadHistoryToggle');
+        panel.hidden = !panel.hidden;
+        button.setAttribute('aria-expanded', String(!panel.hidden));
+        if (!panel.hidden) window.loadImageUploadHistory();
+    };
 
     window.loadImageUploadHistory = async () => {
         const results = byId('imageUploadResults');

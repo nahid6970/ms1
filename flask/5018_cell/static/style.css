@@ -6409,6 +6409,9 @@ td.has-cell-ai-rank > .markdown-preview {
 .image-upload-dropzone input:disabled { cursor:wait; }
 .image-upload-status { min-height:20px; margin:11px 0 4px; color:#5969d8; font-size:12px; }
 .image-upload-status.error { color:#b42318; }
+#imageUploadHistoryPanel[hidden] { display:none; }
+.image-upload-history-controls { display:flex; justify-content:flex-end; margin:10px 0 0; }
+.image-upload-history-panel { min-height:0; margin-top:8px; }
 .image-upload-history-heading { display:flex; align-items:center; justify-content:space-between; padding:6px 0 9px; color:#394258; font-size:12px; }
 .image-upload-results { display:grid; gap:8px; }
 .image-upload-results.empty { display:block; padding:6px 0 12px; color:#8790a0; font-size:12px; }
