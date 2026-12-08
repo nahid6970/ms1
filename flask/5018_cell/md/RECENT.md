@@ -1,5 +1,19 @@
 # Recent Development Log
 
+## [2026-12-08] - Constrain Photos in Static Export
+
+**What Changed:**
+- Static-exported inline and Standard Markdown images now fit within cell width and are capped at 320px tall, with `object-fit: contain` for clean scaling.
+- Explicit width and height options remain supported but are clamped to the export bounds.
+
+**Files Modified:**
+- `export_static.py` — add image bounds and emit CSS dimensions for custom image sizes.
+- `md/IMAGE_MARKDOWN.md` and `md/RECENT.md` — document export image sizing.
+
+**Verification:** `git diff --check` passed; exported page was not visually tested.
+
+---
+
 ## [2026-12-08] - Upload Clipboard Images from Cell Paste
 
 **What Changed:**

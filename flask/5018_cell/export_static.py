@@ -690,6 +690,15 @@ def generate_static_html(data, custom_syntaxes):
             display: block;
         }
 
+        .cell-content img, .standard-markdown-preview img {
+            display: inline-block;
+            max-width: 100% !important;
+            max-height: 320px;
+            box-sizing: border-box;
+            object-fit: contain;
+            vertical-align: middle;
+        }
+
         /* Markdown formatting in static export */
         .cell-content strong {
             font-weight: bold;
@@ -2694,9 +2703,9 @@ def generate_static_html(data, custom_syntaxes):
             formatted = formatted.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, (match, alt, url) => {
                 const parts = alt.split(';');
                 const altText = parts[0];
-                const width = parts[1] ? `width="${parts[1]}" ` : 'style="max-width: 100%;" ';
-                const height = parts[2] ? `height="${parts[2]}" ` : '';
-                return `<img src="${url}" alt="${altText}" ${width}${height}>`;
+                const width = parts[1] || 'auto';
+                const height = parts[2] || 'auto';
+                return `<img src="${url}" alt="${altText}" style="width:${width}; height:${height}; max-width:100%; max-height:320px; object-fit:contain;">`;
             });
 
             // Custom colors: {fg:color;bg:color}text{/} or {fg:color}text{/} or {bg:color}text{/}
@@ -3090,9 +3099,9 @@ def generate_static_html(data, custom_syntaxes):
                 formatted = formatted.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, (match, alt, url) => {
                     const parts = alt.split(';');
                     const altText = parts[0];
-                    const width = parts[1] ? `width="${parts[1]}" ` : 'style="max-width: 100%;" ';
-                    const height = parts[2] ? `height="${parts[2]}" ` : '';
-                    return `<img src="${url}" alt="${altText}" ${width}${height}>`;
+                    const width = parts[1] || 'auto';
+                    const height = parts[2] || 'auto';
+                    return `<img src="${url}" alt="${altText}" style="width:${width}; height:${height}; max-width:100%; max-height:320px; object-fit:contain;">`;
                 });
 
                 // New Links: url[text] -> <a href="url">text</a> (supports nested markdown)
