@@ -34,6 +34,29 @@
         status.classList.toggle('error', isError);
     }
 
+    async function uploadAndRecordImage(file, preferredName = '') {
+        const uploadUrl = await convexRequest('mutation', 'functions:generateUploadUrl', {});
+        const uploadResponse = await fetch(uploadUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': file.type || 'application/octet-stream' },
+            body: file
+        });
+        const uploaded = await uploadResponse.json().catch(() => ({}));
+        if (!uploadResponse.ok || !uploaded.storageId) {
+            throw new Error(uploaded.errorMessage || `Could not upload image (${uploadResponse.status})`);
+        }
+        const url = await convexRequest('query', 'functions:getAttachmentUrl', { storageId: uploaded.storageId });
+        if (!url) throw new Error('Convex did not return a public link for the image.');
+        const name = file.name || preferredName || `pasted-image-${Date.now()}.png`;
+        await convexRequest('mutation', 'functions:recordCellImageUpload', {
+            storageId: uploaded.storageId,
+            name,
+            contentType: file.type || 'application/octet-stream',
+            size: file.size
+        });
+        return { storageId: uploaded.storageId, url, name };
+    }
+
     async function uploadFiles(fileList) {
         const files = Array.from(fileList || []);
         if (!files.length || uploading) return;
@@ -50,25 +73,8 @@
         setStatus(`Uploading ${files.length} image${files.length === 1 ? '' : 's'}…`);
         try {
             for (const file of files) {
-                const uploadUrl = await convexRequest('mutation', 'functions:generateUploadUrl', {});
-                const uploadResponse = await fetch(uploadUrl, {
-                    method: 'POST',
-                    headers: { 'Content-Type': file.type || 'application/octet-stream' },
-                    body: file
-                });
-                const uploaded = await uploadResponse.json().catch(() => ({}));
-                if (!uploadResponse.ok || !uploaded.storageId) {
-                    throw new Error(uploaded.errorMessage || `Could not upload ${file.name} (${uploadResponse.status})`);
-                }
-                const url = await convexRequest('query', 'functions:getAttachmentUrl', { storageId: uploaded.storageId });
-                if (!url) throw new Error(`Convex did not return a public link for ${file.name}`);
-                await convexRequest('mutation', 'functions:recordCellImageUpload', {
-                    storageId: uploaded.storageId,
-                    name: file.name,
-                    contentType: file.type || 'application/octet-stream',
-                    size: file.size
-                });
-                addUploadedImagePreview(file, url);
+                const uploaded = await uploadAndRecordImage(file);
+                addUploadedImagePreview(uploaded.name, uploaded.url);
             }
             setStatus(`Uploaded ${files.length} image${files.length === 1 ? '' : 's'}.`);
         } catch (error) {
@@ -172,18 +178,18 @@
         byId('imageUploadResults').append(row);
     }
 
-    function addUploadedImagePreview(file, url) {
+    function addUploadedImagePreview(fileName, url) {
         const section = byId('imageUploadNewSection');
         const row = document.createElement('div');
         row.className = 'image-upload-new-preview';
         const image = document.createElement('img');
         image.src = url;
-        image.alt = file.name;
+        image.alt = fileName;
         image.loading = 'lazy';
         const details = document.createElement('div');
         details.className = 'image-upload-new-details';
         const name = document.createElement('strong');
-        name.textContent = file.name;
+        name.textContent = fileName;
         const link = document.createElement('a');
         link.href = url;
         link.target = '_blank';
@@ -216,7 +222,96 @@
         return `${(size / (1024 * 1024)).toFixed(1)} MB`;
     }
 
+    function getImageClipboardFile(event) {
+        const items = Array.from(event.clipboardData?.items || []);
+        const imageItem = items.find(item => item.kind === 'file' && item.type.startsWith('image/'));
+        const imageFile = imageItem?.getAsFile();
+        if (imageFile) return imageFile;
+        return Array.from(event.clipboardData?.files || []).find(file => file.type.startsWith('image/')) || null;
+    }
+
+    function getActiveCellPasteTarget(eventTarget) {
+        const active = document.activeElement;
+        if ((active?.tagName === 'INPUT' || active?.tagName === 'TEXTAREA') && active.closest('td[data-row][data-col]')) {
+            const start = active.selectionStart ?? active.value.length;
+            const end = active.selectionEnd ?? start;
+            return { kind: 'input', element: active, start, end };
+        }
+        const preview = active?.matches?.('.markdown-preview.editing') && active.isContentEditable
+            ? active
+            : eventTarget?.closest?.('.markdown-preview.editing[contenteditable="true"]');
+        if (preview && preview.isContentEditable && preview.closest('td[data-row][data-col]')) {
+            const selection = window.getSelection();
+            if (!selection?.rangeCount) return null;
+            return { kind: 'contenteditable', element: preview, range: selection.getRangeAt(0).cloneRange() };
+        }
+        return null;
+    }
+
+    function insertUploadedImageUrl(target, url) {
+        if (!target.element.isConnected) throw new Error('The cell closed before the image finished uploading.');
+        if (target.kind === 'input') {
+            const input = target.element;
+            input.value = input.value.slice(0, target.start) + url + input.value.slice(target.end);
+            const caret = target.start + url.length;
+            input.dispatchEvent(new Event('input', { bubbles: true }));
+            input.focus();
+            if (input.setSelectionRange) input.setSelectionRange(caret, caret);
+            return;
+        }
+
+        const preview = target.element;
+        if (!preview.contains(target.range.startContainer)) throw new Error('The cell changed before the image finished uploading.');
+        const textNode = document.createTextNode(url);
+        target.range.deleteContents();
+        target.range.insertNode(textNode);
+        preview.focus();
+        const selection = window.getSelection();
+        const caretRange = document.createRange();
+        caretRange.setStartAfter(textNode);
+        caretRange.collapse(true);
+        selection.removeAllRanges();
+        selection.addRange(caretRange);
+
+        const cell = preview.closest('td[data-row][data-col]');
+        const input = cell?.querySelector('input, textarea');
+        if (input) {
+            input.value = extractRawText(preview);
+            const rowIndex = Number(cell.dataset.row);
+            const colIndex = Number(cell.dataset.col);
+            const sheet = tableData.sheets[currentSheet];
+            if (sheet?.rows?.[rowIndex]) {
+                sheet.rows[rowIndex][colIndex] = input.value;
+                clearTimeout(window.autoSaveTimeout);
+                window.autoSaveTimeout = setTimeout(() => saveData(), 1000);
+            }
+            requestAnimationFrame(() => adjustCellHeightForMarkdown(cell));
+        }
+    }
+
+    async function handleImageClipboardPaste(event) {
+        const file = getImageClipboardFile(event);
+        if (!file) return;
+        const target = getActiveCellPasteTarget(event.target);
+        if (!target) return;
+
+        event.preventDefault();
+        event.stopPropagation();
+        event.stopImmediatePropagation();
+        showToast('Uploading clipboard image…', 'info');
+        try {
+            const fallbackName = `pasted-image-${Date.now()}.${(file.type.split('/')[1] || 'png').replace('jpeg', 'jpg')}`;
+            const uploaded = await uploadAndRecordImage(file, fallbackName);
+            insertUploadedImageUrl(target, uploaded.url);
+            showToast('Image uploaded and link pasted into the cell', 'success');
+        } catch (error) {
+            console.error('Could not upload clipboard image', error);
+            showToast(error.message || 'Could not upload clipboard image', 'error');
+        }
+    }
+
     document.addEventListener('DOMContentLoaded', () => {
+        document.addEventListener('paste', handleImageClipboardPaste, true);
         const zone = byId('imageUploadDropzone');
         const input = byId('imageUploadInput');
         input.addEventListener('change', () => uploadFiles(input.files));

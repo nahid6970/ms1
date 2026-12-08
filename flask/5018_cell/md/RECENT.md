@@ -1,5 +1,19 @@
 # Recent Development Log
 
+## [2026-12-08] - Upload Clipboard Images from Cell Paste
+
+**What Changed:**
+- Pasting an image from the clipboard while editing a cell uploads it to Convex, records it in upload history, and inserts its URL at the paste caret.
+- Normal text paste and F3's outside-edit selection handling are preserved.
+
+**Files Modified:**
+- `static/convex_image_uploads.js` — shared Convex upload flow and clipboard paste handler.
+- `md/CONVEX_IMAGE_UPLOADS.md` and `md/RECENT.md` — documented clipboard upload behavior.
+
+**Verification:** `git diff --check` passed; clipboard upload was not exercised.
+
+---
+
 ## [2026-12-07] - Preserve Image URLs When Clearing Syntax
 
 **What Changed:**
@@ -52,7 +66,7 @@
 - This Flask app uses browser `fetch` directly. The Chrome extension guide's `chrome.storage` and service-worker code does not apply here.
 
 **Files Modified:**
-- `templates/index.html`, `static/convex_image_uploads.js`, and `static/style.css` — upload button, modal, upload and link-copy flow, and styles.
+- `templates/index.html`, `static/convex_image_uploads.js`, and `static/style.css` — upload button, modal, upload, preview, and link-copy flow.
 - `C:\Users\nahid\delta\extension\_convex\convex\schema.ts` and `functions.ts` — separate metadata table and list/delete functions; existing extension backup APIs are unchanged.
 - `md/CONVEX_IMAGE_UPLOADS.md`, `md/IMAGE_MARKDOWN.md`, `md/README.md`, and `md/RECENT.md` — documented uploads, preview behavior, history, and links.
 
