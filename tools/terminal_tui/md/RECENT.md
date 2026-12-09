@@ -1,5 +1,14 @@
 # Recent Development Log
 
+## [2026-12-09] - Rescue Repositories with Corrupt Git Config
+
+- Detect repository metadata from `.git` directly when Git status fails to parse a damaged `.git/config`, keeping the Git status control available instead of showing Initialize Git.
+- Keep the Git modal in rescue mode when its changed-files request hits the same failure, rather than redirecting to Initialize Git.
+- Added a confirmed config recovery action that backs up the invalid config, writes safe defaults, and backs up/removes a NUL-corrupt `FETCH_HEAD`.
+- Git rescue health checks now report config validity, including for repositories whose config prevents `git rev-parse` from working.
+
+**Files Modified:** `app.py`, `templates/index.html`, `md/FEATURES.md`, `md/ARCHITECTURE.md`, `md/PROBLEMS_AND_FIXES.md`, `md/RECENT.md`
+
 ## [2026-12-05] - Combine Explorer and Project Path Buttons
 
 - Kept the file explorer toolbar button and moved the project-folder action to its right-click context menu.

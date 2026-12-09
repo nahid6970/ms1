@@ -359,6 +359,12 @@ def _get_git_status_uncached(path):
             text=True, creationflags=cf, timeout=3
         )
         if res.returncode != 0:
+            metadata = _find_git_metadata(path)
+            if metadata:
+                return {"branch": "Git metadata needs rescue", "modifications": 0, "staged": 0,
+                        "unstaged": 0, "untracked": 0, "insertions": 0, "deletions": 0,
+                        "error": (res.stderr or "Git could not read repository metadata").strip(),
+                        "needsRescue": True}
             return None
         lines = [l.strip() for l in (res.stdout or "").strip().splitlines() if l.strip()]
         if len(lines) < 2:
@@ -389,6 +395,11 @@ def _get_git_status_uncached(path):
             cwd=git_root, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
             text=True, creationflags=cf, timeout=3
         )
+        if res_status.returncode != 0:
+            return {"branch": "Git metadata needs rescue", "modifications": 0, "staged": 0,
+                    "unstaged": 0, "untracked": 0, "insertions": 0, "deletions": 0,
+                    "error": (res_status.stderr or "Git could not read repository status").strip(),
+                    "needsRescue": True}
         status_lines = [l for l in (res_status.stdout or "").strip().split("\n") if l.strip()]
         mod_count = len(status_lines)
         staged    = sum(1 for l in status_lines if len(l) >= 2 and l[0] not in ('?', ' ', '!'))
@@ -419,6 +430,32 @@ def _get_git_status_uncached(path):
         }
     except Exception:
         return None
+
+
+def _find_git_metadata(path):
+    """Find repository metadata without asking Git to parse possibly damaged config."""
+    current = os.path.abspath(path)
+    while True:
+        marker = os.path.join(current, ".git")
+        if os.path.isdir(marker):
+            return current, os.path.abspath(marker)
+        if os.path.isfile(marker):
+            try:
+                with open(marker, "r", encoding="utf-8", errors="replace") as handle:
+                    line = handle.readline().strip()
+                if line.lower().startswith("gitdir:"):
+                    git_dir = line.split(":", 1)[1].strip()
+                    if not os.path.isabs(git_dir):
+                        git_dir = os.path.join(current, git_dir)
+                    git_dir = os.path.abspath(git_dir)
+                    if os.path.isdir(git_dir):
+                        return current, git_dir
+            except OSError:
+                pass
+        parent = os.path.dirname(current)
+        if parent == current:
+            return None
+        current = parent
 
 
 
@@ -5238,6 +5275,8 @@ def api_git_changed_files(project):
     try:
         res_root = subprocess.run(["git", "rev-parse", "--show-toplevel"], cwd=path, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, creationflags=cf, timeout=2)
         if res_root.returncode != 0:
+            if _find_git_metadata(path):
+                return jsonify({"error": (res_root.stderr or "Git cannot read this repository's metadata").strip(), "repositoryDetected": True}), 409
             return jsonify({"error": "Not a git repository"}), 400
         git_root = os.path.normpath((res_root.stdout or "").strip())
         rel_path = os.path.relpath(path, git_root)
@@ -5319,13 +5358,29 @@ def api_git_rescue(project):
     try:
         root_result = subprocess.run(["git", "rev-parse", "--show-toplevel"], cwd=proj["path"], capture_output=True, text=True, creationflags=cf, timeout=5)
         if root_result.returncode:
-            return jsonify({"error": (root_result.stderr or "Not a Git repository").strip()}), 400
-        repo = os.path.normpath(root_result.stdout.strip())
-        gd_result = subprocess.run(["git", "rev-parse", "--absolute-git-dir"], cwd=repo, capture_output=True, text=True, creationflags=cf, timeout=5)
-        if gd_result.returncode:
-            return jsonify({"error": (gd_result.stderr or "Could not locate Git metadata").strip()}), 400
-        git_dir = os.path.normpath(gd_result.stdout.strip())
+            metadata = _find_git_metadata(proj["path"])
+            if not metadata:
+                return jsonify({"error": (root_result.stderr or "Not a Git repository").strip()}), 400
+            repo, git_dir = metadata
+        else:
+            repo = os.path.normpath(root_result.stdout.strip())
+            gd_result = subprocess.run(["git", "rev-parse", "--absolute-git-dir"], cwd=repo, capture_output=True, text=True, creationflags=cf, timeout=5)
+            if gd_result.returncode:
+                metadata = _find_git_metadata(repo)
+                if not metadata:
+                    return jsonify({"error": (gd_result.stderr or "Could not locate Git metadata").strip()}), 400
+                repo, git_dir = metadata
+            else:
+                git_dir = os.path.normpath(gd_result.stdout.strip())
         index_path = os.path.join(git_dir, "index")
+        config_dir = git_dir
+        common_dir_file = os.path.join(git_dir, "commondir")
+        if os.path.isfile(common_dir_file):
+            with open(common_dir_file, "r", encoding="utf-8", errors="replace") as handle:
+                common_dir = handle.read().strip()
+            if common_dir:
+                config_dir = os.path.abspath(os.path.join(git_dir, common_dir))
+        config_path = os.path.join(config_dir, "config")
         action = (request.get_json(silent=True) or {}).get("action") if request.method == "POST" else "inspect"
 
         def git(*args, timeout=15):
@@ -5344,6 +5399,16 @@ def api_git_rescue(project):
 
         if action == "inspect":
             try:
+                with open(config_path, "rb") as handle:
+                    config_bytes = handle.read()
+                config_state = "valid" if b"\0" not in config_bytes else "corrupt (contains NUL bytes)"
+                if b"\0" not in config_bytes:
+                    config_check = subprocess.run(["git", "config", "--file", config_path, "--list"], cwd=repo, capture_output=True, text=True, creationflags=cf, timeout=5)
+                    if config_check.returncode:
+                        config_state = "corrupt or invalid"
+            except OSError:
+                config_state = "missing"
+            try:
                 header = open(index_path, "rb").read(4)
                 index_state = "valid" if header == b"DIRC" else "corrupt or missing"
             except OSError:
@@ -5353,12 +5418,50 @@ def api_git_rescue(project):
             fsck = git("fsck", "--full", "--no-progress", timeout=60)
             branch = git("branch", "--show-current")
             head = git("rev-parse", "--short", "HEAD")
-            return jsonify({"repo": repo, "branch": branch.stdout.strip() or "(detached/unresolved)", "head": head.stdout.strip() or "(unresolved)", "index": index_state,
+            return jsonify({"repo": repo, "branch": branch.stdout.strip() or "(detached/unresolved)", "head": head.stdout.strip() or "(unresolved)", "index": index_state, "config": config_state,
                 "locks": locks, "interrupted": interrupted(), "status": status.stdout.strip(),
                 "fsck": (fsck.stdout + fsck.stderr).strip(), "fsck_ok": fsck.returncode == 0})
 
         stamp = time.strftime("%Y%m%d-%H%M%S") + f"-{time.time_ns() % 1_000_000:06d}"
         backup_root = os.path.join(git_dir, "git-ref-rescue-backups", stamp)
+        if action == "restore-config":
+            if not (request.get_json(silent=True) or {}).get("confirm"):
+                return jsonify({"error": "Confirmation required"}), 400
+            if active_git_process():
+                return jsonify({"error": "A Git process is running. Close it and retry; repository metadata was not changed."}), 409
+            config_is_bad = not os.path.isfile(config_path)
+            if not config_is_bad:
+                try:
+                    with open(config_path, "rb") as handle:
+                        config_is_bad = b"\0" in handle.read()
+                    if not config_is_bad:
+                        check = subprocess.run(["git", "config", "--file", config_path, "--list"], cwd=repo, capture_output=True, text=True, creationflags=cf, timeout=5)
+                        config_is_bad = check.returncode != 0
+                except OSError:
+                    config_is_bad = True
+            if not config_is_bad:
+                return jsonify({"error": "The repository config parses successfully; no repair was made."}), 409
+            os.makedirs(backup_root, exist_ok=True)
+            config_backup = None
+            if os.path.exists(config_path):
+                config_backup = os.path.join(backup_root, "config")
+                shutil.copy2(config_path, config_backup)
+            with open(config_path, "w", encoding="utf-8", newline="\n") as handle:
+                handle.write("[core]\n\trepositoryformatversion = 0\n\tfilemode = false\n\tbare = false\n\tlogallrefupdates = true\n")
+            fetch_head = os.path.join(git_dir, "FETCH_HEAD")
+            fetch_backup = None
+            if os.path.isfile(fetch_head):
+                try:
+                    with open(fetch_head, "rb") as handle:
+                        fetch_corrupt = b"\0" in handle.read()
+                    if fetch_corrupt:
+                        fetch_backup = os.path.join(backup_root, "FETCH_HEAD")
+                        shutil.copy2(fetch_head, fetch_backup)
+                        os.remove(fetch_head)
+                except OSError:
+                    pass
+            invalidate_git_status_cache(repo)
+            return jsonify({"message": "Replaced the invalid Git config with safe defaults. Commits and working files were preserved; restore the remote URL if needed.", "backup": backup_root, "configBackup": config_backup, "fetchHeadBackup": fetch_backup})
         if action == "rebuild-index":
             if not (request.get_json(silent=True) or {}).get("confirm"):
                 return jsonify({"error": "Confirmation required"}), 400

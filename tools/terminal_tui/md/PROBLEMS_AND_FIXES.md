@@ -2,6 +2,12 @@
 
 ---
 
+## [2026-12-09] - Git Rescue Inaccessible When Repository Config Is Corrupt
+**Problem:** A malformed or NUL-filled `.git/config` caused Git status to fail. The status bar treated the repository as uninitialized and showed the Initialize Git button, hiding the route to the Git modal's Rescue panel. The rescue endpoint also depended on `git rev-parse`, which failed on the same damaged config.
+**Root Cause:** Repository detection was coupled to successful Git commands, so unreadable repository metadata was indistinguishable from a folder without `.git`.
+**Solution:** Fall back to locating `.git` metadata directly for status and rescue. Keep the status control active with a “Git needs rescue” indicator, and keep the Git modal open with its Rescue panel expanded when loading changed files hits the same metadata error. Report config health and add a confirmed repair that backs up the invalid config, writes safe defaults, and backs up/removes `FETCH_HEAD` only when it contains NUL bytes. The config backup is retained under `.git/git-ref-rescue-backups`; remotes may need to be re-added.
+**Files Modified:** `app.py`, `templates/index.html`, `md/FEATURES.md`, `md/ARCHITECTURE.md`, `md/RECENT.md`
+
 ## [2026-11-28] - Pin Workspace Click Did Not Save or Reorder
 **Problem:** Clicking a workspace's pin dot appeared to do nothing.
 **Root Cause:** The pin button posted only `name` and `pinned` to the customize endpoint, which also requires a workspace path and rejected the request before applying the pin state. The sidebar sort also did not prioritize pinned workspaces.
