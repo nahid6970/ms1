@@ -217,6 +217,7 @@ function closeScanMissingModal() {
 
 // Global variables for episodes modal
 let currentEpisodes = [];
+let episodeRangeAnchorId = null;
 let currentShowIdForEpisodes = null;
 let currentEpisodeFileSet = new Set();
 let currentEpisodeFileScanMode = 'sxxexx';
@@ -670,6 +671,9 @@ function renderEpisodes(episodes, showId, fileSet, scanMode) {
     // scanMode: 'sxxexx' | 'date' | 'title' — determines how to match
     const hasFileIcons = fileSet && fileSet.size > 0;
     const listContainer = document.getElementById('episodesListContainer');
+    if (episodeRangeAnchorId != null && !episodes.some(ep => String(ep.id) === String(episodeRangeAnchorId))) {
+        episodeRangeAnchorId = null;
+    }
     listContainer.innerHTML = '';
 
     // Filter out future episodes if the toggle is active
@@ -844,6 +848,7 @@ async function openEpisodesPopup(event, showId, showTitle) {
     const listContainer = document.getElementById('episodesListContainer');
 
     titleEl.textContent = showTitle;
+    episodeRangeAnchorId = null;
     listContainer.innerHTML = '<p style="text-align: center;">Loading episodes...</p>';
     modal.style.display = 'block';
     document.body.classList.add('modal-open');
@@ -1487,9 +1492,20 @@ document.addEventListener('DOMContentLoaded', () => {
         if (clickedIndex < 0) return;
 
         const targetWatched = !currentEpisodes[clickedIndex].watched;
-        const selectedEpisodes = event.shiftKey
-            ? currentEpisodes.slice(clickedIndex)
-            : [currentEpisodes[clickedIndex]];
+        const visibleItems = [...document.querySelectorAll('#episodesListContainer .episode-item')];
+        const clickedVisibleIndex = visibleItems.findIndex(item => String(item.dataset.episodeId) === String(episodeId));
+        let selectedEpisodes = [currentEpisodes[clickedIndex]];
+        if (event.shiftKey && episodeRangeAnchorId != null && clickedVisibleIndex >= 0) {
+            const anchorVisibleIndex = visibleItems.findIndex(item => String(item.dataset.episodeId) === String(episodeRangeAnchorId));
+            if (anchorVisibleIndex >= 0) {
+                const start = Math.min(anchorVisibleIndex, clickedVisibleIndex);
+                const end = Math.max(anchorVisibleIndex, clickedVisibleIndex);
+                const rangeIds = new Set(visibleItems.slice(start, end + 1).map(item => String(item.dataset.episodeId)));
+                selectedEpisodes = currentEpisodes.filter(episode => rangeIds.has(String(episode.id)));
+            }
+        } else {
+            episodeRangeAnchorId = episodeId;
+        }
         const changes = selectedEpisodes.filter(episode => Boolean(episode.watched) !== targetWatched);
 
         selectedEpisodes.forEach(episode => {
