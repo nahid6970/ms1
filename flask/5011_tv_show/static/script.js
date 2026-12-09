@@ -666,7 +666,7 @@ function fallbackCopy(text, callback) {
     if (callback) callback();
 }
 
-function renderEpisodes(episodes, showId, fileSet, scanMode) {
+function renderEpisodes(episodes, showId, fileSet, scanMode, centerWatchedBoundary = false) {
     // fileSet: Set of keys for files that exist on disk (optional)
     // scanMode: 'sxxexx' | 'date' | 'title' — determines how to match
     const hasFileIcons = fileSet && fileSet.size > 0;
@@ -741,6 +741,24 @@ function renderEpisodes(episodes, showId, fileSet, scanMode) {
     });
     listContainer.appendChild(ul);
     updateBulkEpisodeButton(episodes);
+
+    if (centerWatchedBoundary) {
+        const items = [...ul.querySelectorAll('.episode-item')];
+        const boundaryIndex = items.findIndex((item, index) =>
+            index > 0 && item.classList.contains('episode-watched') !== items[index - 1].classList.contains('episode-watched')
+        );
+        if (boundaryIndex >= 0) {
+            const previous = items[boundaryIndex - 1];
+            const next = items[boundaryIndex];
+            const listRect = listContainer.getBoundingClientRect();
+            const previousRect = previous.getBoundingClientRect();
+            const nextRect = next.getBoundingClientRect();
+            const boundaryY = (previousRect.bottom + nextRect.top) / 2 - listRect.top + listContainer.scrollTop;
+            listContainer.scrollTop = Math.max(0, boundaryY - listContainer.clientHeight / 2);
+        } else {
+            listContainer.scrollTop = 0;
+        }
+    }
 }
 
 function updateBulkEpisodeButton(episodes) {
@@ -896,7 +914,7 @@ async function openEpisodesPopup(event, showId, showTitle) {
 
         currentEpisodeFileSet = fileSet;
         currentEpisodeFileScanMode = fileScanMode;
-        renderEpisodes(currentEpisodes, showId, fileSet, fileScanMode);
+        renderEpisodes(currentEpisodes, showId, fileSet, fileScanMode, true);
     } catch (error) {
         console.error('Error fetching episodes:', error);
         listContainer.innerHTML = '<p style="text-align: center; color: #ff6b6b;">Error loading episodes.</p>';
