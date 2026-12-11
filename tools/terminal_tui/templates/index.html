@@ -10992,6 +10992,14 @@ kiro-cli whoami --format json</code></pre>
                 list.innerHTML = '<div style="padding:30px 12px;text-align:center;color:var(--text-muted);font-size:.82rem;">No workspaces have an Rclone destination saved. Configure one in the Rclone settings.</div>';
                 return;
             }
+            linked.sort((a, b) => {
+                const statusA = rcloneProjectStatusByName.get(a.name);
+                const statusB = rcloneProjectStatusByName.get(b.name);
+                const hasChangesA = !!(statusA?.error || Number(statusA?.differences) > 0 || Number(statusA?.errors) > 0 || Number(statusA?.missing) > 0);
+                const hasChangesB = !!(statusB?.error || Number(statusB?.differences) > 0 || Number(statusB?.errors) > 0 || Number(statusB?.missing) > 0);
+                if (hasChangesA !== hasChangesB) return hasChangesA ? -1 : 1;
+                return 0;
+            });
             list.innerHTML = linked.map(project => {
                 const status = rcloneProjectStatusByName.get(project.name);
                 const syncStatus = rcloneModalSyncStatusByName.get(project.name);
@@ -11799,6 +11807,14 @@ kiro-cli whoami --format json</code></pre>
                 list.innerHTML = '<div style="padding:30px 12px;text-align:center;color:var(--text-muted);font-size:.82rem;">No workspaces have a GitHub remote saved. Add one in Customize Workspace.</div>';
                 return;
             }
+            linked.sort((a, b) => {
+                const statusA = githubProjectStatusByName.get(a.name);
+                const statusB = githubProjectStatusByName.get(b.name);
+                const hasChangesA = !!(statusA?.error || statusA?.hasChanges || Number(statusA?.ahead) > 0);
+                const hasChangesB = !!(statusB?.error || statusB?.hasChanges || Number(statusB?.ahead) > 0);
+                if (hasChangesA !== hasChangesB) return hasChangesA ? -1 : 1;
+                return 0;
+            });
             if (!linked.length) {
                 list.innerHTML = `<div style="padding:30px 12px;text-align:center;color:var(--text-muted);font-size:.82rem;">No GitHub projects match “${escapeHtml(search.value.trim())}”.</div>`;
             } else {

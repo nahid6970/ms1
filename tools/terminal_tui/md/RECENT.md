@@ -1,5 +1,11 @@
 # Recent Development Log
 
+## [2026-12-10] - Sort Projects with Changes First in GitHub and Rclone Modals
+
+- Updated both `#github-projects-modal > div` and `#rclone-projects-modal > div` to automatically sort projects with detected changes, errors, or commits ahead/behind to the top of the list.
+
+**Files Modified:** `templates/index.html`, `md/FEATURES.md`, `md/RECENT.md`
+
 ## [2026-12-09] - Rescue Repositories with Corrupt Git Config
 
 - Detect repository metadata from `.git` directly when Git status fails to parse a damaged `.git/config`, keeping the Git status control available instead of showing Initialize Git.
