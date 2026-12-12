@@ -137,7 +137,7 @@ from PyQt6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QHBoxLayout, QVBoxLayout,
     QLabel, QPushButton, QDialog, QLineEdit, QComboBox, QCheckBox,
     QGroupBox, QFormLayout, QScrollArea, QMessageBox, QInputDialog,
-    QFrame, QSizePolicy, QPlainTextEdit, QColorDialog,
+    QFrame, QSizePolicy, QPlainTextEdit, QColorDialog, QFileDialog, QDialogButtonBox,
     QStyle, QStyleOption, QGridLayout, QMenu, QWidgetAction, QTableWidget,
     QTableWidgetItem, QHeaderView, QListWidget, QSpinBox,
 )
@@ -5715,6 +5715,11 @@ class StatusBar(QMainWindow):
             bkup.setToolTip(f"Git right-click: {'Context Menu' if is_menu else 'Lazygit'}\nClick to switch mode")
         self._update_git_mode_button = update_git_mode_button
         def toggle_git_mode(event):
+            if event.button() == Qt.MouseButton.RightButton:
+                menu = QMenu(bkup)
+                menu.addAction("Manage Git Projects…", manage_git_repos)
+                menu.exec(bkup.mapToGlobal(bkup.rect().bottomLeft()))
+                return
             if event.button() != Qt.MouseButton.LeftButton:
                 return
             cfg = load_config()
@@ -5725,12 +5730,101 @@ class StatusBar(QMainWindow):
             update_git_mode_button(mode)
         bkup.mousePressEvent = toggle_git_mode
         update_git_mode_button()
+        def manage_git_repos():
+            dlg = QDialog(self)
+            dlg.setWindowTitle("Git Projects")
+            dlg.setStyleSheet(DIALOG_QSS)
+            dlg.resize(620, 280)
+            root = QVBoxLayout(dlg)
+            rows = QVBoxLayout()
+            root.addLayout(rows)
+            repo_rows = []
+
+            def add_repo_row(repo=None):
+                repo = repo or {"name": "", "label": "", "path": ""}
+                row = QWidget(dlg)
+                layout = QHBoxLayout(row)
+                layout.setContentsMargins(0, 0, 0, 0)
+                name_edit = QLineEdit(str(repo.get("name", "")))
+                name_edit.setPlaceholderText("Project key")
+                label_edit = QLineEdit(str(repo.get("label", "")))
+                label_edit.setPlaceholderText("Status bar label")
+                path_edit = QLineEdit(str(repo.get("path", "")))
+                path_edit.setPlaceholderText("Git repository folder")
+                browse = QPushButton("…")
+                browse.setFixedWidth(32)
+                browse.clicked.connect(lambda checked=False, edit=path_edit: edit.setText(QFileDialog.getExistingDirectory(dlg, "Select Git project", edit.text())))
+                remove = QPushButton("−")
+                remove.setFixedWidth(32)
+                remove.clicked.connect(lambda checked=False, r=row: (rows.removeWidget(r), r.deleteLater(), repo_rows.remove(next(item for item in repo_rows if item["row"] is r))))
+                layout.addWidget(name_edit, 1)
+                layout.addWidget(label_edit, 1)
+                layout.addWidget(path_edit, 3)
+                layout.addWidget(browse)
+                layout.addWidget(remove)
+                rows.addWidget(row)
+                repo_rows.append({"row": row, "name": name_edit, "label": label_edit, "path": path_edit})
+
+            for repo in repos:
+                add_repo_row(repo)
+            add_btn = QPushButton("＋ Add project")
+            add_btn.clicked.connect(lambda: add_repo_row())
+            root.addWidget(add_btn)
+            buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel)
+            buttons.accepted.connect(dlg.accept)
+            buttons.rejected.connect(dlg.reject)
+            root.addWidget(buttons)
+            if dlg.exec() != QDialog.DialogCode.Accepted:
+                return
+            updated = []
+            for item in repo_rows:
+                name, label, path = item["name"].text().strip(), item["label"].text().strip(), item["path"].text().strip()
+                if not (name and label and path):
+                    continue
+                old = next((r for r in repos if r.get("name") == name), {})
+                updated.append({**old, "name": name, "label": label, "path": path})
+            cfg = load_config()
+            cfg["git_repos"] = updated
+            save_config(cfg)
+            repos[:] = updated
+            # Rebuild the repo labels in place so edits take effect without restarting.
+            while git_row.count() > 1:
+                take = git_row.takeAt(1)
+                if take.widget():
+                    take.widget().deleteLater()
+            self._git_labels.clear()
+            for idx, repo in enumerate(repos):
+                lbl = GitIconLabel(repo["label"], repo)
+                apply_git_style(lbl, repo)
+                lbl.setContentsMargins(2, 0, 2, 0)
+                _install_tip_filter(lbl)
+                path = repo["path"]
+                def repo_click(event, path=path, repo=repo, idx=idx, lbl=lbl):
+                    mods, btn = event.modifiers(), event.button()
+                    if mods & Qt.KeyboardModifier.ShiftModifier:
+                        manage_git_repos()
+                    elif btn == Qt.MouseButton.LeftButton:
+                        if mods & Qt.KeyboardModifier.ControlModifier:
+                            subprocess.Popen(f'explorer "{path}"', shell=True)
+                        else:
+                            git_sync(path)
+                    elif btn == Qt.MouseButton.RightButton:
+                        if mods & Qt.KeyboardModifier.ControlModifier:
+                            subprocess.Popen(["Start", "pwsh", "-NoExit", "-Command", f"& {{$host.UI.RawUI.WindowTitle='Git Restore' ; cd '{path}' ; git restore . }}"], shell=True)
+                        elif load_config().get("git_right_click", "menu") == "lazygit":
+                            subprocess.Popen('start pwsh -NoExit -Command "lazygit"', cwd=path, shell=True)
+                        else:
+                            _show_git_menu(path, lbl)
+                lbl.mousePressEvent = repo_click
+                git_row.addWidget(lbl)
+                self._git_labels[repo["name"]] = lbl
+        bkup.setToolTip("Left-click: switch Git right-click mode\nRight-click: manage Git projects")
         for idx, repo in enumerate(repos):
             lbl = GitIconLabel(repo["label"], repo); apply_git_style(lbl, repo); lbl.setContentsMargins(2, 0, 2, 0); _install_tip_filter(lbl); p = repo["path"]
             def _make_click(path, _cfg, _idx, lbl):
                 def click(event):
                     mods, btn = event.modifiers(), event.button()
-                    if mods & Qt.KeyboardModifier.ShiftModifier: open_edit_gui(_cfg, "git_repos", _idx); return
+                    if mods & Qt.KeyboardModifier.ShiftModifier: manage_git_repos(); return
                     if btn == Qt.MouseButton.LeftButton:
                         if mods & Qt.KeyboardModifier.ControlModifier: subprocess.Popen(f'explorer "{path}"', shell=True)
                         else: git_sync(path)
