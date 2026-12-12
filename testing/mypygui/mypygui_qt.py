@@ -5771,6 +5771,7 @@ class StatusBar(QMainWindow):
             root.addWidget(heading)
             columns = QHBoxLayout()
             columns.setContentsMargins(0, 0, 0, 0)
+            columns.addSpacing(28)
             for title, stretch in (("KEY", 1), ("LABEL", 1), ("FOLDER", 3), ("", 0), ("", 0)):
                 caption = QLabel(title)
                 columns.addWidget(caption, stretch)
@@ -5780,12 +5781,40 @@ class StatusBar(QMainWindow):
             root.addLayout(rows)
             repo_rows = []
 
+            class _RepoDragHandle(QLabel):
+                def __init__(self, move_callback, parent=None):
+                    super().__init__("⠿", parent)
+                    self._move_callback = move_callback
+                    self._press_pos = None
+                    self.setAlignment(Qt.AlignmentFlag.AlignCenter)
+                    self.setFixedWidth(20)
+                    self.setCursor(Qt.CursorShape.SizeVerCursor)
+                    self.setToolTip("Drag to reorder")
+                    self.setStyleSheet(f"color: {CP_DIM}; font-size: 14pt;")
+
+                def mousePressEvent(self, event):
+                    if event.button() == Qt.MouseButton.LeftButton:
+                        self._press_pos = event.globalPosition().toPoint()
+                    super().mousePressEvent(event)
+
+                def mouseMoveEvent(self, event):
+                    if self._press_pos is not None and event.buttons() & Qt.MouseButton.LeftButton:
+                        pos = event.globalPosition().toPoint()
+                        if (pos - self._press_pos).manhattanLength() >= 6:
+                            self._move_callback(self, pos)
+                    super().mouseMoveEvent(event)
+
+                def mouseReleaseEvent(self, event):
+                    self._press_pos = None
+                    super().mouseReleaseEvent(event)
+
             def add_repo_row(repo=None):
                 repo = repo or {"name": "", "label": "", "path": ""}
                 row = QWidget(dlg)
                 layout = QHBoxLayout(row)
                 layout.setContentsMargins(0, 0, 0, 0)
                 layout.setSpacing(8)
+                handle = _RepoDragHandle(None)
                 name_edit = QLineEdit(str(repo.get("name", "")))
                 name_edit.setPlaceholderText("Project key")
                 label_edit = QLineEdit(str(repo.get("label", "")))
@@ -5802,13 +5831,30 @@ class StatusBar(QMainWindow):
                 remove.setFixedWidth(76)
                 remove.setToolTip("Remove this project from the status bar")
                 remove.clicked.connect(lambda checked=False, r=row: (rows.removeWidget(r), r.deleteLater(), repo_rows.remove(next(item for item in repo_rows if item["row"] is r))))
+                layout.addWidget(handle)
                 layout.addWidget(name_edit, 1)
                 layout.addWidget(label_edit, 1)
                 layout.addWidget(path_edit, 3)
                 layout.addWidget(browse)
                 layout.addWidget(remove)
                 rows.addWidget(row)
-                repo_rows.append({"row": row, "name": name_edit, "label": label_edit, "path": path_edit})
+                entry = {"row": row, "handle": handle, "name": name_edit, "label": label_edit, "path": path_edit}
+                repo_rows.append(entry)
+                handle._move_callback = lambda h, pos, entry=entry: reorder_repo_row(h, pos, entry)
+
+            def reorder_repo_row(handle, global_pos, entry):
+                if entry not in repo_rows:
+                    return
+                current = repo_rows.index(entry)
+                y = dlg.mapFromGlobal(global_pos).y()
+                remaining = [item for item in repo_rows if item is not entry]
+                target = next((i for i, item in enumerate(remaining) if y < item["row"].geometry().center().y()), len(remaining))
+                if target == current:
+                    return
+                repo_rows.pop(current)
+                repo_rows.insert(target, entry)
+                rows.removeWidget(entry["row"])
+                rows.insertWidget(target, entry["row"])
 
             for repo in repos:
                 add_repo_row(repo)
