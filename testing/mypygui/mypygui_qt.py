@@ -5717,6 +5717,7 @@ class StatusBar(QMainWindow):
         def toggle_git_mode(event):
             if event.button() == Qt.MouseButton.RightButton:
                 menu = QMenu(bkup)
+                menu.setStyleSheet("QMenu { font-family: 'Segoe UI'; font-size: 9pt; padding: 3px; } QMenu::item { padding: 5px 14px; }")
                 menu.addAction("Manage Git Projects…", manage_git_repos)
                 menu.exec(bkup.mapToGlobal(bkup.rect().bottomLeft()))
                 return
