@@ -5733,10 +5733,30 @@ class StatusBar(QMainWindow):
         def manage_git_repos():
             dlg = QDialog(self)
             dlg.setWindowTitle("Git Projects")
-            dlg.setStyleSheet(DIALOG_QSS)
-            dlg.resize(620, 280)
+            dlg.setStyleSheet(f"""
+                QDialog {{ background: {CP_BG}; color: {CP_TEXT}; border: 1px solid {CP_CYAN}; }}
+                QLabel {{ color: {CP_DIM}; font-size: 9pt; }}
+                QLineEdit {{ background: #101010; color: {CP_CYAN}; border: 1px solid #454545; padding: 6px 8px; min-height: 22px; selection-background-color: {CP_CYAN}; selection-color: #000; }}
+                QLineEdit:focus {{ border: 1px solid {CP_CYAN}; }}
+                QPushButton {{ background: #202020; color: {CP_TEXT}; border: 1px solid #4a4a4a; padding: 6px 12px; min-height: 22px; }}
+                QPushButton:hover {{ background: #303030; border-color: {CP_CYAN}; }}
+                QDialogButtonBox QPushButton {{ min-width: 76px; }}
+            """)
+            dlg.resize(760, 300)
             root = QVBoxLayout(dlg)
+            root.setContentsMargins(16, 16, 16, 12)
+            root.setSpacing(10)
+            heading = QLabel("Manage the projects shown in the status bar")
+            heading.setStyleSheet(f"color: {CP_TEXT}; font-size: 10pt; padding-bottom: 2px;")
+            root.addWidget(heading)
+            columns = QHBoxLayout()
+            columns.setContentsMargins(0, 0, 0, 0)
+            for title, stretch in (("KEY", 1), ("LABEL", 1), ("FOLDER", 3), ("", 0), ("", 0)):
+                caption = QLabel(title)
+                columns.addWidget(caption, stretch)
+            root.addLayout(columns)
             rows = QVBoxLayout()
+            rows.setSpacing(8)
             root.addLayout(rows)
             repo_rows = []
 
@@ -5745,6 +5765,7 @@ class StatusBar(QMainWindow):
                 row = QWidget(dlg)
                 layout = QHBoxLayout(row)
                 layout.setContentsMargins(0, 0, 0, 0)
+                layout.setSpacing(8)
                 name_edit = QLineEdit(str(repo.get("name", "")))
                 name_edit.setPlaceholderText("Project key")
                 label_edit = QLineEdit(str(repo.get("label", "")))
@@ -5752,10 +5773,14 @@ class StatusBar(QMainWindow):
                 path_edit = QLineEdit(str(repo.get("path", "")))
                 path_edit.setPlaceholderText("Git repository folder")
                 browse = QPushButton("…")
-                browse.setFixedWidth(32)
+                browse.setText("Browse")
+                browse.setFixedWidth(76)
+                browse.setToolTip("Choose the repository folder")
                 browse.clicked.connect(lambda checked=False, edit=path_edit: edit.setText(QFileDialog.getExistingDirectory(dlg, "Select Git project", edit.text())))
                 remove = QPushButton("−")
-                remove.setFixedWidth(32)
+                remove.setText("Remove")
+                remove.setFixedWidth(76)
+                remove.setToolTip("Remove this project from the status bar")
                 remove.clicked.connect(lambda checked=False, r=row: (rows.removeWidget(r), r.deleteLater(), repo_rows.remove(next(item for item in repo_rows if item["row"] is r))))
                 layout.addWidget(name_edit, 1)
                 layout.addWidget(label_edit, 1)
@@ -5767,10 +5792,13 @@ class StatusBar(QMainWindow):
 
             for repo in repos:
                 add_repo_row(repo)
-            add_btn = QPushButton("＋ Add project")
+            add_btn = QPushButton("＋   Add project")
+            add_btn.setStyleSheet(f"QPushButton {{ color: {CP_CYAN}; border: 1px dashed #555; background: transparent; }} QPushButton:hover {{ background: #202020; border-color: {CP_CYAN}; }}")
             add_btn.clicked.connect(lambda: add_repo_row())
             root.addWidget(add_btn)
             buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel)
+            buttons.button(QDialogButtonBox.StandardButton.Save).setText("Save")
+            buttons.button(QDialogButtonBox.StandardButton.Save).setStyleSheet(f"QPushButton {{ background: {CP_CYAN}; color: #050505; border: 1px solid {CP_CYAN}; font-weight: bold; }} QPushButton:hover {{ background: #64ffff; }}")
             buttons.accepted.connect(dlg.accept)
             buttons.rejected.connect(dlg.reject)
             root.addWidget(buttons)
