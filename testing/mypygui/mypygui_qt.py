@@ -1880,7 +1880,7 @@ def check_git_status(repo, q):
     else:
         tip.append('<span style="color:#00ff21;">\u2713 Clean</span>')
 
-    q.put({"name": repo["name"], "text": text, "color": color, "branch": branch, "indicator_style": config.get("git_indicator_style", "dot"), "tooltip": "<br/>".join(tip)})
+    q.put({"name": repo["name"], "text": text, "color": color, "branch": branch, "has_changes": bool(lines), "indicator_style": config.get("git_indicator_style", "dot"), "tooltip": "<br/>".join(tip)})
 
 def _git_status_loop(repos, q):
     while True:
@@ -5731,7 +5731,26 @@ class StatusBar(QMainWindow):
             update_git_mode_button(mode)
         bkup.mousePressEvent = toggle_git_mode
         update_git_mode_button()
+        self._git_project_changed = set()
+
+        def apply_git_project_display():
+            cfg = load_config()
+            limit = max(1, int(cfg.get("git_projects_visible", max(1, len(repos)))))
+            changed_first = bool(cfg.get("git_changed_first", False))
+            ordered = list(repos)
+            if changed_first:
+                ordered.sort(key=lambda repo: repo.get("name") not in self._git_project_changed)
+            for idx, repo in enumerate(ordered):
+                lbl = self._git_labels.get(repo.get("name"))
+                if lbl:
+                    git_row.removeWidget(lbl)
+                    git_row.insertWidget(idx + 1, lbl)
+                    lbl.setVisible(idx < limit)
+
+        self._apply_git_project_display = apply_git_project_display
+
         def manage_git_repos():
+            global _git_loop_started
             dlg = QDialog(self)
             dlg.setWindowTitle("Git Projects")
             dlg.setStyleSheet(f"""
@@ -5797,6 +5816,18 @@ class StatusBar(QMainWindow):
             add_btn.setStyleSheet(f"QPushButton {{ color: {CP_CYAN}; border: 1px dashed #555; background: transparent; }} QPushButton:hover {{ background: #202020; border-color: {CP_CYAN}; }}")
             add_btn.clicked.connect(lambda: add_repo_row())
             root.addWidget(add_btn)
+            display_options = QHBoxLayout()
+            changed_first_cb = QCheckBox("Show projects with changes first")
+            changed_first_cb.setChecked(bool(load_config().get("git_changed_first", False)))
+            display_options.addWidget(changed_first_cb)
+            display_options.addStretch()
+            display_options.addWidget(QLabel("Projects to show"))
+            visible_spin = QSpinBox()
+            visible_spin.setRange(1, 30)
+            visible_spin.setValue(max(1, min(30, int(load_config().get("git_projects_visible", max(1, len(repos)))))))
+            visible_spin.setFixedWidth(72)
+            display_options.addWidget(visible_spin)
+            root.addLayout(display_options)
             buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel)
             buttons.button(QDialogButtonBox.StandardButton.Save).setText("Save")
             buttons.button(QDialogButtonBox.StandardButton.Save).setStyleSheet(f"QPushButton {{ background: {CP_CYAN}; color: #050505; border: 1px solid {CP_CYAN}; font-weight: bold; }} QPushButton:hover {{ background: #64ffff; }}")
@@ -5814,6 +5845,8 @@ class StatusBar(QMainWindow):
                 updated.append({**old, "name": name, "label": label, "path": path})
             cfg = load_config()
             cfg["git_repos"] = updated
+            cfg["git_changed_first"] = changed_first_cb.isChecked()
+            cfg["git_projects_visible"] = visible_spin.value()
             save_config(cfg)
             repos[:] = updated
             # Rebuild the repo labels in place so edits take effect without restarting.
@@ -5847,6 +5880,10 @@ class StatusBar(QMainWindow):
                 lbl.mousePressEvent = repo_click
                 git_row.addWidget(lbl)
                 self._git_labels[repo["name"]] = lbl
+            if repos and not _git_loop_started:
+                _git_loop_started = True
+                threading.Thread(target=_git_status_loop, args=(repos, _git_queue), daemon=True).start()
+            apply_git_project_display()
         bkup.setToolTip("Left-click: switch Git right-click mode\nRight-click: manage Git projects")
         for idx, repo in enumerate(repos):
             lbl = GitIconLabel(repo["label"], repo); apply_git_style(lbl, repo); lbl.setContentsMargins(2, 0, 2, 0); _install_tip_filter(lbl); p = repo["path"]
@@ -5864,6 +5901,8 @@ class StatusBar(QMainWindow):
                         else: _show_git_menu(path, lbl)
                 return click
             lbl.mousePressEvent = _make_click(p, repo, idx, lbl); git_row.addWidget(lbl); self._git_labels[repo["name"]] = lbl
+
+        apply_git_project_display()
 
         global _git_loop_started
         if repos and not _git_loop_started:
@@ -6328,6 +6367,10 @@ class StatusBar(QMainWindow):
                 item = _git_queue.get_nowait()
                 name = item.get("name")
                 if name in self._git_labels:
+                    if item.get("has_changes"):
+                        self._git_project_changed.add(name)
+                    else:
+                        self._git_project_changed.discard(name)
                     lbl = self._git_labels[name]
                     lbl.setText(item.get("text", lbl.text()))
                     lbl._tip_text = item.get("tooltip", "")
@@ -6336,6 +6379,8 @@ class StatusBar(QMainWindow):
                     font = get_default_font()
                     lbl.setStyleSheet(f"color: {item.get('color')}; font-family: '{font[0]}'; font-size: {font[1]}pt; font-weight: {font[2]};")
         except Empty: pass
+        if hasattr(self, "_apply_git_project_display"):
+            self._apply_git_project_display()
 
 from pathlib import Path
 import speech_recognition as sr

@@ -89,6 +89,11 @@
             "icon_gap": 4,
             "icon_position": "left",
             "bindings": {}
+        },
+        {
+            "name": "ms1v2",
+            "label": "ms1v2",
+            "path": "C:/Users/nahid/delta/ms1"
         }
     ],
     "rclone_commands": {
