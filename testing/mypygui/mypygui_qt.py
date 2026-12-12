@@ -5863,8 +5863,9 @@ class StatusBar(QMainWindow):
                 path = repo["path"]
                 def repo_click(event, path=path, repo=repo, idx=idx, lbl=lbl):
                     mods, btn = event.modifiers(), event.button()
-                    if mods & Qt.KeyboardModifier.ShiftModifier:
-                        manage_git_repos()
+                    if mods & Qt.KeyboardModifier.ShiftModifier and btn == Qt.MouseButton.LeftButton:
+                        open_edit_gui(repo, "git_repos", idx)
+                        return
                     elif btn == Qt.MouseButton.LeftButton:
                         if mods & Qt.KeyboardModifier.ControlModifier:
                             subprocess.Popen(f'explorer "{path}"', shell=True)
@@ -5890,7 +5891,7 @@ class StatusBar(QMainWindow):
             def _make_click(path, _cfg, _idx, lbl):
                 def click(event):
                     mods, btn = event.modifiers(), event.button()
-                    if mods & Qt.KeyboardModifier.ShiftModifier: manage_git_repos(); return
+                    if mods & Qt.KeyboardModifier.ShiftModifier and btn == Qt.MouseButton.LeftButton: open_edit_gui(_cfg, "git_repos", _idx); return
                     if btn == Qt.MouseButton.LeftButton:
                         if mods & Qt.KeyboardModifier.ControlModifier: subprocess.Popen(f'explorer "{path}"', shell=True)
                         else: git_sync(path)
