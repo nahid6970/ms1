@@ -5754,7 +5754,7 @@ class StatusBar(QMainWindow):
             dlg = QDialog(self)
             dlg.setWindowTitle("Git Projects")
             dlg.setStyleSheet(f"""
-                QDialog {{ background: {CP_BG}; color: {CP_TEXT}; border: 1px solid {CP_CYAN}; }}
+                QDialog {{ background: {CP_BG}; color: {CP_TEXT}; border: none; }}
                 QLabel {{ color: {CP_DIM}; font-size: 9pt; }}
                 QLineEdit {{ background: #101010; color: {CP_CYAN}; border: 1px solid #454545; padding: 6px 8px; min-height: 22px; selection-background-color: {CP_CYAN}; selection-color: #000; }}
                 QLineEdit:focus {{ border: 1px solid {CP_CYAN}; }}
