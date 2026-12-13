@@ -1806,6 +1806,44 @@ def generate_static_html(data, custom_syntaxes):
     </style>
     <script>
         let tableData = ''' + json.dumps(data) + ''';
+        let undoStack = [];
+        const MAX_UNDO_STEPS = 3;
+
+        function pushUndoState() {
+            if (!tableData || !tableData.sheets) return;
+            const currentState = JSON.parse(JSON.stringify(tableData));
+            undoStack.push(currentState);
+            if (undoStack.length > MAX_UNDO_STEPS) {
+                undoStack.shift();
+            }
+            updateUndoButtonState();
+        }
+
+        function undoLastChange() {
+            if (undoStack.length === 0) {
+                showToast('No changes to undo', 'warning');
+                return;
+            }
+            const previousState = undoStack.pop();
+            tableData = previousState;
+            renderTable();
+            showToast('Undone last change', 'success');
+            updateUndoButtonState();
+        }
+
+        function updateUndoButtonState() {
+            const undoBtn = document.getElementById('undoChangesBtn');
+            if (!undoBtn) return;
+            undoBtn.disabled = undoStack.length === 0;
+            undoBtn.title = `Undo last changes (${undoStack.length}/3 available)`;
+            if (undoStack.length > 0) {
+                undoBtn.style.opacity = '1';
+                undoBtn.textContent = `↩️ Undo (${undoStack.length})`;
+            } else {
+                undoBtn.style.opacity = '0.5';
+                undoBtn.textContent = '↩️ Undo';
+            }
+        }
         let currentSheet = parseInt(localStorage.getItem('staticExportActiveSheet')) || ''' + str(active_sheet) + ''';
         
         // Validate the sheet index
@@ -2134,8 +2172,10 @@ def generate_static_html(data, custom_syntaxes):
             // Add row number column
             const rowNumHeader = document.createElement('th');
             rowNumHeader.className = 'row-number';
-            rowNumHeader.textContent = '#';
+            rowNumHeader.title = 'Row numbers / Undo';
+            rowNumHeader.innerHTML = `# <button onclick="undoLastChange()" id="undoChangesBtn" title="Undo last changes (up to 3)" style="background:#e0f2fe; border:1px solid #0284c7; border-radius:4px; font-size:11px; font-weight:bold; color:#0369a1; padding:2px 6px; margin-left:4px; cursor:pointer; vertical-align:middle; display:inline-flex; align-items:center; gap:2px;">↩️ Undo</button>`;
             headerRow.appendChild(rowNumHeader);
+            updateUndoButtonState();
 
             // Render headers
             sheet.columns.forEach((col, index) => {
@@ -2172,6 +2212,7 @@ def generate_static_html(data, custom_syntaxes):
                     const nextDisabled = !singleRowMode || singleRowIndex >= (sheet?.rows?.length ?? 1) - 1;
                     
                     toggleSpan.innerHTML =
+                        `<button onclick="undoLastChange()" id="undoChangesBtn" title="Undo last changes (up to 3)" class="btn-header-toggle" style="background:#e0f2fe; color:#0369a1; font-weight:bold; padding:2px 6px; width:auto;">↩️ Undo</button>` +
                         `<button onclick="(function(){const i=tableData.sheets.findIndex(s=>String(s.customIndex)==='20260520102127');if(i>=0)switchSheet(i);else showToast('Sheet not found','warning');})()" title="Go to Syllabus" class="btn-header-toggle btn-header-bookmark"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 2h7l3 3v9H3V2z"/><path d="M10 2v3h3"/><line x1="5" y1="7" x2="11" y2="7"/><line x1="5" y1="10" x2="11" y2="10"/></svg></button>` +
                         `<button onclick="toggleSheetTabs(); renderTable();" title="Toggle Sheet Tabs" class="btn-header-toggle ${tabsVisible ? 'active' : ''}"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1" y="5" width="14" height="9" rx="1"/><path d="M1 5h4V3a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg></button>` +
                         `<button onclick="toggleToolbar(); renderTable();" title="Toggle Toolbar" class="btn-header-toggle ${toolbarVisible ? 'active' : ''}"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1" y="3" width="14" height="2.5" rx="0.5"/><rect x="1" y="7" width="14" height="2.5" rx="0.5"/><rect x="1" y="11" width="14" height="2.5" rx="0.5"/></svg></button>` +
