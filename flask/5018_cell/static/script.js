@@ -1671,43 +1671,37 @@ function getHoverFormatterSelection() {
 
         const visibleWord = text.substring(localStart, localEnd);
         
-        // Find all occurrences in preview and raw to establish mapping
-        const renderedMatches = getRenderedWordOccurrences(root, visibleWord);
+        // Find all occurrences in raw markdown
         const rawMatches = findRawWordMatches(rawValue, visibleWord);
         
-        const selectedIndex = renderedMatches.findIndex(match =>
-            match.node === node &&
-            match.startOffset === localStart &&
-            match.endOffset === localEnd
-        );
-
         if (rawMatches && rawMatches.length > 0) {
-            // Priority 1: Direct 1:1 mapping by index
-            // Priority 2: Closest match by character offset if list sizes differ
-            let matchIndex = selectedIndex;
-            if (matchIndex === -1 || matchIndex >= rawMatches.length) {
-                const visibleStartOffset = getRenderedTextOffset(root, node, localStart);
-                let minDiff = Infinity;
-                rawMatches.forEach((m, i) => {
-                    const diff = Math.abs(m.visibleStart - visibleStartOffset);
-                    if (diff < minDiff) { minDiff = diff; matchIndex = i; }
-                });
-            }
+            const visibleStartOffset = getRenderedTextOffset(root, node, localStart);
+            
+            // Find the raw match whose visible start offset is closest to the clicked position
+            let bestMatchIndex = 0;
+            let minDiff = Infinity;
+            rawMatches.forEach((m, i) => {
+                const diff = Math.abs(m.visibleStart - visibleStartOffset);
+                if (diff < minDiff) {
+                    minDiff = diff;
+                    bestMatchIndex = i;
+                }
+            });
 
-            const rawMatch = rawMatches[matchIndex];
-            const matches = rawMatches.map((match, index) => ({
+            const rawMatch = rawMatches[bestMatchIndex];
+            const matches = rawMatches.map((match) => ({
                 ...match,
-                previewRange: renderedMatches[index]?.range || null
+                previewRange: getPreviewRangeForRawSelection(input, match.start, match.end)
             }));
             
             return {
                 input,
                 start: rawMatch.start,
                 end: rawMatch.end,
-                previewRange: renderedMatches[matchIndex]?.range || null,
+                previewRange: matches[bestMatchIndex].previewRange || getPreviewRangeForRawSelection(input, rawMatch.start, rawMatch.end),
                 rawText: rawValue.substring(rawMatch.start, rawMatch.end),
                 matches,
-                selectedMatchIndex: matchIndex
+                selectedMatchIndex: bestMatchIndex
             };
         }
 
