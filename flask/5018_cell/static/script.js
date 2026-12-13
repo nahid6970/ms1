@@ -1,45 +1,5 @@
 // Version: 2026-01-26-10:50 - Recent Sheet Edits Feature
 let tableData = { sheets: [], activeSheet: 0, categories: [], sheetCategories: {} };
-let undoStack = [];
-const MAX_UNDO_STEPS = 3;
-
-function pushUndoState() {
-    if (!tableData || !tableData.sheets) return;
-    const currentState = JSON.parse(JSON.stringify(tableData));
-    undoStack.push(currentState);
-    if (undoStack.length > MAX_UNDO_STEPS) {
-        undoStack.shift();
-    }
-    updateUndoButtonState();
-}
-
-function undoLastChange() {
-    if (undoStack.length === 0) {
-        showToast('No changes to undo', 'warning');
-        return;
-    }
-    const previousState = undoStack.pop();
-    tableData = previousState;
-    renderTable();
-    updateRowCountDisplay();
-    saveData({ silent: true });
-    showToast('Undone last change', 'success');
-    updateUndoButtonState();
-}
-
-function updateUndoButtonState() {
-    const undoBtn = document.getElementById('undoChangesBtn');
-    if (!undoBtn) return;
-    undoBtn.disabled = undoStack.length === 0;
-    undoBtn.title = `Undo last changes (${undoStack.length}/3 available)`;
-    if (undoStack.length > 0) {
-        undoBtn.style.opacity = '1';
-        undoBtn.textContent = `↩️ (${undoStack.length})`;
-    } else {
-        undoBtn.style.opacity = '0.5';
-        undoBtn.textContent = '↩️';
-    }
-}
 let currentSheet = 0;
 let currentCategory = null; // null means "Uncategorized"
 // Migration: Convert object to array if needed
@@ -3034,7 +2994,6 @@ async function handleRenameFormSubmit(e) {
 }
 
 async function deleteColumn(index) {
-    pushUndoState();
     if (!confirm('Delete this column?')) return;
 
     try {
@@ -3051,7 +3010,6 @@ async function deleteColumn(index) {
 }
 
 async function addRow(count = 1) {
-    pushUndoState();
     try {
         const sheet = tableData.sheets[currentSheet];
         const insertAtTop = localStorage.getItem('rowInsertAtTop') !== 'false'; // Default true
@@ -3153,7 +3111,6 @@ async function addRowWithPrompt() {
 }
 
 async function deleteRow(index) {
-    pushUndoState();
     if (!confirm('Delete this row?')) return;
 
     try {
@@ -3220,7 +3177,6 @@ function reindexCellStylesAfterRowDeletion(sheet, deletedRowIndices) {
 }
 
 async function deleteEmptyRows() {
-    pushUndoState();
     const sheet = tableData.sheets[currentSheet];
 
     // Find all empty rows (rows where all cells are empty or whitespace)
@@ -3263,7 +3219,6 @@ async function deleteEmptyRows() {
 }
 
 function updateCell(rowIndex, colIndex, value, inputElement = null) {
-    pushUndoState();
     const sheet = tableData.sheets[currentSheet];
     if (!sheet.cellStyles) {
         sheet.cellStyles = {};
@@ -8349,7 +8304,6 @@ function setCellMerge(rowIndex, colIndex, info) {
 }
 
 function mergeCells() {
-    pushUndoState();
     if (selectedCells.length < 2) {
         showToast('Select at least 2 cells to merge', 'error');
         return;
@@ -8382,7 +8336,6 @@ function mergeCells() {
 }
 
 function unmergeCell() {
-    pushUndoState();
     if (!contextMenuCell) return;
 
     let { rowIndex, colIndex } = contextMenuCell;
@@ -12610,10 +12563,8 @@ function renderTable(preserveScroll = true) {
     // Add row number column
     const rowNumHeader = document.createElement('th');
     rowNumHeader.className = 'row-number';
-    rowNumHeader.title = 'Row numbers / Undo';
-    rowNumHeader.innerHTML = `# <button onclick="undoLastChange()" id="undoChangesBtn" title="Undo last changes (up to 3)" style="background:#e0f2fe; border:1px solid #0284c7; border-radius:4px; font-size:11px; font-weight:bold; color:#0369a1; padding:2px 6px; margin-left:4px; cursor:pointer; vertical-align:middle; display:inline-flex; align-items:center; gap:2px;">↩️ Undo</button>`;
+    rowNumHeader.textContent = '#';
     headerRow.appendChild(rowNumHeader);
-    updateUndoButtonState();
 
     // Render headers
     sheet.columns.forEach((col, index) => {
@@ -12659,7 +12610,6 @@ function renderTable(preserveScroll = true) {
             const prevDisabled = !singleRowMode || singleRowIndex <= 0;
             const nextDisabled = !singleRowMode || singleRowIndex >= (sheet?.rows?.length ?? 1) - 1;
             toggleSpan.innerHTML =
-                `<button onclick="undoLastChange()" id="undoChangesBtn" title="Undo last changes (up to 3)" class="btn-header-toggle" style="background:#e0f2fe; color:#0369a1; font-weight:bold; padding:2px 6px; width:auto;">↩️ Undo</button>` +
                 `<button onclick="(function(){const i=tableData.sheets.findIndex(s=>String(s.customIndex)==='20260520102127');if(i>=0)switchSheet(i);else showToast('Sheet not found','warning');})()" title="Go to Syllabus" class="btn-header-toggle btn-header-bookmark"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 2h7l3 3v9H3V2z"/><path d="M10 2v3h3"/><line x1="5" y1="7" x2="11" y2="7"/><line x1="5" y1="10" x2="11" y2="10"/></svg></button>` +
                 `<button onclick="deleteEmptyRows()" title="Delete all empty rows" class="btn-header-toggle btn-header-danger"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 4h12"/><path d="M5 4V2h6v2"/><path d="M3 4l1 10h8l1-10"/><line x1="6" y1="7" x2="6" y2="11"/><line x1="10" y1="7" x2="10" y2="11"/></svg></button>` +
                 `<button onclick="toggleSheetTabs(); renderTable();" title="Toggle Sheet Tabs" class="btn-header-toggle ${tabsVisible ? 'active' : ''}"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1" y="5" width="14" height="9" rx="1"/><path d="M1 5h4V3a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg></button>` +
@@ -13367,7 +13317,6 @@ function stripMarkdown(text, preserveLinks = false) {
 }
 
 function sortColumn(colIndex, direction) {
-    pushUndoState();
     const sheet = tableData.sheets[currentSheet];
     const col = sheet.columns[colIndex];
 
@@ -13450,7 +13399,6 @@ function sortColumn(colIndex, direction) {
 }
 
 function moveColumn(colIndex, direction) {
-    pushUndoState();
     const sheet = tableData.sheets[currentSheet];
     const newIndex = direction === 'left' ? colIndex - 1 : colIndex + 1;
 
@@ -14116,7 +14064,6 @@ function updateFormatCheckmarks() {
 }
 
 function applyQuickFormat(prefix, suffix, event) {
-    pushUndoState();
     if (event && event.preventDefault) {
         event.preventDefault();
         event.stopPropagation();
@@ -14825,7 +14772,6 @@ function formatPipeTable(event) {
 }
 
 async function changeTextCase(caseType, event) {
-    pushUndoState();
     if (!quickFormatterTarget) return;
 
     const input = quickFormatterTarget;
@@ -15680,7 +15626,6 @@ function deleteSwatch(index) {
 }
 
 function applyColorFormat() {
-    pushUndoState();
     if (!quickFormatterTarget) return;
 
     const fgColor = document.getElementById('quickFgColor').value;
@@ -21682,7 +21627,6 @@ function generateSyntaxReplacePreview(cellContent, findPattern, replacePattern, 
 }
 
 function applySyntaxReplace() {
-    pushUndoState();
     if (!quickFormatterTarget) return;
 
     const findPattern = document.getElementById('findSyntaxInput').value;
@@ -21941,7 +21885,6 @@ function useLastTextReplacerValues() {
 }
 
 function applyTextReplace() {
-    pushUndoState();
     if (!quickFormatterTarget) return;
 
     const findText = document.getElementById('findTextInput').value;
