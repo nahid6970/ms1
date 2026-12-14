@@ -383,7 +383,10 @@
         "accentColor": "#2563eb"
       },
       "bookmarks": [],
-      "category": ""
+      "category": "",
+      "androidPath": "",
+      "gitRemote": "",
+      "hideGitInit": true
     },
     {
       "name": "MS1",
@@ -1009,7 +1012,7 @@
     },
     {
       "name": "Script Manager",
-      "path": "C:\\Users\\nahid\\delta\\Script Manager",
+      "path": "C:\\Users\\nahid\\delta\\ms1\\Script Manager",
       "category": "Tool",
       "pinned": false,
       "theme": {
@@ -1027,7 +1030,9 @@
         "accentColor": "#2563eb"
       },
       "bookmarks": [],
-      "gitRemote": "https://github.com/nahid6970/script-manager.git"
+      "gitRemote": "",
+      "androidPath": "",
+      "hideGitInit": false
     },
     {
       "name": "Rclone Status",
