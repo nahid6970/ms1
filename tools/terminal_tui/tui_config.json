@@ -1488,13 +1488,14 @@
     },
     {
       "name": "myhome",
-      "path": "C:\\Users\\nahid\\delta\\myhome_convex",
+      "path": "C:\\Users\\nahid\\delta\\ms1\\myhome_convex",
       "category": "convex",
       "pinned": false,
       "theme": {
         "background": "#000000",
         "foreground": "#d1d5db",
         "cursor": "#3b82f6",
+        "borderColor": "#232c3d",
         "scrollbarColor": "#475569",
         "scrollbarIdleColor": "#2d3748"
       },
@@ -1516,7 +1517,9 @@
           "iconHoverMap": {}
         }
       ],
-      "gitRemote": "https://github.com/nahid6970/myhome_convex.git"
+      "gitRemote": "",
+      "androidPath": "",
+      "hideGitInit": false
     },
     {
       "name": "Initial Setup",
