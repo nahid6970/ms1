@@ -134,6 +134,11 @@
             "icon_gap": 4,
             "icon_position": "left",
             "bindings": {}
+        },
+        {
+            "name": "my3code",
+            "label": "my3code",
+            "path": "C:/Users/nahid/t3code"
         }
     ],
     "rclone_commands": {
