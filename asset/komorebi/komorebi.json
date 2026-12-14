@@ -469,6 +469,11 @@
             "kind": "Title",
             "id": "T3 Code",
             "matching_strategy": "Legacy"
+        },
+        {
+            "kind": "Exe",
+            "id": "herdr-app.exe",
+            "matching_strategy": "Legacy"
         }
     ],
     "tray_and_multi_window_applications": [
@@ -635,6 +640,11 @@
         {
             "kind": "Title",
             "id": "T3 Code",
+            "matching_strategy": "Legacy"
+        },
+        {
+            "kind": "Exe",
+            "id": "herdr-app.exe",
             "matching_strategy": "Legacy"
         }
     ],
