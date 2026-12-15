@@ -696,6 +696,25 @@ function sd { cmd /c "shutdown /s /f /t 0" }
 function rb { cmd /c "shutdown /r /f /t 0" }
 
 
+# Example: Add a quick "ll" alias for detailed file listing
+function ll { Get-ChildItem -Force | Format-Table -AutoSize }
+
+# Example: Quick navigation to common directories
+function goto-delta { Set-Location "C:\@delta" }
+function goto-ms1 { Set-Location "C:\@delta\ms1" }
+
+# T3 Code Codex Manager launcher
+function t3_manager { pwsh -c "C:\@delta\ms1\tools\t3_manager.ps1" }
+
+# Sync current CODEX_HOME to T3 Code settings
+function sync-t3-codex { pwsh -NoProfile -File "C:\@delta\ms1\tools\sync_codex_profile_to_t3.ps1" }
+
+# Example: Git shortcuts
+function gs { git status }
+function ga { git add . }
+function gc { param($msg) git commit -m $msg }
+function gp { git push }
+
 function su {
     param (
         [Parameter(ValueFromRemainingArguments=$true)]
@@ -961,3 +980,8 @@ if (Get-Module -Name PSReadLine) {
 
 # Auto-load aliases from env manager
 . 'C:\Users\nahid\.aliases\aliases.ps1'
+
+# Terminal TUI - Load Codex profile settings
+if (Test-Path "$env:USERPROFILE\.terminal_tui\codex_profile.ps1") {
+    . "$env:USERPROFILE\.terminal_tui\codex_profile.ps1"
+}
