@@ -3568,6 +3568,65 @@ def api_codex_accounts():
     return jsonify({'success': True})
 
 
+@app.route('/api/codex/set-profile', methods=['POST'])
+def api_codex_set_profile():
+    """Update the default PowerShell profile to set CODEX_HOME for the selected profile."""
+    payload = request.get_json(silent=True) or {}
+    account_id = str(payload.get('accountId') or '')
+    
+    # Get the Codex home for this account
+    if account_id:
+        codex_home = _codex_home_for_account_id(account_id)
+        if not codex_home:
+            return jsonify({'error': 'Codex profile not found.'}), 404
+    else:
+        # Default profile - use default CODEX_HOME or unset
+        profile_home = os.environ.get('USERPROFILE') or os.path.expanduser('~')
+        codex_home = os.path.abspath(os.environ.get('CODEX_HOME') or os.path.join(profile_home, '.codex'))
+    
+    # Read the user's default PowerShell profile
+    try:
+        profile_path = os.path.join(
+            os.environ.get('USERPROFILE') or os.path.expanduser('~'),
+            'Documents', 'PowerShell', 'Microsoft.PowerShell_profile.ps1'
+        )
+        
+        if not os.path.exists(profile_path):
+            return jsonify({'error': 'PowerShell profile not found. Please create it first.'}), 404
+        
+        with open(profile_path, 'r', encoding='utf-8') as f:
+            content = f.read()
+        
+        # Marker comments for our managed section
+        start_marker = '# --- Terminal TUI Codex Profile (Auto-managed) ---'
+        end_marker = '# --- End Terminal TUI Codex Profile ---'
+        
+        # Remove any existing managed section
+        if start_marker in content:
+            start_idx = content.index(start_marker)
+            if end_marker in content[start_idx:]:
+                end_idx = content.index(end_marker, start_idx) + len(end_marker)
+                # Remove the section and any trailing newline
+                content = content[:start_idx] + content[end_idx:]
+                content = content.rstrip() + '\n'
+        
+        # Add the new CODEX_HOME setting at the end
+        codex_home_escaped = codex_home.replace("'", "''")
+        new_section = f"\n{start_marker}\n$env:CODEX_HOME = '{codex_home_escaped}'\n{end_marker}\n"
+        content = content.rstrip() + new_section
+        
+        # Write back
+        with open(profile_path, 'w', encoding='utf-8') as f:
+            f.write(content)
+        
+        return jsonify({'success': True, 'codexHome': codex_home, 'profilePath': profile_path})
+    
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        return jsonify({'error': f'Failed to update profile: {str(e)}'}), 500
+
+
 @app.route('/api/codex/limits', methods=['GET'])
 def api_codex_limits():
     """Return subscription limits for the default CLI login or a saved profile."""

@@ -7650,6 +7650,27 @@ kiro-cli whoami --format json</code></pre>
             closeCodexUsageAccountMenu();
             loadCodexLimits(true);
             if (document.getElementById('agent-session-picker-modal')?.classList.contains('show')) openAgentSessionPicker();
+            
+            // Update the default PowerShell profile with the new CODEX_HOME
+            updatePowerShellCodexProfile(accountId);
+        }
+        
+        async function updatePowerShellCodexProfile(accountId) {
+            try {
+                const response = await fetch('/api/codex/set-profile', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ accountId: accountId || '' })
+                });
+                const data = await response.json();
+                if (response.ok) {
+                    showNotification(`PowerShell profile updated. New commands will use: ${data.codexHome}`, 'success', 4000);
+                } else {
+                    console.warn('Failed to update PowerShell profile:', data.error);
+                }
+            } catch (error) {
+                console.error('Error updating PowerShell profile:', error);
+            }
         }
 
         let codexUsageComparisonGeneration = 0;
