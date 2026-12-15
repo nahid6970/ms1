@@ -1,8 +1,53 @@
-# Browser Form Inspection - T3 Code Style Implementation
+# Browser Form Inspection Setup - Quick Reference
 
-## What Changed
+> **📖 For complete documentation, see [BROWSER_AUTOMATION_GUIDE.md](BROWSER_AUTOMATION_GUIDE.md)**
 
-I've implemented T3 Code's approach to form filling:
+## Installation
+
+```bash
+# Install agent-browser
+npm install -g agent-browser
+
+# Verify
+agent-browser --version
+```
+
+## Usage
+
+```bash
+# In Gemini CLI
+agent-browser open --headed "https://example.com/form" fill using @profile.md
+```
+
+## How It Works
+
+1. **Opens browser** under automation control
+2. **Inspects form** - Tries HTML attributes first, falls back to @refs
+3. **Fills fields** using discovered selectors
+4. **Handles Unicode** - Bangla and special characters work
+
+## Two Approaches
+
+### Approach 1: HTML Attributes (Standard Forms)
+```bash
+browser_inspect_form()
+→ Returns: name="email", id="password"
+
+browser_type('[name="email"]', 'value')
+```
+
+### Approach 2: @refs (Modern Forms)
+```bash
+browser_snapshot()
+→ Returns: textbox [ref=e1234]
+
+browser_type('@e1234', 'value')
+```
+
+## See Also
+
+- [BROWSER_AUTOMATION_GUIDE.md](BROWSER_AUTOMATION_GUIDE.md) - Complete guide
+- [ACCESSIBILITY_REF_SOLUTION.md](ACCESSIBILITY_REF_SOLUTION.md) - Why @refs are needed
 
 ### Old Approach (Broken)
 1. AI guesses field selectors (e.g., `input[name="bn_name"]`)

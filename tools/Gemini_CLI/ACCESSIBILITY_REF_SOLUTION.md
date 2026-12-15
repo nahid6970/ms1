@@ -1,8 +1,45 @@
-# The Real Solution: Using Accessibility @refs
+# Accessibility @ref Solution - Quick Reference
 
-## The Problem Explained
+> **📖 For complete documentation, see [BROWSER_AUTOMATION_GUIDE.md](BROWSER_AUTOMATION_GUIDE.md)**
 
-Your form **does not use standard HTML attributes**. Here's what happened:
+## The Problem
+
+Your form doesn't use standard HTML `name` attributes. It only has accessibility tree `@ref` values.
+
+## The Solution
+
+Use `@ref` selectors from `browser_snapshot()`:
+
+```bash
+browser_snapshot()
+→ textbox "আবেদনকারীর নাম (বাংলায়)" [ref=e2339]
+
+browser_type('@e2339', 'নাহিদ আহমেদ')
+→ ✅ Works!
+```
+
+## Why First Field Worked, Second Failed
+
+**First field:**
+- Has both: HTML `name="name"` AND accessibility `ref=e2356`
+- `browser_type('[name="name"]', 'text')` ✅ Works
+
+**Second field:**
+- Only has: accessibility `ref=e2339`
+- NO `name` attribute
+- `browser_type('[name="bn_name"]', 'text')` ❌ Fails
+- `browser_type('@e2339', 'text')` ✅ Works
+
+## Quick Reference
+
+| Form Type | Selector Type | Example |
+|-----------|---------------|---------|
+| Standard HTML | CSS | `browser_type('[name="email"]', 'value')` |
+| Modern React/Vue | @ref | `browser_type('@e1234', 'value')` |
+
+## See Also
+
+- [BROWSER_AUTOMATION_GUIDE.md](BROWSER_AUTOMATION_GUIDE.md) - Complete guide with examples
 
 ### Standard Forms (What we expected)
 ```html

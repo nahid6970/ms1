@@ -1,5 +1,45 @@
 # Gemini Terminal CLI
 
+## Browser Automation Feature ✨
+
+This CLI now includes **advanced browser automation** for filling web forms automatically!
+
+### Quick Start
+
+```bash
+# 1. Check if agent-browser is available
+agent-browser --version
+
+# 2. Fill a form
+agent-browser open --headed "https://example.com/form" fill the form using @profile.md
+```
+
+### How It Works
+
+- **Opens browser** under automation control
+- **Inspects form fields** automatically (HTML attributes or accessibility @refs)
+- **Fills fields** using profile data
+- **Handles Unicode** (Bangla, special characters)
+- **No screenshots needed** - Direct DOM interaction
+
+### Key Features
+
+✅ **Automatic field detection** - Discovers field selectors automatically  
+✅ **@ref support** - Works with modern React/Vue forms without name attributes  
+✅ **Unicode support** - Handles Bangla and special characters  
+✅ **Reliable** - No coordinate guessing, no visual AI needed  
+✅ **Fast** - Direct browser API calls  
+
+### Documentation
+
+- **[Browser Automation Setup](BROWSER_FORM_INSPECTION_SETUP.md)** - Installation and setup guide
+- **[Accessibility @refs Solution](ACCESSIBILITY_REF_SOLUTION.md)** - How to work with modern forms
+- **[Implementation Summary](IMPLEMENTATION_SUMMARY.md)** - Technical details
+
+---
+
+# Gemini Terminal CLI
+
 A small, self-contained terminal assistant for Google Gemini.
 
 It is designed to feel closer to a CLI tool than a web app:
