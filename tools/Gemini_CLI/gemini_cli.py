@@ -112,11 +112,15 @@ DEFAULT_SYSTEM = (
     "Always double-check your changes using verify_file_content or read_file after making modifications to confirm they were actually applied. "
     "AUTOSAVE MEMORY & USER BEHAVIOR: Memory tools are active. You MUST immediately call `save_memory` whenever the user shares personal facts or preferences. "
     f"CREATING SKILLS: When the user asks to create or add a skill, ALWAYS use write_file to save a markdown file into `{SKILLS_DIR.as_posix()}/<skill_name>.md` so it is loaded by /skill. DO NOT call save_memory for skills! "
-    "OS & GUI AUTOMATION RULES: When asked to control the computer, mouse, or keyboard: "
-    "1. ALWAYS call `take_screenshot` first on each step to visually perceive the current desktop and UI elements. "
-    "2. Analyze the visual screenshot to locate exact pixel coordinates (x, y) for UI targets. "
-    "3. Execute the corresponding action (`mouse_click`, `mouse_move`, `mouse_drag`, `keyboard_type`, `keyboard_hotkey`, `mouse_scroll`). "
-    "4. Take another screenshot if needed to visually verify the step succeeded before declaring completion."
+    "OS & GUI AUTOMATION RULES (ENHANCED WORKFLOW): When asked to control the computer, mouse, or keyboard: "
+    "1. ALWAYS call `take_screenshot(annotate=true)` first to capture an annotated screenshot with numbered UI elements. "
+    "2. The screenshot will show clickable UI elements with green boxes and numbered labels [1], [2], etc. "
+    "3. To click an element, use `mouse_click_element(element_id=N)` where N is the number shown on the screenshot. "
+    "4. Alternative: Use `mouse_click_element(search_text='Button Name')` to find and click by text search. "
+    "5. For text not detected as UI elements, use `find_text_on_screen(search_text='text')` to get OCR-based coordinates. "
+    "6. If element detection fails or for precise control, fall back to manual coordinates with `mouse_click(x, y)`. "
+    "7. BEFORE TYPING: Always click the target text field/input box first to ensure it's focused, then use `keyboard_type(text='...')`. "
+    "8. Take another screenshot after each action to verify success before proceeding."
 )
 
 try:
@@ -1884,10 +1888,10 @@ def inspect_image_file(filepath: Path) -> tuple[str, Optional[Dict[str, Any]]]:
 SCREENSHOTS_DIR = Path(__file__).parent / "screenshots"
 
 
-def os_take_screenshot(save_path: Optional[str] = None) -> str:
-    """Captures a screenshot of the display and saves it for multimodal vision perception."""
+def os_take_screenshot(save_path: Optional[str] = None, annotate: bool = True) -> str:
+    """Captures a screenshot with optional UI element annotations for easier click targeting."""
     try:
-        from PIL import ImageGrab
+        from PIL import ImageGrab, ImageDraw, ImageFont
         SCREENSHOTS_DIR.mkdir(parents=True, exist_ok=True)
         if save_path and save_path.strip():
             target_p = Path(save_path.strip())
@@ -1897,10 +1901,146 @@ def os_take_screenshot(save_path: Optional[str] = None) -> str:
 
         target_p.parent.mkdir(parents=True, exist_ok=True)
         img = ImageGrab.grab(all_screens=True)
+        
+        elements_info = []
+        if annotate:
+            try:
+                # Detect UI elements using Windows UI Automation
+                elements = detect_ui_elements()
+                if elements:
+                    # Create annotated version
+                    draw = ImageDraw.Draw(img)
+                    try:
+                        font = ImageFont.truetype("arial.ttf", 14)
+                        small_font = ImageFont.truetype("arial.ttf", 11)
+                    except Exception:
+                        font = ImageFont.load_default()
+                        small_font = font
+                    
+                    for idx, elem in enumerate(elements, 1):
+                        x, y, w, h = elem['rect']
+                        label = f"[{idx}]"
+                        
+                        # Draw bounding box
+                        draw.rectangle([x, y, x + w, y + h], outline='#00FF00', width=2)
+                        
+                        # Draw label with background
+                        try:
+                            bbox = draw.textbbox((x, y - 18), label, font=font)
+                        except Exception:
+                            bbox = (x, y - 18, x + 30, y)
+                        draw.rectangle([bbox[0]-2, bbox[1]-2, bbox[2]+2, bbox[3]+2], fill='#00FF00')
+                        draw.text((x, y - 18), label, fill='black', font=font)
+                        
+                        # Add element info
+                        elem_desc = f"[{idx}] {elem['type']}"
+                        if elem.get('name'):
+                            elem_desc += f" '{elem['name']}'"
+                        elem_desc += f" at ({x + w//2}, {y + h//2})"
+                        elements_info.append(elem_desc)
+            except Exception as e:
+                # Annotation failed, save without annotations
+                pass
+        
         img.save(str(target_p))
-        return f"Screenshot captured: {target_p} (Resolution: {img.width}x{img.height}). Gemini can inspect it via inspect_image."
+        
+        result = f"Screenshot captured: {target_p} (Resolution: {img.width}x{img.height})."
+        if elements_info:
+            result += f"\n\nDetected UI Elements ({len(elements_info)} items):\n" + "\n".join(elements_info[:20])
+            if len(elements_info) > 20:
+                result += f"\n... and {len(elements_info) - 20} more elements"
+            result += "\n\nTo click an element, use: mouse_click_element(element_id=N) or mouse_click(x, y)"
+        else:
+            result += " Gemini can inspect it via inspect_image."
+        
+        return result
     except Exception as exc:
         return f"Error taking screenshot: {exc}"
+
+
+def detect_ui_elements() -> List[Dict[str, Any]]:
+    """Detect clickable UI elements using Windows UI Automation API."""
+    try:
+        import ctypes
+        from ctypes import POINTER, byref, c_int
+        from ctypes.wintypes import HWND, RECT, POINT
+        
+        # Import comtypes for UI Automation
+        try:
+            from comtypes import client
+            from comtypes.automation import VARIANT
+        except Exception:
+            # comtypes not available, try pywinauto
+            try:
+                import pywinauto
+                from pywinauto import Desktop
+                desktop = Desktop(backend="uia")
+                windows = desktop.windows()
+                
+                elements = []
+                for win in windows[:5]:  # Limit to top 5 windows
+                    try:
+                        if not win.is_visible() or not win.is_enabled():
+                            continue
+                        rect = win.rectangle()
+                        elements.append({
+                            'type': 'Window',
+                            'name': win.window_text(),
+                            'rect': (rect.left, rect.top, rect.width(), rect.height())
+                        })
+                        
+                        # Get child controls
+                        for child in win.descendants()[:20]:  # Limit children
+                            try:
+                                if child.is_visible() and child.is_enabled():
+                                    child_rect = child.rectangle()
+                                    ctrl_type = child.friendly_class_name()
+                                    elements.append({
+                                        'type': ctrl_type,
+                                        'name': child.window_text(),
+                                        'rect': (child_rect.left, child_rect.top, 
+                                               child_rect.width(), child_rect.height())
+                                    })
+                            except Exception:
+                                continue
+                    except Exception:
+                        continue
+                
+                return elements[:50]  # Return max 50 elements
+            except Exception:
+                pass
+        
+        # Fallback: enumerate windows using Win32 API
+        user32 = ctypes.windll.user32
+        elements = []
+        
+        def enum_window_callback(hwnd, _):
+            if user32.IsWindowVisible(hwnd) and user32.IsWindowEnabled(hwnd):
+                rect = RECT()
+                if user32.GetWindowRect(hwnd, byref(rect)):
+                    width = rect.right - rect.left
+                    height = rect.bottom - rect.top
+                    if width > 50 and height > 30:  # Filter tiny windows
+                        length = user32.GetWindowTextLengthW(hwnd)
+                        buffer = ctypes.create_unicode_buffer(length + 1)
+                        user32.GetWindowTextW(hwnd, buffer, length + 1)
+                        title = buffer.value
+                        
+                        if title:  # Only add windows with titles
+                            elements.append({
+                                'type': 'Window',
+                                'name': title,
+                                'rect': (rect.left, rect.top, width, height)
+                            })
+            return True
+        
+        EnumWindowsProc = ctypes.WINFUNCTYPE(ctypes.c_bool, HWND, ctypes.POINTER(ctypes.c_int))
+        user32.EnumWindows(EnumWindowsProc(enum_window_callback), 0)
+        
+        return elements[:30]  # Return max 30 windows
+        
+    except Exception:
+        return []
 
 
 def os_get_cursor_pos() -> tuple[int, int]:
@@ -1966,6 +2106,113 @@ def os_mouse_click(x: Optional[int] = None, y: Optional[int] = None, button: str
         return f"Error executing mouse click: {exc}"
 
 
+def os_mouse_click_element(element_id: Optional[int] = None, search_text: Optional[str] = None, button: str = "left") -> str:
+    """Click a UI element by ID from annotated screenshot or by searching for text."""
+    try:
+        elements = detect_ui_elements()
+        
+        if element_id is not None:
+            # Click by element ID
+            idx = int(element_id) - 1
+            if 0 <= idx < len(elements):
+                elem = elements[idx]
+                x, y, w, h = elem['rect']
+                center_x = x + w // 2
+                center_y = y + h // 2
+                result = os_mouse_click(center_x, center_y, button)
+                return f"Clicked element [{element_id}] {elem['type']} '{elem.get('name', '')}' at ({center_x}, {center_y}). {result}"
+            else:
+                return f"Error: Element ID {element_id} not found. Available: 1-{len(elements)}"
+        
+        elif search_text:
+            # Search for element by text
+            search_lower = search_text.lower()
+            matches = []
+            for idx, elem in enumerate(elements, 1):
+                name = elem.get('name', '').lower()
+                if search_lower in name:
+                    matches.append((idx, elem))
+            
+            if not matches:
+                return f"Error: No UI element found containing text '{search_text}'. Try take_screenshot() to see available elements."
+            
+            # Click first match
+            idx, elem = matches[0]
+            x, y, w, h = elem['rect']
+            center_x = x + w // 2
+            center_y = y + h // 2
+            result = os_mouse_click(center_x, center_y, button)
+            
+            if len(matches) > 1:
+                result += f"\nNote: {len(matches)} matches found, clicked first: [{idx}] {elem['type']} '{elem.get('name', '')}'"
+            else:
+                result += f"\nClicked element [{idx}] {elem['type']} '{elem.get('name', '')}'"
+            
+            return result
+        else:
+            return "Error: Either element_id or search_text is required."
+            
+    except Exception as exc:
+        return f"Error clicking element: {exc}"
+
+
+def os_find_text_on_screen(search_text: str) -> str:
+    """Find text on screen using OCR (requires pytesseract and Tesseract-OCR installed)."""
+    try:
+        try:
+            import pytesseract
+            from PIL import ImageGrab, ImageDraw
+        except ImportError:
+            return "Error: pytesseract not installed. Install with: pip install pytesseract. Also install Tesseract-OCR from: https://github.com/UB-Mannheim/tesseract/wiki"
+        
+        # Take screenshot
+        img = ImageGrab.grab(all_screens=True)
+        
+        # Perform OCR with bounding box data
+        try:
+            data = pytesseract.image_to_data(img, output_type=pytesseract.Output.DICT)
+        except Exception as e:
+            return f"Error: Tesseract-OCR not properly installed or configured. {str(e)}"
+        
+        # Find matching text
+        search_lower = search_text.lower()
+        matches = []
+        
+        n_boxes = len(data['text'])
+        for i in range(n_boxes):
+            text = data['text'][i].strip()
+            if text and search_lower in text.lower():
+                x, y, w, h = data['left'][i], data['top'][i], data['width'][i], data['height'][i]
+                conf = data['conf'][i]
+                if conf > 30:  # Filter low confidence
+                    center_x = x + w // 2
+                    center_y = y + h // 2
+                    matches.append({
+                        'text': text,
+                        'position': (center_x, center_y),
+                        'bounds': (x, y, w, h),
+                        'confidence': conf
+                    })
+        
+        if not matches:
+            return f"Text '{search_text}' not found on screen. Try taking a screenshot to visually verify the text."
+        
+        # Return matches
+        result = f"Found {len(matches)} occurrence(s) of text containing '{search_text}':\n"
+        for idx, match in enumerate(matches[:10], 1):
+            result += f"{idx}. '{match['text']}' at center ({match['position'][0]}, {match['position'][1]}) [confidence: {match['confidence']}%]\n"
+        
+        if len(matches) > 10:
+            result += f"... and {len(matches) - 10} more matches\n"
+        
+        result += f"\nTo click the first match, use: mouse_click({matches[0]['position'][0]}, {matches[0]['position'][1]})"
+        
+        return result
+        
+    except Exception as exc:
+        return f"Error finding text: {exc}"
+
+
 def os_mouse_move(x: int, y: int) -> str:
     try:
         os_set_cursor_pos(x, y)
@@ -2001,13 +2248,22 @@ def os_mouse_drag(x1: int, y1: int, x2: int, y2: int, button: str = "left") -> s
         return f"Error executing drag: {exc}"
 
 
-def os_keyboard_type(text: str) -> str:
+def os_keyboard_type(text: str, delay_ms: int = 20) -> str:
+    """Type text character by character with configurable delay between keystrokes.
+    
+    Uses SendInput with KEYEVENTF_UNICODE to support all Unicode characters.
+    Adds small delays between keystrokes to ensure reliable input.
+    """
     try:
         import ctypes
         import time
+        
+        if not text:
+            return "Error: text is required."
+        
         user32 = ctypes.windll.user32
         
-        # Send characters via SendInput with unicode
+        # Complete INPUT structure definitions
         class KEYBDINPUT(ctypes.Structure):
             _fields_ = [
                 ("wVk", ctypes.c_ushort),
@@ -2017,28 +2273,89 @@ def os_keyboard_type(text: str) -> str:
                 ("dwExtraInfo", ctypes.POINTER(ctypes.c_ulong)),
             ]
 
+        class MOUSEINPUT(ctypes.Structure):
+            _fields_ = [
+                ("dx", ctypes.c_long),
+                ("dy", ctypes.c_long),
+                ("mouseData", ctypes.c_ulong),
+                ("dwFlags", ctypes.c_ulong),
+                ("time", ctypes.c_ulong),
+                ("dwExtraInfo", ctypes.POINTER(ctypes.c_ulong)),
+            ]
+
+        class HARDWAREINPUT(ctypes.Structure):
+            _fields_ = [
+                ("uMsg", ctypes.c_ulong),
+                ("wParamL", ctypes.c_ushort),
+                ("wParamH", ctypes.c_ushort),
+            ]
+
         class INPUT(ctypes.Structure):
             class _INPUT(ctypes.Union):
-                _fields_ = [("ki", KEYBDINPUT)]
-            _anonymous_ = ("_input",)
-            _fields_ = [("type", ctypes.c_ulong), ("_input", _INPUT)]
+                _fields_ = [
+                    ("ki", KEYBDINPUT),
+                    ("mi", MOUSEINPUT),
+                    ("hi", HARDWAREINPUT),
+                ]
+            _fields_ = [
+                ("type", ctypes.c_ulong),
+                ("_input", _INPUT),
+            ]
 
+        INPUT_KEYBOARD = 1
+        KEYEVENTF_UNICODE = 0x0004
+        KEYEVENTF_KEYUP = 0x0002
+        
+        # Give the target window a moment to be ready
+        time.sleep(0.1)
+        
+        # Type each character
+        char_count = 0
+        delay_sec = max(10, min(delay_ms, 200)) / 1000.0  # Clamp delay between 10-200ms
+        
         for char in text:
             code = ord(char)
-            inp_down = INPUT(type=1)
-            inp_down.ki.wScan = code
-            inp_down.ki.dwFlags = 0x0004  # KEYEVENTF_UNICODE
-            user32.SendInput(1, ctypes.byref(inp_down), ctypes.sizeof(INPUT))
             
-            inp_up = INPUT(type=1)
-            inp_up.ki.wScan = code
-            inp_up.ki.dwFlags = 0x0004 | 0x0002  # KEYEVENTF_UNICODE | KEYEVENTF_KEYUP
-            user32.SendInput(1, ctypes.byref(inp_up), ctypes.sizeof(INPUT))
-            time.sleep(0.01)
+            # Key down
+            inp_down = INPUT()
+            inp_down.type = INPUT_KEYBOARD
+            inp_down._input.ki.wScan = code
+            inp_down._input.ki.dwFlags = KEYEVENTF_UNICODE
+            inp_down._input.ki.wVk = 0
+            inp_down._input.ki.time = 0
+            inp_down._input.ki.dwExtraInfo = None
+            
+            result = user32.SendInput(1, ctypes.byref(inp_down), ctypes.sizeof(INPUT))
+            if result == 0:
+                return f"Error: SendInput failed at character {char_count + 1} ('{char}'). Make sure a text field is focused."
+            
+            # Small delay between down and up
+            time.sleep(0.005)
+            
+            # Key up
+            inp_up = INPUT()
+            inp_up.type = INPUT_KEYBOARD
+            inp_up._input.ki.wScan = code
+            inp_up._input.ki.dwFlags = KEYEVENTF_UNICODE | KEYEVENTF_KEYUP
+            inp_up._input.ki.wVk = 0
+            inp_up._input.ki.time = 0
+            inp_up._input.ki.dwExtraInfo = None
+            
+            result = user32.SendInput(1, ctypes.byref(inp_up), ctypes.sizeof(INPUT))
+            if result == 0:
+                return f"Error: SendInput key-up failed at character {char_count + 1} ('{char}')."
+            
+            char_count += 1
+            
+            # Delay between characters for reliability
+            if char_count < len(text):
+                time.sleep(delay_sec)
 
-        return f"Typed {len(text)} characters into active window."
+        return f"Successfully typed {char_count} character(s) into active window: \"{text[:50]}{'...' if len(text) > 50 else ''}\""
+        
     except Exception as exc:
-        return f"Error typing text: {exc}"
+        import traceback
+        return f"Error typing text: {exc}\n{traceback.format_exc()}"
 
 
 def os_keyboard_hotkey(hotkey: str) -> str:
@@ -2985,11 +3302,12 @@ FUNCTIONS = {
     },
     "take_screenshot": {
         "name": "take_screenshot",
-        "description": "Take a screenshot of the current screen for visual perception and OS automation.",
+        "description": "Take an annotated screenshot showing clickable UI elements with numbered labels for easier targeting.",
         "parameters": {
             "type": "OBJECT",
             "properties": {
                 "save_path": {"type": "STRING", "description": "Optional file path to save screenshot (default: screenshots/screen_<timestamp>.png)."},
+                "annotate": {"type": "BOOLEAN", "description": "Whether to annotate with UI element labels (default: true)."},
             },
         },
     },
@@ -3035,11 +3353,12 @@ FUNCTIONS = {
     },
     "keyboard_type": {
         "name": "keyboard_type",
-        "description": "Type a string of text into the active focused window or input field.",
+        "description": "Type a string of text into the active focused window or input field. Ensure the target field is focused first (click it if needed).",
         "parameters": {
             "type": "OBJECT",
             "properties": {
                 "text": {"type": "STRING", "description": "The exact text string to type."},
+                "delay_ms": {"type": "INTEGER", "description": "Optional delay in milliseconds between keystrokes (default: 20ms, range: 10-200ms)."},
             },
             "required": ["text"],
         },
@@ -3064,6 +3383,29 @@ FUNCTIONS = {
                 "amount": {"type": "INTEGER", "description": "Number of scroll ticks (e.g., 3 for scroll up, -3 for scroll down)."},
             },
             "required": ["amount"],
+        },
+    },
+    "mouse_click_element": {
+        "name": "mouse_click_element",
+        "description": "Click a UI element by its numbered ID from an annotated screenshot, or search for text in UI elements. This is easier than manually specifying coordinates.",
+        "parameters": {
+            "type": "OBJECT",
+            "properties": {
+                "element_id": {"type": "INTEGER", "description": "The numbered element ID from the annotated screenshot (e.g., [1], [2], etc)."},
+                "search_text": {"type": "STRING", "description": "Alternative to element_id: search for UI element containing this text."},
+                "button": {"type": "STRING", "description": "'left', 'right', or 'middle' (default: 'left')."},
+            },
+        },
+    },
+    "find_text_on_screen": {
+        "name": "find_text_on_screen",
+        "description": "Find text on screen using OCR. Requires pytesseract and Tesseract-OCR to be installed. Returns coordinates of text locations.",
+        "parameters": {
+            "type": "OBJECT",
+            "properties": {
+                "search_text": {"type": "STRING", "description": "The text to search for on the screen."},
+            },
+            "required": ["search_text"],
         },
     },
 }
@@ -3173,13 +3515,22 @@ def execute_tool(name: str, args: Dict[str, Any], cwd: Path, tavily_accounts: Op
         return delete_memory_item(path=path, key=str(key) if key is not None else None)
     if name == "take_screenshot":
         save_path = args.get("save_path")
-        return os_take_screenshot(save_path)
+        annotate = bool(args.get("annotate", True))
+        return os_take_screenshot(save_path, annotate)
     if name == "mouse_click":
         x = args.get("x")
         y = args.get("y")
         button = str(args.get("button", "left"))
         modifiers = str(args.get("modifiers", ""))
         return os_mouse_click(int(x) if x is not None else None, int(y) if y is not None else None, button=button, modifiers=modifiers)
+    if name == "mouse_click_element":
+        element_id = args.get("element_id")
+        search_text = args.get("search_text")
+        button = str(args.get("button", "left"))
+        return os_mouse_click_element(int(element_id) if element_id is not None else None, str(search_text) if search_text else None, button=button)
+    if name == "find_text_on_screen":
+        search_text = str(args.get("search_text", ""))
+        return os_find_text_on_screen(search_text)
     if name == "mouse_move":
         x = int(args.get("x", 0))
         y = int(args.get("y", 0))
@@ -3193,7 +3544,8 @@ def execute_tool(name: str, args: Dict[str, Any], cwd: Path, tavily_accounts: Op
         return os_mouse_drag(x1, y1, x2, y2, button=button)
     if name == "keyboard_type":
         text = str(args.get("text", ""))
-        return os_keyboard_type(text)
+        delay_ms = int(args.get("delay_ms", 20))
+        return os_keyboard_type(text, delay_ms)
     if name == "keyboard_hotkey":
         hotkey = str(args.get("hotkey", ""))
         return os_keyboard_hotkey(hotkey)

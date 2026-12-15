@@ -13,3 +13,4 @@ session*.json
 api_accounts.json
 model_prefs.json
 prompt_history.txt
+*.png

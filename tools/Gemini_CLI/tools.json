@@ -152,14 +152,26 @@
   {
     "name": "take_screenshot",
     "category": "OS & GUI Automation",
-    "rating": "Best (Visual Perception)",
-    "description": "Capture a screenshot of the entire desktop or multi-monitor setup to inspect UI elements, windows, dialogs, and current visual state."
+    "rating": "Best (Enhanced Visual Perception)",
+    "description": "Capture an annotated screenshot showing clickable UI elements with numbered green labels [1], [2], etc. This makes it easy to identify and click targets without manually finding pixel coordinates."
   },
   {
     "name": "mouse_click",
     "category": "OS & GUI Automation",
     "rating": "Interactive (Direct OS Control)",
-    "description": "Click the mouse at target (x, y) coordinates or at current position. Supports left, right, middle, double click, and modifiers (ctrl, shift, alt, win)."
+    "description": "Click the mouse at target (x, y) coordinates or at current position. Supports left, right, middle, double click, and modifiers (ctrl, shift, alt, win). Use mouse_click_element instead when possible for easier targeting."
+  },
+  {
+    "name": "mouse_click_element",
+    "category": "OS & GUI Automation",
+    "rating": "Best (Smart Element Targeting)",
+    "description": "Click a UI element by its numbered ID from an annotated screenshot (e.g., element_id=1) or by searching for text in UI elements (e.g., search_text='OK'). Much easier than manually specifying coordinates."
+  },
+  {
+    "name": "find_text_on_screen",
+    "category": "OS & GUI Automation",
+    "rating": "Good (OCR Text Detection)",
+    "description": "Find text on screen using OCR and return its coordinates. Requires pytesseract and Tesseract-OCR to be installed. Useful for clicking text that isn't detected as a UI element."
   },
   {
     "name": "mouse_move",
@@ -177,7 +189,7 @@
     "name": "keyboard_type",
     "category": "OS & GUI Automation",
     "rating": "Interactive (Unicode Input)",
-    "description": "Type a string of characters directly into the currently focused window or field using Windows SendInput."
+    "description": "Type a string of characters into the currently focused window or field using Windows SendInput. IMPORTANT: Click the target text field FIRST to ensure it's focused before typing. Supports all Unicode characters with configurable delay between keystrokes."
   },
   {
     "name": "keyboard_hotkey",

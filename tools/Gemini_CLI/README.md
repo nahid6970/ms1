@@ -127,6 +127,19 @@ The `/tool` menu loads categories dynamically from `tools.json`. Adding a new ca
 - `write_file` — overwrite entire file (high token cost)
 - `replace_file` — alias for write_file
 
+**OS & GUI Automation** (new enhanced workflow):
+- `take_screenshot` — capture annotated screenshot with numbered UI elements [1], [2], etc.
+- `mouse_click_element` — click UI element by ID or search text (easier than coordinates)
+- `find_text_on_screen` — OCR text detection, returns coordinates (requires pytesseract)
+- `mouse_click` — click at (x, y) coordinates with button/modifiers (manual fallback)
+- `mouse_move` — move cursor to coordinates
+- `mouse_drag` — click and drag between coordinates
+- `keyboard_type` — type Unicode text into focused window
+- `keyboard_hotkey` — send keyboard shortcuts (ctrl+s, alt+f4, etc.)
+- `mouse_scroll` — scroll mouse wheel up or down
+
+**Enhanced Screenshot Workflow**: The new `take_screenshot` automatically detects clickable UI elements and labels them with numbers. Use `mouse_click_element(element_id=1)` to click element [1], or `mouse_click_element(search_text="OK")` to search and click by text. This eliminates the need to manually specify pixel coordinates. See `screenshot_feature.md` for details.
+
 **Execution & Shell**:
 - `run_shell_command` — run commands through the host platform shell (POSIX commands on Termux/Linux/macOS)
 - `run_powershell` — run PowerShell commands on hosts where `powershell.exe` is installed, usually Windows
