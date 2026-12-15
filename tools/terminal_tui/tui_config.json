@@ -239,6 +239,51 @@
       }
     },
     {
+      "name": "Default",
+      "path": "C:\\Users\\nahid",
+      "pinned": false,
+      "theme": {
+        "background": "#0b140f",
+        "foreground": "#c8d5ce",
+        "cursor": "#ea3a1f",
+        "borderColor": "#ffffff",
+        "scrollbarColor": "#475569",
+        "scrollbarIdleColor": "#2d3748"
+      },
+      "cardTheme": {
+        "bgColor": "#ffffff",
+        "textColor": "#000000",
+        "pathColor": "#163055",
+        "accentColor": "#2563eb"
+      },
+      "bookmarks": [],
+      "category": "",
+      "androidPath": "",
+      "gitRemote": "",
+      "hideGitInit": true
+    },
+    {
+      "name": "job-search",
+      "path": "C:\\Users\\nahid\\delta\\ms1\\job-search",
+      "androidPath": "",
+      "category": "",
+      "pinned": false,
+      "theme": {
+        "background": "#000000",
+        "foreground": "#d1d5db",
+        "cursor": "#3b82f6",
+        "scrollbarColor": "#475569",
+        "scrollbarIdleColor": "#2d3748"
+      },
+      "cardTheme": {
+        "bgColor": "#161c26",
+        "textColor": "#f1f5f9",
+        "pathColor": "#94a3b8",
+        "accentColor": "#2563eb"
+      },
+      "bookmarks": []
+    },
+    {
       "name": "ms1_v2",
       "path": "C:\\Users\\nahid\\delta\\ms1",
       "androidPath": "",
@@ -363,30 +408,6 @@
       "gitRemote": "",
       "hideGitInit": true,
       "androidPath": "/storage/emulated/0/delta"
-    },
-    {
-      "name": "Default",
-      "path": "C:\\Users\\nahid",
-      "pinned": false,
-      "theme": {
-        "background": "#0b140f",
-        "foreground": "#c8d5ce",
-        "cursor": "#ea3a1f",
-        "borderColor": "#ffffff",
-        "scrollbarColor": "#475569",
-        "scrollbarIdleColor": "#2d3748"
-      },
-      "cardTheme": {
-        "bgColor": "#ffffff",
-        "textColor": "#000000",
-        "pathColor": "#163055",
-        "accentColor": "#2563eb"
-      },
-      "bookmarks": [],
-      "category": "",
-      "androidPath": "",
-      "gitRemote": "",
-      "hideGitInit": true
     },
     {
       "name": "MS1",
@@ -1709,8 +1730,8 @@
       "bookmarks": []
     },
     {
-      "name": "job-search",
-      "path": "C:\\Users\\nahid\\delta\\ms1\\job-search",
+      "name": "Gemini Live",
+      "path": "C:\\Users\\nahid\\Desktop\\Live",
       "androidPath": "",
       "category": "",
       "pinned": false,
@@ -1727,7 +1748,8 @@
         "pathColor": "#94a3b8",
         "accentColor": "#2563eb"
       },
-      "bookmarks": []
+      "bookmarks": [],
+      "gitRemote": "https://github.com/nahid6970/gemini-live.git"
     }
   ],
   "extension_icons": {
@@ -2346,6 +2368,16 @@
       "id": "0f031880d4dc47d89651cc6f6caa01ee",
       "name": "08",
       "codexHome": "D:\\Codex\\.codex-08"
+    },
+    {
+      "id": "a8b7a42196c647f5aa7b35fdbd1d6d33",
+      "name": "BS",
+      "codexHome": "D:\\Codex\\.codex-bs"
+    },
+    {
+      "id": "b31e4a8562cd4ffdb8353e3e71d23640",
+      "name": "du",
+      "codexHome": "D:\\Codex\\.codex-du"
     }
   ],
   "kiro_usage_accounts": [],
