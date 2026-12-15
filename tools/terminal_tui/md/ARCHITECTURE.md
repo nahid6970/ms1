@@ -171,6 +171,19 @@ C:\@delta\msBackups\DataBase\Terminal_Tui_workspace\
 
 ---
 
+## Codex Profile Management
+
+Terminal TUI manages which Codex account is active through a separate PowerShell profile script:
+- **Profile script location:** `~/.terminal_tui/codex_profile.ps1`
+- **Main profile imports it:** User adds `. "$env:USERPROFILE\.terminal_tui\codex_profile.ps1"` to their PowerShell profile once
+- **Backend route:** `POST /api/codex/set-profile` accepts `accountId` and updates the separate script
+- **Auto-creation:** Script is created if missing; directory is created with `os.makedirs(..., exist_ok=True)`
+- **Safe import:** Profile import is guarded with `Test-Path` check to prevent errors if file is deleted
+- **Frontend behavior:** First-time setup shows a modal with copy-paste instructions for adding the import line to `$PROFILE`
+- **Persistence:** The separate script contains only `$env:CODEX_HOME = '<path>'` and is auto-managed by Terminal TUI
+
+This design keeps the user's main PowerShell profile clean while allowing Terminal TUI to manage Codex accounts centrally.
+
 ## Configuration Files
 
 ### projects.json

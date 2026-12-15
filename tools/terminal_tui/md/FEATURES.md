@@ -10,6 +10,14 @@ When reporting completed work, end the response with the required next action:
 
 Always state one clear outcome at the end of the response. Do not say “restart required” without naming what must be restarted.
 
+## AI Usage & Codex Profile Management
+**Status:** ✅ Complete
+**Description:** Terminal TUI manages Codex account profiles. When switching Codex accounts via Settings → AI Usage or the Codex quota badge, the app updates a separate PowerShell script (`~/.terminal_tui/codex_profile.ps1`) that sets `$env:CODEX_HOME`. The user's main PowerShell profile imports this file, keeping profile management clean and isolated. The script is automatically created if deleted, and the import is guarded with `Test-Path` to prevent errors if the file is missing.
+**Implementation:** Backend route `/api/codex/set-profile` creates/updates the separate profile script. The frontend shows a one-time setup modal with copy-paste instructions if the main profile hasn't imported the script yet.
+**Usage:** Switch Codex accounts in Terminal TUI UI → `~/.terminal_tui/codex_profile.ps1` updates → new PowerShell sessions use the selected account.
+**Files Involved:** `app.py` (route: `/api/codex/set-profile`), `templates/index.html` (account selection UI)
+**Setup:** Add `. "$env:USERPROFILE\.terminal_tui\codex_profile.ps1"` to your PowerShell profile once. See `CODEX_PROFILE_SETUP.md` for details.
+
 ## Terminal Command Notifications
 **Status:** ✅ Complete
 **Description:** Settings → Terminal Notifications has a master command-notifications toggle and separate display toggles for the in-terminal notification GUI and desktop alerts. Once enabled, alerts can match command output and/or a configurable runtime threshold (default 10 seconds). Output detection ignores echoed command input and terminal control sequences. In-app and desktop alerts show the project name and elapsed time. Background tabs also receive the existing attention marker. Desktop notifications require browser permission.

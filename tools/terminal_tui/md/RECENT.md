@@ -1,5 +1,54 @@
 # Recent Development Log
 
+## [2024-12-15] - Codex Profile Management via Separate Script
+
+**What Changed:**
+- Terminal TUI now manages Codex account profiles through a separate PowerShell script instead of directly editing the user's main profile
+- Created `~/.terminal_tui/codex_profile.ps1` that sets `$env:CODEX_HOME`
+- User's main PowerShell profile imports this file once with a guarded `Test-Path` check
+- Backend route `/api/codex/set-profile` creates/updates the separate script automatically
+
+**Implementation:**
+- **Backend route:** `POST /api/codex/set-profile` in `app.py`
+  - Accepts `accountId` parameter (empty string for default account)
+  - Resolves Codex home path via `_codex_home_for_account_id()`
+  - Creates `~/.terminal_tui/` directory if missing with `os.makedirs(..., exist_ok=True)`
+  - Writes the separate profile script with current timestamp in comment
+  - Checks if main profile has the import line; returns setup instructions if missing
+- **Separate script format:**
+  ```powershell
+  # Terminal TUI - Codex Profile Configuration
+  # This file is auto-managed by Terminal TUI
+  # Last updated: <user> at <timestamp>
+  
+  # Set the active Codex account
+  $env:CODEX_HOME = '<path>'
+  ```
+- **Main profile import:** User adds this once to `$PROFILE`:
+  ```powershell
+  if (Test-Path "$env:USERPROFILE\.terminal_tui\codex_profile.ps1") {
+      . "$env:USERPROFILE\.terminal_tui\codex_profile.ps1"
+  }
+  ```
+- **Frontend:** First-time setup shows a modal with copy-paste instructions and an "Add to profile" command
+
+**Benefits:**
+- User's main profile stays clean and unmodified
+- Easy to enable/disable (comment out one import line)
+- Can be version-controlled separately or gitignored
+- Resilient - script is auto-created if deleted
+- Safe import with `Test-Path` guard prevents errors
+
+**Files Modified:**
+- `app.py` - Added `/api/codex/set-profile` route
+- User's PowerShell profile - Replaced old managed section with clean import line
+- Created: `~/.terminal_tui/codex_profile.ps1`
+- Created: `CODEX_PROFILE_SETUP.md` - User setup guide
+
+**Next Action:** Restart Flask app. When switching Codex accounts, Terminal TUI will update the separate script. First-time users see setup instructions modal.
+
+---
+
 ## [2026-12-10] - Sort Projects with Changes First in GitHub and Rclone Modals
 
 - Updated both `#github-projects-modal > div` and `#rclone-projects-modal > div` to automatically sort projects with detected changes, errors, or commits ahead/behind to the top of the list.

@@ -23,10 +23,11 @@ A **web-based multi-workspace terminal dashboard** for Windows. Each workspace m
 ## Critical Invariants
 1. **Terminal sessions** are keyed as `<project>` (main) or `<project>::<pane-id>` (splits) in the `active_sessions` dict.
 2. **PowerShell profiles** are auto-regenerated on session start. User customizations are preserved below the `# Add your custom project aliases...` marker.
-3. **Git commands** resolve `git_root` via `git rev-parse --show-toplevel` and use `pathspec` for the workspace subfolder. Always use `creationflags=0x08000000` on Windows to hide console windows.
-4. **All modals** use `.modal-overlay` + `.modal-content` + `.classList.add('show')` / `.remove('show')` pattern.
-5. **Status bar buttons** use the `.sbicon-btn` class with inline SVG icons.
-6. **File explorer** actions (run, view, delete) show on hover via an `actionsContainer` with `opacity` toggle.
+3. **Codex profile management** uses a separate script at `~/.terminal_tui/codex_profile.ps1` that sets `$env:CODEX_HOME`. User's main profile imports this once. Backend route `/api/codex/set-profile` updates the separate script, keeping the main profile clean.
+4. **Git commands** resolve `git_root` via `git rev-parse --show-toplevel` and use `pathspec` for the workspace subfolder. Always use `creationflags=0x08000000` on Windows to hide console windows.
+5. **All modals** use `.modal-overlay` + `.modal-content` + `.classList.add('show')` / `.remove('show')` pattern.
+6. **Status bar buttons** use the `.sbicon-btn` class with inline SVG icons.
+7. **File explorer** actions (run, view, delete) show on hover via an `actionsContainer` with `opacity` toggle.
 
 ## What Not to Break
 - The PowerShell profile regeneration logic (system section + user customization marker).
