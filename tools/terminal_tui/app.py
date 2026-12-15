@@ -3570,7 +3570,7 @@ def api_codex_accounts():
 
 @app.route('/api/codex/set-profile', methods=['POST'])
 def api_codex_set_profile():
-    """Update the default PowerShell profile to set CODEX_HOME for the selected profile."""
+    """Update a separate PowerShell script that sets CODEX_HOME, imported by the main profile."""
     payload = request.get_json(silent=True) or {}
     account_id = str(payload.get('accountId') or '')
     
@@ -3580,51 +3580,67 @@ def api_codex_set_profile():
         if not codex_home:
             return jsonify({'error': 'Codex profile not found.'}), 404
     else:
-        # Default profile - use default CODEX_HOME or unset
+        # Default profile - use default CODEX_HOME
         profile_home = os.environ.get('USERPROFILE') or os.path.expanduser('~')
         codex_home = os.path.abspath(os.environ.get('CODEX_HOME') or os.path.join(profile_home, '.codex'))
     
-    # Read the user's default PowerShell profile
     try:
+        # Create a separate PowerShell script for Terminal TUI settings
+        tui_script_dir = os.path.join(
+            os.environ.get('USERPROFILE') or os.path.expanduser('~'),
+            '.terminal_tui'
+        )
+        os.makedirs(tui_script_dir, exist_ok=True)
+        
+        tui_script_path = os.path.join(tui_script_dir, 'codex_profile.ps1')
+        
+        # Write the script content
+        codex_home_escaped = codex_home.replace("'", "''")
+        script_content = f"""# Terminal TUI - Codex Profile Configuration
+# This file is auto-managed by Terminal TUI
+# Last updated: {os.environ.get('USERNAME', 'user')} at {__import__('datetime').datetime.now().strftime('%Y-%m-%d %H:%M:%S')}
+
+# Set the active Codex account
+$env:CODEX_HOME = '{codex_home_escaped}'
+"""
+        
+        with open(tui_script_path, 'w', encoding='utf-8') as f:
+            f.write(script_content)
+        
+        # Check if the main profile imports this script
         profile_path = os.path.join(
             os.environ.get('USERPROFILE') or os.path.expanduser('~'),
             'Documents', 'PowerShell', 'Microsoft.PowerShell_profile.ps1'
         )
         
-        if not os.path.exists(profile_path):
-            return jsonify({'error': 'PowerShell profile not found. Please create it first.'}), 404
+        import_line = f". '{tui_script_path}'"
+        profile_needs_update = False
         
-        with open(profile_path, 'r', encoding='utf-8') as f:
-            content = f.read()
+        if os.path.exists(profile_path):
+            with open(profile_path, 'r', encoding='utf-8') as f:
+                profile_content = f.read()
+            
+            # Check if the import is already there
+            if import_line not in profile_content and tui_script_path not in profile_content:
+                profile_needs_update = True
+        else:
+            profile_needs_update = True
         
-        # Marker comments for our managed section
-        start_marker = '# --- Terminal TUI Codex Profile (Auto-managed) ---'
-        end_marker = '# --- End Terminal TUI Codex Profile ---'
+        setup_instructions = None
+        if profile_needs_update:
+            setup_instructions = f"Add this line to your PowerShell profile ($PROFILE):\n\n. '{tui_script_path}'\n\nOr run: Add-Content $PROFILE \". '{tui_script_path}'\""
         
-        # Remove any existing managed section
-        if start_marker in content:
-            start_idx = content.index(start_marker)
-            if end_marker in content[start_idx:]:
-                end_idx = content.index(end_marker, start_idx) + len(end_marker)
-                # Remove the section and any trailing newline
-                content = content[:start_idx] + content[end_idx:]
-                content = content.rstrip() + '\n'
-        
-        # Add the new CODEX_HOME setting at the end
-        codex_home_escaped = codex_home.replace("'", "''")
-        new_section = f"\n{start_marker}\n$env:CODEX_HOME = '{codex_home_escaped}'\n{end_marker}\n"
-        content = content.rstrip() + new_section
-        
-        # Write back
-        with open(profile_path, 'w', encoding='utf-8') as f:
-            f.write(content)
-        
-        return jsonify({'success': True, 'codexHome': codex_home, 'profilePath': profile_path})
+        return jsonify({
+            'success': True,
+            'codexHome': codex_home,
+            'scriptPath': tui_script_path,
+            'setupInstructions': setup_instructions
+        })
     
     except Exception as e:
         import traceback
         traceback.print_exc()
-        return jsonify({'error': f'Failed to update profile: {str(e)}'}), 500
+        return jsonify({'error': f'Failed to update Codex profile: {str(e)}'}), 500
 
 
 @app.route('/api/codex/limits', methods=['GET'])
