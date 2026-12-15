@@ -2063,7 +2063,15 @@ def os_set_cursor_pos(x: int, y: int) -> None:
         pass
 
 
-def os_mouse_click(x: Optional[int] = None, y: Optional[int] = None, button: str = "left", modifiers: str = "") -> str:
+def os_mouse_click(x: Optional[int] = None, y: Optional[int] = None, button: str = "left", modifiers: str = "", show_target: bool = False) -> str:
+    """Click the mouse at specified coordinates with optional visual feedback.
+    
+    Args:
+        x, y: Screen coordinates (None to use current position)
+        button: 'left', 'right', 'middle', or 'double'
+        modifiers: Key modifiers like 'ctrl', 'shift', 'alt'
+        show_target: If True, briefly show a visual indicator at target position
+    """
     try:
         import ctypes
         import time
@@ -2072,6 +2080,26 @@ def os_mouse_click(x: Optional[int] = None, y: Optional[int] = None, button: str
         cur_x, cur_y = os_get_cursor_pos()
         target_x = int(x) if x is not None else cur_x
         target_y = int(y) if y is not None else cur_y
+        
+        # Visual debugging: show where we're clicking
+        if show_target:
+            try:
+                from PIL import ImageGrab, ImageDraw
+                import tempfile
+                # Take screenshot
+                img = ImageGrab.grab(all_screens=True)
+                draw = ImageDraw.Draw(img)
+                # Draw red crosshair at click position
+                size = 20
+                draw.line([target_x - size, target_y, target_x + size, target_y], fill='red', width=3)
+                draw.line([target_x, target_y - size, target_x, target_y + size], fill='red', width=3)
+                draw.ellipse([target_x - 5, target_y - 5, target_x + 5, target_y + 5], outline='red', width=2)
+                # Save debug image
+                debug_path = Path(tempfile.gettempdir()) / f"click_debug_{time.strftime('%H%M%S')}.png"
+                img.save(str(debug_path))
+                print(f"DEBUG: Click target visualized at {debug_path}")
+            except Exception:
+                pass
         
         os_set_cursor_pos(target_x, target_y)
         time.sleep(0.05)
@@ -2211,6 +2239,111 @@ def os_find_text_on_screen(search_text: str) -> str:
         
     except Exception as exc:
         return f"Error finding text: {exc}"
+
+
+def os_click_input_field(label_text: str, offset_x: int = 50) -> str:
+    """Find label text via OCR and click input field next to it.
+    
+    Args:
+        label_text: Partial label text (e.g., "Name", "Father", "Mobile")
+        offset_x: Pixels right from label (default: 50px for web forms)
+    """
+    try:
+        # First check if pytesseract is available
+        try:
+            import pytesseract
+            from PIL import ImageGrab, ImageDraw
+            import time
+        except ImportError:
+            return "Error: pytesseract not installed. Install with: pip install pytesseract\nOR use manual click: mouse_click(x, y)"
+        
+        # Take screenshot
+        img = ImageGrab.grab(all_screens=True)
+        
+        # Try OCR
+        try:
+            data = pytesseract.image_to_data(img, output_type=pytesseract.Output.DICT)
+        except Exception as e:
+            return f"Error: Tesseract-OCR not installed or not configured properly.\nError: {str(e)}\n\nINSTALL GUIDE:\n1. Download from: https://github.com/UB-Mannheim/tesseract/wiki\n2. Install Tesseract-OCR\n3. Add to PATH or set pytesseract.pytesseract.tesseract_cmd\n\nFallback: Use manual coordinates with mouse_click(x, y)"
+        
+        # Find matching text
+        search = label_text.lower()
+        matches = []
+        n = len(data['text'])
+        
+        for i in range(n):
+            txt = data['text'][i].strip()
+            if txt and search in txt.lower():
+                conf = int(data['conf'][i])
+                if conf > 30:  # Confidence threshold
+                    x = int(data['left'][i])
+                    y = int(data['top'][i])
+                    w = int(data['width'][i])
+                    h = int(data['height'][i])
+                    matches.append({
+                        'text': txt,
+                        'x': x, 'y': y, 'w': w, 'h': h,
+                        'conf': conf
+                    })
+        
+        if not matches:
+            # Try find_text_on_screen to show available text
+            all_text = []
+            for i in range(min(n, 100)):
+                txt = data['text'][i].strip()
+                if txt and int(data['conf'][i]) > 40:
+                    all_text.append(txt)
+            
+            return f"Text '{label_text}' not found via OCR.\n\nTop text found on screen:\n" + "\n".join(all_text[:15]) + "\n\nTry:\n1. Use exact visible text\n2. Use find_text_on_screen() to verify\n3. Use manual mouse_click(x, y) with coordinates from screenshot"
+        
+        # Use best match (highest confidence)
+        best = max(matches, key=lambda m: m['conf'])
+        x, y, w, h = best['x'], best['y'], best['w'], best['h']
+        
+        # Calculate click position
+        click_x = x + w + offset_x
+        click_y = y + (h // 2)
+        
+        # Create debug visualization
+        try:
+            debug_img = img.copy()
+            draw = ImageDraw.Draw(debug_img)
+            
+            # Draw all matches in yellow
+            for m in matches:
+                draw.rectangle([m['x'], m['y'], m['x']+m['w'], m['y']+m['h']], 
+                             outline='yellow', width=2)
+            
+            # Draw best match in blue  
+            draw.rectangle([x, y, x+w, y+h], outline='blue', width=4)
+            draw.text((x, y-25), f"Label: '{best['text']}' ({best['conf']}%)", fill='blue')
+            
+            # Draw click target in RED with large crosshair
+            size = 40
+            draw.line([click_x-size, click_y, click_x+size, click_y], fill='red', width=5)
+            draw.line([click_x, click_y-size, click_x, click_y+size], fill='red', width=5)
+            draw.ellipse([click_x-10, click_y-10, click_x+10, click_y+10], outline='red', width=4)
+            draw.text((click_x+20, click_y-30), f"CLICK HERE ({click_x},{click_y})", fill='red')
+            
+            # Save debug image
+            SCREENSHOTS_DIR.mkdir(parents=True, exist_ok=True)
+            debug_path = SCREENSHOTS_DIR / f"click_debug_{time.strftime('%H%M%S')}.png"
+            debug_img.save(str(debug_path))
+            debug_note = f"\n\n📸 Debug image saved: {debug_path}\n   Blue box = found label, Red crosshair = click target"
+        except Exception:
+            debug_note = ""
+        
+        # Execute click
+        result = os_mouse_click(click_x, click_y)
+        
+        return (f"✓ Found '{best['text']}' (conf {best['conf']}%) at screen position ({x},{y})\n"
+                f"✓ Label size: {w}x{h}px\n"
+                f"✓ Calculated click position: ({click_x},{click_y}) [+{offset_x}px offset]\n"
+                f"✓ {result}{debug_note}")
+        
+    except Exception as exc:
+        import traceback
+        return f"ERROR in click_input_field:\n{exc}\n\nStack trace:\n{traceback.format_exc()}\n\nFallback: Use mouse_click(x, y) with manual coordinates."
 
 
 def os_mouse_move(x: int, y: int) -> str:
@@ -3408,6 +3541,18 @@ FUNCTIONS = {
             "required": ["search_text"],
         },
     },
+    "click_input_field": {
+        "name": "click_input_field",
+        "description": "BEST FOR WEB FORMS: Find label text using OCR and click the input field next to it (default 50px right). Much more reliable than UI element detection for browser forms.",
+        "parameters": {
+            "type": "OBJECT",
+            "properties": {
+                "label_text": {"type": "STRING", "description": "Label text to find (e.g., 'Name', 'Father', 'Mobile'). Partial text works."},
+                "offset_x": {"type": "INTEGER", "description": "Pixels right from end of label text (default: 50px, increase to 100-150 if field is further)."},
+            },
+            "required": ["label_text"],
+        },
+    },
 }
 
 
@@ -3531,6 +3676,10 @@ def execute_tool(name: str, args: Dict[str, Any], cwd: Path, tavily_accounts: Op
     if name == "find_text_on_screen":
         search_text = str(args.get("search_text", ""))
         return os_find_text_on_screen(search_text)
+    if name == "click_input_field":
+        label_text = str(args.get("label_text", ""))
+        offset_x = int(args.get("offset_x", 50))
+        return os_click_input_field(label_text, offset_x)
     if name == "mouse_move":
         x = int(args.get("x", 0))
         y = int(args.get("y", 0))

@@ -174,6 +174,12 @@
     "description": "Find text on screen using OCR and return its coordinates. Requires pytesseract and Tesseract-OCR to be installed. Useful for clicking text that isn't detected as a UI element."
   },
   {
+    "name": "click_input_field",
+    "category": "OS & GUI Automation",
+    "rating": "BEST for Web Forms",
+    "description": "Find a label text via OCR and click the input field next to it (default 50px right). Perfect for browser-based forms. Much simpler and more accurate than UI element detection for web forms."
+  },
+  {
     "name": "mouse_move",
     "category": "OS & GUI Automation",
     "rating": "Safe",
