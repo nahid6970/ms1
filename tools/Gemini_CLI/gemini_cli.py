@@ -112,15 +112,25 @@ DEFAULT_SYSTEM = (
     "Always double-check your changes using verify_file_content or read_file after making modifications to confirm they were actually applied. "
     "AUTOSAVE MEMORY & USER BEHAVIOR: Memory tools are active. You MUST immediately call `save_memory` whenever the user shares personal facts or preferences. "
     f"CREATING SKILLS: When the user asks to create or add a skill, ALWAYS use write_file to save a markdown file into `{SKILLS_DIR.as_posix()}/<skill_name>.md` so it is loaded by /skill. DO NOT call save_memory for skills! "
-    "OS & GUI AUTOMATION RULES (ENHANCED WORKFLOW): When asked to control the computer, mouse, or keyboard: "
-    "1. ALWAYS call `take_screenshot(annotate=true)` first to capture an annotated screenshot with numbered UI elements. "
-    "2. The screenshot will show clickable UI elements with green boxes and numbered labels [1], [2], etc. "
-    "3. To click an element, use `mouse_click_element(element_id=N)` where N is the number shown on the screenshot. "
-    "4. Alternative: Use `mouse_click_element(search_text='Button Name')` to find and click by text search. "
-    "5. For text not detected as UI elements, use `find_text_on_screen(search_text='text')` to get OCR-based coordinates. "
-    "6. If element detection fails or for precise control, fall back to manual coordinates with `mouse_click(x, y)`. "
-    "7. BEFORE TYPING: Always click the target text field/input box first to ensure it's focused, then use `keyboard_type(text='...')`. "
-    "8. Take another screenshot after each action to verify success before proceeding."
+    "BROWSER AUTOMATION (MANDATORY FOR WEB FORMS): "
+    "CRITICAL: When user says 'agent-browser open' or asks to fill web forms, DO NOT run shell commands! Use the Python tool functions instead! "
+    "1. ALWAYS start with: check_agent_browser() tool (NOT shell command). "
+    "2. If available, use: browser_open(url) → browser_inspect_form() OR browser_snapshot() → browser_type()/browser_click()/browser_select() tools (NOT shell commands!). "
+    "3. Browser automation tools provide direct DOM access - MUCH more reliable than screenshots or running agent-browser as shell command. "
+    "4. When filling forms, call browser_inspect_form() to get field selectors, OR browser_snapshot() to get accessibility refs (@e1234). "
+    "5. IMPORTANT: If a form doesn't have name/id attributes, use browser_snapshot() to get @ref values (like @e2339), then use those as selectors: browser_type('@e2339', 'text'). "
+    "6. When a selector fails, call browser_snapshot() to get accessibility tree with @refs, or browser_inspect_form() for HTML attributes. "
+    "7. NEVER: run 'agent-browser' as shell command, fall back to screenshots, or use mouse_click for web forms when browser tools work. "
+    "6. Example workflow: check_agent_browser() → browser_open('https://example.com') → browser_snapshot() → browser_type('input[name=\"email\"]', 'user@email.com') → browser_click('#submit'). "
+    "7. Screenshot automation is ONLY for desktop apps (not browsers). "
+    "8. If user prompt contains 'agent-browser open <url>', interpret as: call browser_open(url) tool, NOT run_shell_command! "
+    "OS & GUI AUTOMATION (FALLBACK FOR DESKTOP APPS): When agent-browser is NOT available or task is not web-based: "
+    "1. Call `take_screenshot(annotate=true)` to capture annotated screenshot with numbered UI elements. "
+    "2. Use `mouse_click_element(element_id=N)` for detected elements or `mouse_click_element(search_text='...')` for text search. "
+    "3. For undetected elements, use `find_text_on_screen(search_text='...')` for OCR coordinates. "
+    "4. For precise control, use manual coordinates with `mouse_click(x, y)`. "
+    "5. BEFORE TYPING: Click the target field first to focus it, then use `keyboard_type(text='...')`. "
+    "6. Take screenshot after each action to verify success."
 )
 
 try:
@@ -2545,6 +2555,330 @@ def os_mouse_scroll(amount: int) -> str:
         return f"Error scrolling mouse: {exc}"
 
 
+def check_agent_browser() -> str:
+    """Check if agent-browser command is available on the system."""
+    try:
+        import subprocess
+        result = subprocess.run(
+            "agent-browser --help",
+            capture_output=True,
+            text=True,
+            timeout=5,
+            shell=True
+        )
+        if result.returncode == 0:
+            return "[OK] agent-browser is AVAILABLE. Use browser automation tools (browser_open, browser_click, browser_type) for web forms instead of screenshots."
+        else:
+            return "[ERROR] agent-browser command found but returned error. Install or configure agent-browser."
+    except FileNotFoundError:
+        return "[NOT FOUND] agent-browser NOT FOUND. Install agent-browser for web automation, or use screenshot-based automation as fallback."
+    except subprocess.TimeoutExpired:
+        return "[WARN] agent-browser check timed out."
+    except Exception as exc:
+        return f"[WARN] Error checking agent-browser: {exc}"
+
+
+def browser_open(url: str, headed: bool = True) -> str:
+    """Open URL in agent-browser controlled browser instance."""
+    try:
+        import subprocess
+        mode = "--headed" if headed else "--headless"
+        cmd = f'agent-browser open {mode} "{url}"'
+        result = subprocess.run(
+            cmd,
+            capture_output=True,
+            text=True,
+            timeout=30,
+            shell=True
+        )
+        if result.returncode == 0:
+            return f"[OK] Opened {url} in agent-browser ({'visible' if headed else 'headless'} mode).\nOutput: {result.stdout.strip()}"
+        else:
+            return f"[ERROR] Error opening browser:\n{result.stderr.strip()}"
+    except Exception as exc:
+        return f"[ERROR] {exc}\n\nFallback: Use screenshot-based automation instead."
+
+
+def browser_click(selector: str) -> str:
+    """Click element by CSS selector in agent-browser."""
+    try:
+        import subprocess
+        cmd = f'agent-browser click "{selector}"'
+        result = subprocess.run(
+            cmd,
+            capture_output=True,
+            text=True,
+            timeout=10,
+            shell=True
+        )
+        if result.returncode == 0:
+            return f"[OK] Clicked element: {selector}\nOutput: {result.stdout.strip()}"
+        else:
+            return f"[ERROR] Error clicking {selector}:\n{result.stderr.strip()}"
+    except Exception as exc:
+        return f"[ERROR] {exc}"
+
+
+def browser_type(selector: str, text: str) -> str:
+    """Type text into element by CSS selector in agent-browser."""
+    try:
+        import subprocess
+        # Escape double quotes in text for shell command
+        escaped_text = text.replace('"', '\\"')
+        cmd = f'agent-browser type "{selector}" "{escaped_text}"'
+        result = subprocess.run(
+            cmd,
+            capture_output=True,
+            text=True,
+            timeout=10,
+            shell=True
+        )
+        if result.returncode == 0:
+            return f"[OK] Typed into {selector}: \"{text[:50]}{'...' if len(text) > 50 else ''}\"\nOutput: {result.stdout.strip()}"
+        else:
+            return f"[ERROR] Error typing into {selector}:\n{result.stderr.strip()}"
+    except Exception as exc:
+        return f"[ERROR] {exc}"
+
+
+def browser_select(selector: str, value: str) -> str:
+    """Select option from dropdown by CSS selector in agent-browser."""
+    try:
+        import subprocess
+        cmd = f'agent-browser select "{selector}" "{value}"'
+        result = subprocess.run(
+            cmd,
+            capture_output=True,
+            text=True,
+            timeout=10,
+            shell=True
+        )
+        if result.returncode == 0:
+            return f"[OK] Selected '{value}' in dropdown: {selector}\nOutput: {result.stdout.strip()}"
+        else:
+            return f"[ERROR] Error selecting option in {selector}:\n{result.stderr.strip()}"
+    except Exception as exc:
+        return f"[ERROR] {exc}"
+
+
+def browser_get_text(selector: str) -> str:
+    """Get text content of element by CSS selector in agent-browser."""
+    try:
+        import subprocess
+        cmd = f'agent-browser get-text "{selector}"'
+        result = subprocess.run(
+            cmd,
+            capture_output=True,
+            text=True,
+            timeout=10,
+            shell=True
+        )
+        if result.returncode == 0:
+            return f"Text from {selector}:\n{result.stdout.strip()}"
+        else:
+            return f"[ERROR] Error getting text from {selector}:\n{result.stderr.strip()}"
+    except Exception as exc:
+        return f"[ERROR] {exc}"
+
+
+def browser_wait(selector: str, timeout: int = 10) -> str:
+    """Wait for element to appear by CSS selector in agent-browser."""
+    try:
+        import subprocess
+        cmd = f'agent-browser wait "{selector}" {timeout}'
+        result = subprocess.run(
+            cmd,
+            capture_output=True,
+            text=True,
+            timeout=timeout + 5,
+            shell=True
+        )
+        if result.returncode == 0:
+            return f"[OK] Element appeared: {selector}"
+        else:
+            return f"[TIMEOUT] Timeout waiting for {selector}"
+    except Exception as exc:
+        return f"[ERROR] {exc}"
+
+
+def browser_snapshot() -> str:
+    """Get HTML snapshot of current page from agent-browser for debugging selectors."""
+    try:
+        import subprocess
+        result = subprocess.run(
+            "agent-browser snapshot",
+            capture_output=True,
+            timeout=10,
+            shell=True
+        )
+        if result.returncode == 0:
+            # Handle encoding properly for Unicode content
+            try:
+                html = result.stdout.decode('utf-8', errors='replace')
+            except (UnicodeDecodeError, AttributeError):
+                try:
+                    html = result.stdout.decode('latin-1', errors='replace')
+                except:
+                    html = str(result.stdout)
+            
+            html = html.strip()
+            
+            # Truncate if too long, focus on form elements
+            if len(html) > 10000:
+                # Try to extract just form/input elements
+                lines = html.split('\n')
+                form_lines = [line for line in lines if any(tag in line.lower() for tag in ['<input', '<select', '<textarea', '<button', '<form', 'name=', 'id='])]
+                if form_lines:
+                    return f"[SNAPSHOT] Page snapshot (form elements only):\n" + '\n'.join(form_lines[:200])
+                else:
+                    return f"[SNAPSHOT] Page snapshot (truncated):\n{html[:10000]}\n\n... (truncated)"
+            return f"[SNAPSHOT] Page snapshot:\n{html}"
+        else:
+            try:
+                stderr = result.stderr.decode('utf-8', errors='replace') if hasattr(result.stderr, 'decode') else str(result.stderr)
+            except:
+                stderr = "Unknown error"
+            return f"[ERROR] Error getting snapshot:\n{stderr}"
+    except Exception as exc:
+        return f"[ERROR] {exc}"
+
+
+
+def browser_inspect_form() -> str:
+    """
+    Inspect all form fields on the current page via agent-browser.
+    Returns structured data with field names, IDs, types, labels, and placeholders.
+    Use this BEFORE filling forms to get correct selectors.
+    """
+    try:
+        import subprocess
+        import re
+        from html.parser import HTMLParser
+        
+        # Get actual HTML (not accessibility tree) using agent-browser
+        result = subprocess.run(
+            "agent-browser get html body",
+            capture_output=True,
+            timeout=10,
+            shell=True
+        )
+        
+        if result.returncode != 0:
+            return "[ERROR] Could not get page HTML. Make sure agent-browser has a page open."
+        
+        # Decode with error handling for special characters
+        try:
+            html = result.stdout.decode('utf-8', errors='replace')
+        except:
+            html = result.stdout.decode('latin-1', errors='replace')
+        
+        if not html or len(html) < 10:
+            return "[ERROR] Empty HTML received from agent-browser."
+        
+        # Parse HTML to extract form fields
+        class FormFieldParser(HTMLParser):
+            def __init__(self):
+                super().__init__()
+                self.fields = []
+                self.current_label = None
+                self.label_for = None
+                self.in_label = False
+                
+            def handle_starttag(self, tag, attrs):
+                attrs_dict = dict(attrs)
+                
+                if tag == 'label':
+                    self.in_label = True
+                    self.label_for = attrs_dict.get('for')
+                    self.current_label = ''
+                    
+                elif tag in ['input', 'select', 'textarea']:
+                    field = {
+                        'tag': tag,
+                        'name': attrs_dict.get('name', ''),
+                        'id': attrs_dict.get('id', ''),
+                        'type': attrs_dict.get('type', 'text' if tag == 'input' else tag),
+                        'placeholder': attrs_dict.get('placeholder', ''),
+                        'required': 'required' in attrs_dict,
+                        'label': '',
+                        'class': attrs_dict.get('class', ''),
+                    }
+                    
+                    # Match label if IDs match
+                    if field['id'] and field['id'] == self.label_for and self.current_label:
+                        field['label'] = self.current_label.strip()
+                    
+                    # Build selector preferences
+                    selectors = []
+                    if field['name']:
+                        selectors.append(f"[name=\"{field['name']}\"]")
+                    if field['id']:
+                        selectors.append(f"#{field['id']}")
+                    if field['type'] and field['type'] not in ['text', 'submit', 'button']:
+                        selectors.append(f"[type=\"{field['type']}\"]")
+                    if field['placeholder']:
+                        selectors.append(f"[placeholder=\"{field['placeholder']}\"]")
+                    
+                    field['selectors'] = selectors
+                    
+                    # Only include fields with name or id
+                    if field['name'] or field['id']:
+                        self.fields.append(field)
+                        
+            def handle_data(self, data):
+                if self.in_label:
+                    self.current_label += data
+                    
+            def handle_endtag(self, tag):
+                if tag == 'label':
+                    self.in_label = False
+        
+        # Parse the HTML
+        parser = FormFieldParser()
+        try:
+            parser.feed(html)
+        except Exception as parse_err:
+            return f"[ERROR] Failed to parse HTML: {parse_err}\n\nTry browser_snapshot() to see accessibility tree."
+        
+        if not parser.fields:
+            return "[WARN] No form fields found with name or id attributes. The form may use dynamic IDs or accessibility refs. Use browser_snapshot() to see the accessibility tree."
+        
+        # Format output nicely
+        output_lines = [f"[FORM INSPECTION] Found {len(parser.fields)} form fields:\n"]
+        
+        for i, field in enumerate(parser.fields, 1):
+            if field.get('label'):
+                output_lines.append(f"{i}. Label: {field['label']}")
+            else:
+                output_lines.append(f"{i}. {field['tag'].upper()} field")
+                
+            if field.get('name'):
+                output_lines.append(f"   name=\"{field['name']}\"")
+            if field.get('id'):
+                output_lines.append(f"   id=\"{field['id']}\"")
+            if field.get('type'):
+                output_lines.append(f"   type=\"{field['type']}\"")
+            if field.get('placeholder'):
+                output_lines.append(f"   placeholder=\"{field['placeholder']}\"")
+            if field.get('class'):
+                output_lines.append(f"   class=\"{field['class']}\"")
+            if field.get('required'):
+                output_lines.append(f"   [REQUIRED]")
+            
+            if field['selectors']:
+                output_lines.append(f"   ✓ Best selector: {field['selectors'][0]}")
+            else:
+                output_lines.append(f"   ⚠ No good selector available")
+            output_lines.append("")
+        
+        return "\n".join(output_lines)
+        
+    except subprocess.TimeoutExpired:
+        return "[ERROR] Timeout getting page HTML. Browser may be unresponsive."
+    except Exception as exc:
+        return f"[ERROR] {exc}\n\nFallback: Use browser_snapshot() to see accessibility tree and use @ref selectors."
+
+
 def search_tavily(query: str, tavily_accounts: Dict[str, str], max_results: int = 5) -> str:
     if not query.strip():
         return "Error: query is required."
@@ -3101,6 +3435,20 @@ def get_system_info(cwd: Path) -> str:
 def run_shell_command(command: str, cwd: Path) -> str:
     if not command.strip():
         return "Error: no command provided."
+    
+    # Intercept agent-browser commands and redirect to proper tools
+    cmd_lower = command.strip().lower()
+    if cmd_lower.startswith("agent-browser"):
+        return ("[REDIRECT] Do NOT run agent-browser as shell command! "
+                "Use browser automation tools instead:\n"
+                "1. check_agent_browser() - check if available\n"
+                "2. browser_open(url) - open URL\n"
+                "3. browser_snapshot() - inspect page HTML\n"
+                "4. browser_type(selector, text) - fill input field\n"
+                "5. browser_click(selector) - click element\n"
+                "6. browser_select(selector, value) - select dropdown option\n"
+                "These tools provide better error handling and DOM access than raw shell commands.")
+    
     try:
         result = subprocess.run(
             command,
@@ -3122,6 +3470,20 @@ def run_shell_command(command: str, cwd: Path) -> str:
 def run_powershell_command(command: str, cwd: Path, timeout_seconds: int = 60) -> str:
     if not command.strip():
         return "Error: no command provided."
+    
+    # Intercept agent-browser commands and redirect to proper tools
+    cmd_lower = command.strip().lower()
+    if "agent-browser" in cmd_lower:
+        return ("[REDIRECT] Do NOT run agent-browser as PowerShell command! "
+                "Use browser automation tools instead:\n"
+                "1. check_agent_browser() - check if available\n"
+                "2. browser_open(url) - open URL\n"
+                "3. browser_snapshot() - inspect page HTML\n"
+                "4. browser_type(selector, text) - fill input field\n"
+                "5. browser_click(selector) - click element\n"
+                "6. browser_select(selector, value) - select dropdown option\n"
+                "These tools provide better error handling and DOM access.")
+    
     timeout_seconds = max(1, min(int(timeout_seconds or 60), 300))
     try:
         result = subprocess.run(
@@ -3553,6 +3915,91 @@ FUNCTIONS = {
             "required": ["label_text"],
         },
     },
+    "check_agent_browser": {
+        "name": "check_agent_browser",
+        "description": "Check if agent-browser is available for web browser automation. If available, USE browser tools instead of screenshots for web forms!",
+        "parameters": {"type": "OBJECT", "properties": {}}
+    },
+    "browser_open": {
+        "name": "browser_open",
+        "description": "Open URL in agent-browser controlled browser. PREFERRED METHOD for web forms - much better than screenshots!",
+        "parameters": {
+            "type": "OBJECT",
+            "properties": {
+                "url": {"type": "STRING", "description": "URL to open"},
+                "headed": {"type": "BOOLEAN", "description": "Show browser window (default: true)"}
+            },
+            "required": ["url"]
+        }
+    },
+    "browser_click": {
+        "name": "browser_click",
+        "description": "Click element in agent-browser by CSS selector. Examples: 'input[name=\"email\"]', '#submit-button', '.login-btn'",
+        "parameters": {
+            "type": "OBJECT",
+            "properties": {
+                "selector": {"type": "STRING", "description": "CSS selector for element"}
+            },
+            "required": ["selector"]
+        }
+    },
+    "browser_type": {
+        "name": "browser_type",
+        "description": "Type text into input field in agent-browser by CSS selector",
+        "parameters": {
+            "type": "OBJECT",
+            "properties": {
+                "selector": {"type": "STRING", "description": "CSS selector for input field"},
+                "text": {"type": "STRING", "description": "Text to type"}
+            },
+            "required": ["selector", "text"]
+        }
+    },
+    "browser_select": {
+        "name": "browser_select",
+        "description": "Select option from dropdown in agent-browser by CSS selector",
+        "parameters": {
+            "type": "OBJECT",
+            "properties": {
+                "selector": {"type": "STRING", "description": "CSS selector for select element"},
+                "value": {"type": "STRING", "description": "Option value or visible text to select"}
+            },
+            "required": ["selector", "value"]
+        }
+    },
+    "browser_get_text": {
+        "name": "browser_get_text",
+        "description": "Get text content from element in agent-browser by CSS selector",
+        "parameters": {
+            "type": "OBJECT",
+            "properties": {
+                "selector": {"type": "STRING", "description": "CSS selector for element"}
+            },
+            "required": ["selector"]
+        }
+    },
+    "browser_wait": {
+        "name": "browser_wait",
+        "description": "Wait for element to appear in agent-browser by CSS selector",
+        "parameters": {
+            "type": "OBJECT",
+            "properties": {
+                "selector": {"type": "STRING", "description": "CSS selector to wait for"},
+                "timeout": {"type": "INTEGER", "description": "Seconds to wait (default: 10)"}
+            },
+            "required": ["selector"]
+        }
+    },
+    "browser_snapshot": {
+        "name": "browser_snapshot",
+        "description": "Get HTML snapshot of current page in agent-browser. Use this to inspect page structure and find correct CSS selectors when other browser commands fail.",
+        "parameters": {"type": "OBJECT", "properties": {}}
+    },
+    "browser_inspect_form": {
+        "name": "browser_inspect_form",
+        "description": "Inspect ALL form fields on current page via agent-browser and return structured data: field names, IDs, types, labels, placeholders, and best selectors. ALWAYS call this BEFORE filling forms to discover correct field selectors! This is T3-Code's approach: inspect first, then fill.",
+        "parameters": {"type": "OBJECT", "properties": {}}
+    },
 }
 
 
@@ -3680,6 +4127,34 @@ def execute_tool(name: str, args: Dict[str, Any], cwd: Path, tavily_accounts: Op
         label_text = str(args.get("label_text", ""))
         offset_x = int(args.get("offset_x", 50))
         return os_click_input_field(label_text, offset_x)
+    if name == "check_agent_browser":
+        return check_agent_browser()
+    if name == "browser_open":
+        url = str(args.get("url", ""))
+        headed = bool(args.get("headed", True))
+        return browser_open(url, headed)
+    if name == "browser_click":
+        selector = str(args.get("selector", ""))
+        return browser_click(selector)
+    if name == "browser_type":
+        selector = str(args.get("selector", ""))
+        text = str(args.get("text", ""))
+        return browser_type(selector, text)
+    if name == "browser_select":
+        selector = str(args.get("selector", ""))
+        value = str(args.get("value", ""))
+        return browser_select(selector, value)
+    if name == "browser_get_text":
+        selector = str(args.get("selector", ""))
+        return browser_get_text(selector)
+    if name == "browser_wait":
+        selector = str(args.get("selector", ""))
+        timeout = int(args.get("timeout", 10))
+        return browser_wait(selector, timeout)
+    if name == "browser_snapshot":
+        return browser_snapshot()
+    if name == "browser_inspect_form":
+        return browser_inspect_form()
     if name == "mouse_move":
         x = int(args.get("x", 0))
         y = int(args.get("y", 0))

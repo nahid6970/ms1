@@ -208,5 +208,59 @@
     "category": "OS & GUI Automation",
     "rating": "Safe",
     "description": "Scroll the mouse wheel up (positive) or down (negative) by the given number of notches."
+  },
+  {
+    "name": "check_agent_browser",
+    "category": "Browser Automation",
+    "rating": "Essential (Check First)",
+    "description": "Check if agent-browser is available. ALWAYS call this FIRST when working with web pages or forms. If available, use browser tools instead of screenshots!"
+  },
+  {
+    "name": "browser_open",
+    "category": "Browser Automation",
+    "rating": "Best (Web Forms)",
+    "description": "Open URL in agent-browser controlled browser. MUCH BETTER than screenshots for web forms - provides direct DOM access and reliable element interaction."
+  },
+  {
+    "name": "browser_get_text",
+    "category": "Browser Automation",
+    "rating": "Good (Content Reading)",
+    "description": "Get text content from element by CSS selector. Useful for verification."
+  },
+  {
+    "name": "browser_wait",
+    "category": "Browser Automation",
+    "rating": "Good (Synchronization)",
+    "description": "Wait for element to appear. Useful for dynamic content."
+  },
+  {
+    "name": "browser_snapshot",
+    "category": "Browser Automation",
+    "rating": "Best (DOM Inspection)",
+    "description": "Get accessibility tree snapshot of current page with @ref values. Shows interactive elements with refs like @e2339 that can be used as selectors when elements don't have name/id attributes. Use when browser_inspect_form finds no fields."
+  },
+  {
+    "name": "browser_inspect_form",
+    "category": "Browser Automation",
+    "rating": "ESSENTIAL (Form Discovery)",
+    "description": "Inspect ALL form fields on current page and return structured data: field names, IDs, types, labels, placeholders, and best selectors. Call this BEFORE filling forms to get correct field selectors. If it finds no fields, use browser_snapshot() to get @ref values instead."
+  },
+  {
+    "name": "browser_type",
+    "category": "Browser Automation",
+    "rating": "Best (Form Input)",
+    "description": "Type text into input field by CSS selector OR @ref from browser_snapshot(). Examples: browser_type('[name=\"email\"]', 'test@example.com') OR browser_type('@e2339', 'text'). Automatically focuses the field."
+  },
+  {
+    "name": "browser_click",
+    "category": "Browser Automation",
+    "rating": "Best (Reliable Clicking)",
+    "description": "Click element by CSS selector OR @ref from browser_snapshot(). Examples: browser_click('#submit-btn') OR browser_click('@e1234'). Much more reliable than pixel coordinates."
+  },
+  {
+    "name": "browser_select",
+    "category": "Browser Automation",
+    "rating": "Best (Dropdowns)",
+    "description": "Select dropdown option by CSS selector OR @ref from browser_snapshot(). Examples: browser_select('[name=\"country\"]', 'USA') OR browser_select('@e5678', 'Male'). Works with all HTML select elements."
   }
 ]
