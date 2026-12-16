@@ -5465,7 +5465,7 @@ kiro-cli whoami --format json</code></pre>
                     Commit
                 </button>
                 </div>
-                <div id="git-status-msg" style="font-size: 0.78rem; color: var(--text-secondary); height: 20px; line-height: 20px; text-align: center;"></div>
+                <div id="git-status-msg" role="status" aria-live="polite" style="font-size:0.78rem;color:var(--text-secondary);min-height:20px;line-height:1.45;text-align:center;overflow-wrap:anywhere;"></div>
             </div>
         </div>
     </div>
@@ -24578,8 +24578,7 @@ Always wrap your **entire response** in a single markdown code block.`;
                 const data = await res.json();
 
                 if (!res.ok || data.error) {
-                    statusEl.style.color = '#ef4444';
-                    statusEl.innerText = data.error || 'Operation failed.';
+                    showGitCommitError(data.error || 'Operation failed.');
                     btn.disabled = false;
                     btn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="4"/><line x1="1.05" y1="12" x2="7" y2="12"/><line x1="17.01" y1="12" x2="22.96" y2="12"/></svg> Commit`;
                     return;
@@ -24603,10 +24602,31 @@ Always wrap your **entire response** in a single markdown code block.`;
                 updateStatsMonitor();
                 refreshPastCommits();
             } catch (e) {
-                statusEl.style.color = '#ef4444';
-                statusEl.innerText = 'Connection error.';
+                showGitCommitError(`Connection error: ${e?.message || e || 'Could not reach the server.'}`);
                 btn.disabled = false;
                 btn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="4"/><line x1="1.05" y1="12" x2="7" y2="12"/><line x1="17.01" y1="12" x2="22.96" y2="12"/></svg> Commit`;
+            }
+        }
+
+        function showGitCommitError(errorText) {
+            const statusEl = document.getElementById('git-status-msg');
+            if (!statusEl) return;
+            const fullError = String(errorText || 'Unknown error');
+            const summary = fullError.split(/\r?\n/, 1)[0].trim() || 'The Git operation failed.';
+            statusEl.style.cssText = 'margin-top:10px;padding:10px 12px;text-align:left;background:rgba(239,68,68,.08);border:1px solid rgba(239,68,68,.32);border-radius:8px;color:#fca5a5;font-size:.78rem;line-height:1.45;overflow-wrap:anywhere;';
+            statusEl.innerHTML = `<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;"><span style="font-weight:600;color:#f87171;">⚠ Error occurred</span><button type="button" onclick="copyGitCommitError()" style="flex-shrink:0;padding:4px 9px;border:1px solid rgba(248,113,113,.4);border-radius:5px;background:rgba(239,68,68,.12);color:#fecaca;cursor:pointer;font:inherit;font-size:.72rem;">Copy error</button></div><div title="${escapeHtml(fullError)}" style="margin-top:5px;max-height:66px;overflow:auto;white-space:pre-wrap;color:#fca5a5;">${escapeHtml(summary)}</div>`;
+            statusEl.dataset.fullError = fullError;
+        }
+
+        async function copyGitCommitError() {
+            const statusEl = document.getElementById('git-status-msg');
+            const button = statusEl?.querySelector('button');
+            if (!statusEl?.dataset.fullError) return;
+            try {
+                await navigator.clipboard.writeText(statusEl.dataset.fullError);
+                if (button) { button.textContent = 'Copied'; setTimeout(() => { if (button.isConnected) button.textContent = 'Copy error'; }, 1400); }
+            } catch (error) {
+                if (button) button.textContent = 'Copy failed';
             }
         }
 
