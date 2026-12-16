@@ -4773,7 +4773,14 @@ def api_agent_session_delete():
         try:
             for path in files_to_delete:
                 if os.path.isfile(path):
-                    os.remove(path)
+                    for attempt in range(5):
+                        try:
+                            os.remove(path)
+                            break
+                        except OSError as exc:
+                            if getattr(exc, 'winerror', None) not in {32, 33} or attempt == 4:
+                                raise
+                            time.sleep(0.2 * (2 ** attempt))
             if os.path.isdir(brain_dir):
                 def retry_readonly_delete(function, path, _exc_info):
                     os.chmod(path, stat.S_IWRITE)
@@ -4781,7 +4788,7 @@ def api_agent_session_delete():
 
                 shutil.rmtree(brain_dir, onerror=retry_readonly_delete)
         except OSError as exc:
-            return jsonify({'error': f'Could not delete the Antigravity conversation files. Close the AGY session and retry: {exc}'}), 409
+            return jsonify({'error': f'Could not delete the Antigravity conversation files. Windows reports that a file is still open by another process: {exc}'}), 409
         try:
             with sqlite3.connect(summary['dbPath'], timeout=2) as summary_db:
                 deleted = summary_db.execute(

@@ -8228,7 +8228,11 @@ kiro-cli whoami --format json</code></pre>
                     selectedAgentSessionKeys.delete(agentSessionSelectionKey(session));
                     agentSavedSessions = agentSavedSessions.filter(item => agentSessionSelectionKey(item) !== agentSessionSelectionKey(session));
                 } catch (error) {
-                    failures.push(`${agentNames[session.agent] || session.agent}: ${session.title || session.sessionId} (${String(error.message || error)})`);
+                    failures.push({
+                        agent: session.agent,
+                        title: session.title || session.sessionId,
+                        message: String(error.message || error),
+                    });
                 }
             }
             try {
@@ -8241,7 +8245,18 @@ kiro-cli whoami --format json</code></pre>
             const count = document.getElementById('agent-session-picker-count');
             if (count) count.textContent = `${agentSavedSessions.length} saved ${agentSavedSessions.length === 1 ? 'session' : 'sessions'} in this workspace`;
             filterAgentSessions();
-            if (failures.length) alert(`Some sessions could not be deleted:\n\n${failures.join('\n')}`);
+            if (failures.length) {
+                const deletedCount = sessions.length - failures.length;
+                const hasLockedAntigravity = failures.some(failure =>
+                    failure.agent === 'antigravity' && /WinError 32|WinError 33|still open by another process|being used by another process|close this antigravity conversation/i.test(failure.message)
+                );
+                const failedTitles = failures.slice(0, 8).map(failure => `${agentNames[failure.agent] || failure.agent}: ${failure.title}`);
+                const moreCount = failures.length - failedTitles.length;
+                const followUp = hasLockedAntigravity
+                    ? 'Windows reports that a conversation file is still open by another process. This does not necessarily mean AGY is active; wait for the file handle to be released, then retry the still-selected rows.'
+                    : 'The failed rows remain selected so you can retry them.';
+                alert(`Deleted ${deletedCount} of ${sessions.length} selected sessions. ${failures.length} could not be deleted.\n\n${followUp}\n\nFailed: ${failedTitles.join('; ')}${moreCount ? `; and ${moreCount} more` : ''}`);
+            }
         }
 
         function syncCodexLimitAutoRefreshSettings() {

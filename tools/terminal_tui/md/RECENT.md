@@ -5,6 +5,8 @@
 - Updated Codex sessions opened from the AGENT picker to use `--dangerously-bypass-approvals-and-sandbox`, matching the configured Codex resume command.
 - Documented the full-access resume flags used by Codex, Pi, Kiro, and Antigravity.
 - Added an explicit selection mode to the AGENT picker; row checkboxes stay hidden until enabled, with select-all-matching and confirmed bulk deletion.
+- Bulk-delete failures now show a concise count and failed session names; failed rows remain selected for retry.
+- Antigravity conversation database deletion retries transient Windows sharing violations and reports file locks without assuming AGY is active.
 
 ## [2024-12-15] - Codex Profile Management via Separate Script
 
