@@ -4852,6 +4852,15 @@ kiro-cli whoami --format json</code></pre>
             <div style="padding:10px 14px 8px;">
                 <input id="agent-session-search" type="search" placeholder="Search chats, folders, or session IDs…" autocomplete="off" oninput="filterAgentSessions()" style="width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #303030;border-radius:8px;background:#111;color:#f3f4f6;outline:none;font-size:.82rem;">
             </div>
+            <div style="padding:0 14px 8px;display:flex;align-items:center;gap:10px;">
+                <button id="agent-session-selection-mode-toggle" type="button" onclick="toggleAgentSessionSelectionMode()" style="padding:6px 10px;border:1px solid #333;border-radius:6px;background:#111;color:#c4c4c4;font-size:.72rem;cursor:pointer;">Select</button>
+                <label id="agent-session-select-all-label" style="display:none;align-items:center;gap:7px;color:#c4c4c4;font-size:.73rem;cursor:pointer;">
+                    <input id="agent-session-select-all" type="checkbox" onchange="toggleAllVisibleAgentSessions(this.checked)" style="accent-color:#a78bfa;">
+                    Select all matching
+                </label>
+                <span id="agent-session-selection-count" aria-live="polite" style="display:none;flex:1;color:#888;font-size:.68rem;">0 selected</span>
+                <button id="agent-session-delete-selected" type="button" onclick="deleteSelectedAgentSessions()" disabled style="display:none;padding:6px 10px;border:1px solid rgba(248,113,113,.28);border-radius:6px;background:rgba(127,29,29,.12);color:#f87171;font-size:.72rem;font-weight:600;cursor:pointer;opacity:.5;">Delete selected</button>
+            </div>
             <div id="agent-session-list" role="listbox" aria-label="Saved AI agent sessions" style="flex:1;min-height:0;overflow-y:auto;padding:2px 10px 12px;display:flex;flex-direction:column;gap:4px;"></div>
             <div style="padding:9px 15px;border-top:1px solid rgba(255,255,255,.08);color:#777;font-size:.67rem;">Select a chat to resume it in a new terminal tab.</div>
         </div>
@@ -7409,6 +7418,8 @@ kiro-cli whoami --format json</code></pre>
         }
 
         let agentSavedSessions = [];
+        let selectedAgentSessionKeys = new Set();
+        let agentSessionSelectionMode = false;
         let codexLimitsAutoRefreshIntervalId = null;
         let codexUsageAccounts = [];
         let codexDefaultHome = '';
@@ -8111,6 +8122,8 @@ kiro-cli whoami --format json</code></pre>
             modal.classList.add('show');
             document.getElementById('agent-session-picker-btn')?.setAttribute('aria-expanded', 'true');
             input.value = '';
+            selectedAgentSessionKeys.clear();
+            agentSessionSelectionMode = false;
             title.textContent = `Continue a chat in ${activeProject}`;
             count.textContent = 'Loading saved sessions…';
             list.innerHTML = '<div style="padding:24px 12px;text-align:center;color:#888;font-size:.8rem;">Loading agent sessions…</div>';
@@ -8132,6 +8145,103 @@ kiro-cli whoami --format json</code></pre>
         function closeAgentSessionPicker() {
             document.getElementById('agent-session-picker-modal')?.classList.remove('show');
             document.getElementById('agent-session-picker-btn')?.setAttribute('aria-expanded', 'false');
+        }
+
+        function toggleAgentSessionSelectionMode() {
+            agentSessionSelectionMode = !agentSessionSelectionMode;
+            if (!agentSessionSelectionMode) selectedAgentSessionKeys.clear();
+            const toggle = document.getElementById('agent-session-selection-mode-toggle');
+            const selectAllLabel = document.getElementById('agent-session-select-all-label');
+            const selectionCount = document.getElementById('agent-session-selection-count');
+            const deleteButton = document.getElementById('agent-session-delete-selected');
+            if (toggle) toggle.textContent = agentSessionSelectionMode ? 'Done' : 'Select';
+            if (selectAllLabel) selectAllLabel.style.display = agentSessionSelectionMode ? 'flex' : 'none';
+            if (selectionCount) selectionCount.style.display = agentSessionSelectionMode ? 'inline' : 'none';
+            if (deleteButton) deleteButton.style.display = agentSessionSelectionMode ? 'inline-block' : 'none';
+            filterAgentSessions();
+        }
+
+        function agentSessionSelectionKey(session) {
+            return JSON.stringify([session.agent, session.sessionId, session.sessionPath || '']);
+        }
+
+        function updateAgentSessionSelectionControls(visibleSessions = null) {
+            const selectedCount = selectedAgentSessionKeys.size;
+            const count = document.getElementById('agent-session-selection-count');
+            const deleteButton = document.getElementById('agent-session-delete-selected');
+            const selectAll = document.getElementById('agent-session-select-all');
+            if (count) count.textContent = `${selectedCount} selected`;
+            if (deleteButton) {
+                deleteButton.disabled = selectedCount === 0;
+                deleteButton.style.opacity = selectedCount ? '1' : '.5';
+                deleteButton.textContent = selectedCount ? `Delete selected (${selectedCount})` : 'Delete selected';
+            }
+            if (selectAll) {
+                const eligible = (visibleSessions || []).filter(session => !session.isReadOnlySession || session.agent === 'antigravity');
+                const selectedVisible = eligible.filter(session => selectedAgentSessionKeys.has(agentSessionSelectionKey(session))).length;
+                selectAll.checked = eligible.length > 0 && selectedVisible === eligible.length;
+                selectAll.indeterminate = selectedVisible > 0 && selectedVisible < eligible.length;
+                selectAll.disabled = eligible.length === 0;
+            }
+        }
+
+        function toggleAgentSessionSelection(session, selected) {
+            const key = agentSessionSelectionKey(session);
+            if (selected) selectedAgentSessionKeys.add(key);
+            else selectedAgentSessionKeys.delete(key);
+            filterAgentSessions();
+        }
+
+        function toggleAllVisibleAgentSessions(selected) {
+            const query = (document.getElementById('agent-session-search')?.value || '').trim().toLowerCase();
+            const visible = agentSavedSessions.filter(session =>
+                `${session.agent} ${session.originAgent || ''} ${session.activeAgent || ''} ${session.codexAccountName || ''} ${session.kiroAccountName || ''} ${session.title} ${session.cwd} ${session.sessionId}`.toLowerCase().includes(query)
+            ).filter(session => !session.isReadOnlySession || session.agent === 'antigravity');
+            visible.forEach(session => {
+                const key = agentSessionSelectionKey(session);
+                if (selected) selectedAgentSessionKeys.add(key);
+                else selectedAgentSessionKeys.delete(key);
+            });
+            filterAgentSessions();
+        }
+
+        async function deleteSelectedAgentSessions() {
+            const sessions = agentSavedSessions.filter(session => selectedAgentSessionKeys.has(agentSessionSelectionKey(session)) && (!session.isReadOnlySession || session.agent === 'antigravity'));
+            if (!sessions.length) return;
+            const project = activeProject;
+            if (!project) return;
+            const agentNames = { codex: 'Codex', pi: 'Pi', kiro: 'Kiro CLI', antigravity: 'Antigravity CLI' };
+            if (!confirm(`Permanently delete ${sessions.length} selected saved ${sessions.length === 1 ? 'session' : 'sessions'}? This removes only the selected agent sessions; other agent sessions in linked conversations remain. Close them in their agents first if they are still running. This cannot be undone.`)) return;
+
+            const deleteButton = document.getElementById('agent-session-delete-selected');
+            if (deleteButton) { deleteButton.disabled = true; deleteButton.textContent = 'Deleting…'; }
+            const failures = [];
+            for (const session of sessions) {
+                try {
+                    const response = await fetch('/api/agent/session', {
+                        method: 'DELETE',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ project, agent: session.agent, sessionId: session.sessionId, sessionPath: session.sessionPath }),
+                    });
+                    const data = await response.json();
+                    if (!response.ok) throw new Error(data.error || 'Delete failed');
+                    selectedAgentSessionKeys.delete(agentSessionSelectionKey(session));
+                    agentSavedSessions = agentSavedSessions.filter(item => agentSessionSelectionKey(item) !== agentSessionSelectionKey(session));
+                } catch (error) {
+                    failures.push(`${agentNames[session.agent] || session.agent}: ${session.title || session.sessionId} (${String(error.message || error)})`);
+                }
+            }
+            try {
+                const response = await fetch(`/api/agent/sessions?project=${encodeURIComponent(project)}`);
+                if (response.ok) {
+                    const data = await response.json();
+                    agentSavedSessions = data.sessions || agentSavedSessions;
+                }
+            } catch (_) {}
+            const count = document.getElementById('agent-session-picker-count');
+            if (count) count.textContent = `${agentSavedSessions.length} saved ${agentSavedSessions.length === 1 ? 'session' : 'sessions'} in this workspace`;
+            filterAgentSessions();
+            if (failures.length) alert(`Some sessions could not be deleted:\n\n${failures.join('\n')}`);
         }
 
         function syncCodexLimitAutoRefreshSettings() {
@@ -8793,6 +8903,7 @@ kiro-cli whoami --format json</code></pre>
             );
             if (!matches.length) {
                 list.innerHTML = `<div style="padding:26px 12px;text-align:center;color:#888;font-size:.8rem;">${agentSavedSessions.length ? 'No matching sessions.' : 'No saved agent sessions were found in this workspace.'}</div>`;
+                updateAgentSessionSelectionControls(matches);
                 return;
             }
             list.innerHTML = matches.map(session => {
@@ -8817,6 +8928,7 @@ kiro-cli whoami --format json</code></pre>
                 const canDeleteSession = !session.isReadOnlySession || session.agent === 'antigravity';
                 const sessionProfileId = session.agent === 'codex' ? session.codexAccountId : session.agent === 'kiro' ? session.kiroAccountId : '';
                 const sessionDomKey = `${session.agent}-${sessionProfileId || 'default'}-${session.sessionId}`.replace(/[^A-Za-z0-9_-]/g, '-');
+                const isSelected = selectedAgentSessionKeys.has(agentSessionSelectionKey(session));
                 const profileName = session.agent === 'codex' ? (session.codexAccountName || 'Default') : session.agent === 'kiro' ? (session.kiroAccountName || 'Default') : '';
                 const accountBadge = ['codex', 'kiro'].includes(session.agent)
                     ? `<span class="agent-session-account" data-testid="agent-session-account" title="${escapeHtml(agentName)} profile: ${escapeHtml(profileName)}" style="flex:none;display:inline-flex;align-items:center;padding:3px 7px;border:1px solid rgba(52,211,153,.24);border-radius:6px;background:rgba(16,185,129,.08);color:#6ee7b7;font-size:.65rem;font-weight:600;white-space:nowrap;">${escapeHtml(profileName)}</span>`
@@ -8826,6 +8938,7 @@ kiro-cli whoami --format json</code></pre>
                     ? `<span id="agent-session-trail-${escapeHtml(session.sessionId)}" class="agent-session-lineage" data-testid="agent-session-lineage" title="${escapeHtml(agentTrail.map(name => name === 'pi' ? 'Pi' : name === 'kiro' ? 'Kiro' : 'Codex').join(' → '))}" aria-label="Conversation agent history: ${escapeHtml(agentTrail.join(' to '))}" style="display:flex;align-items:center;justify-content:center;gap:4px;flex:1;min-width:0;overflow-x:auto;scrollbar-width:none;">${agentTrail.map((name, index) => `${index ? '<span aria-hidden="true" style="font-size:16px;line-height:1;color:#ddd;font-weight:700;flex:none;">›</span>' : ''}${agentSessionIconMarkup(name, 13, `trail-${session.sessionId}-${index}`)}`).join('')}</span>`
                     : '<span aria-hidden="true" class="agent-session-trail-spacer" style="flex:1;min-width:0;"></span>';
                 return `<div id="agent-session-${escapeHtml(sessionDomKey)}" class="agent-session-row" data-testid="agent-session-row" data-agent="${escapeHtml(session.agent)}" data-session-id="${escapeHtml(session.sessionId)}" data-session-path="${escapeHtml(session.sessionPath || '')}" role="group" style="width:100%;padding:5px 7px;display:flex;flex-direction:row;align-items:center;gap:8px;text-align:left;border:1px solid transparent;border-radius:8px;background:transparent;color:#eee;">
+                    <input type="checkbox" class="agent-session-select" data-testid="agent-session-select" aria-label="Select ${escapeHtml(agentName)} session: ${escapeHtml(sessionTitle)}" ${isSelected ? 'checked' : ''} ${canDeleteSession ? '' : 'disabled'} style="display:${agentSessionSelectionMode ? 'block' : 'none'};flex:none;accent-color:#a78bfa;cursor:${canDeleteSession ? 'pointer' : 'not-allowed'};">
                     <button type="button" id="agent-session-open-${escapeHtml(sessionDomKey)}" class="agent-session-open" data-testid="agent-session-open" aria-label="${escapeHtml(`Open ${agentName} session: ${sessionTitle}; active agent ${activeAgentName}; ${profileName ? `profile ${profileName}; ` : ''}${sessionPath}; ${date}`)}" style="flex:1;min-width:0;padding:6px 5px;border:0;background:transparent;color:inherit;cursor:pointer;display:flex;flex-direction:row;align-items:center;gap:12px;text-align:left;">
                         ${agentIcon}
                         <span style="min-width:0;flex:1;display:flex;flex-direction:column;align-items:stretch;gap:5px;">
@@ -8852,6 +8965,10 @@ kiro-cli whoami --format json</code></pre>
                 row.addEventListener('mouseenter', () => { row.style.background = 'rgba(255,255,255,.07)'; row.style.borderColor = '#333'; });
                 row.addEventListener('mouseleave', () => { row.style.background = 'transparent'; row.style.borderColor = 'transparent'; });
                 row.querySelector('.agent-session-open').addEventListener('click', () => resumeAgentSession(row.dataset.agent, row.dataset.sessionId, row.dataset.sessionPath));
+                row.querySelector('.agent-session-select')?.addEventListener('change', event => {
+                    const session = findAgentSavedSession(row.dataset.agent, row.dataset.sessionId, row.dataset.sessionPath);
+                    if (session) toggleAgentSessionSelection(session, event.target.checked);
+                });
                 row.querySelector('.agent-session-rename')?.addEventListener('click', () => renameAgentConversation(row.dataset.agent, row.dataset.sessionId, row.dataset.sessionPath));
                 row.querySelector('.agent-session-handoff')?.addEventListener('click', () => openAgentHandoffModal(row.dataset.agent, row.dataset.sessionId, row.dataset.sessionPath));
                 row.querySelector('.agent-session-continue-account')?.addEventListener('click', () => {
@@ -8861,6 +8978,7 @@ kiro-cli whoami --format json</code></pre>
                 row.querySelector('.agent-session-delete')?.addEventListener('click', () => deleteAgentSession(row.dataset.agent, row.dataset.sessionId, row.dataset.sessionPath));
             });
             list.querySelectorAll('.agent-session-lineage').forEach(trail => { trail.scrollLeft = trail.scrollWidth; });
+            updateAgentSessionSelectionControls(matches);
         }
 
         function findAgentSavedSession(agent, sessionId, sessionPath = '') {
@@ -9618,6 +9736,7 @@ kiro-cli whoami --format json</code></pre>
                 });
                 const data = await response.json();
                 if (!response.ok) throw new Error(data.error || 'Could not delete the saved session.');
+                selectedAgentSessionKeys.delete(agentSessionSelectionKey(session));
                 agentSavedSessions = agentSavedSessions.filter(item => !(item.agent === agent && item.sessionId === sessionId && item.sessionPath === session.sessionPath));
                 try {
                     const refreshResponse = await fetch(`/api/agent/sessions?project=${encodeURIComponent(activeProject)}`);

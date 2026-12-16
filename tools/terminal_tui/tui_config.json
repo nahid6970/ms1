@@ -2089,40 +2089,6 @@
       "updatedAt": 1793547130.2377138
     },
     {
-      "id": "cb66a577-528f-4e6f-b753-a24c4a02aaa1",
-      "project": "Terminal TUI",
-      "originAgent": "codex",
-      "originSessionId": "01a19ac0-88c5-7050-ac22-e63ac4141713",
-      "sessions": [
-        {
-          "agent": "codex",
-          "sessionId": "01a19ac0-88c5-7050-ac22-e63ac4141713"
-        },
-        {
-          "agent": "pi",
-          "sessionId": "01a19acb-ad1c-772e-9251-d664b151811f"
-        }
-      ],
-      "handoffs": [
-        {
-          "id": "92c981ac-3298-43b0-8f31-b4874ed6e354",
-          "token": "089400cf240f4e839b96a546cf03b096",
-          "sourceAgent": "codex",
-          "sourceSessionId": "01a19ac0-88c5-7050-ac22-e63ac4141713",
-          "targetAgent": "pi",
-          "targetSessionId": "01a19acb-ad1c-772e-9251-d664b151811f",
-          "status": "active",
-          "createdAt": 1793598397.3841944
-        }
-      ],
-      "activeHandoffId": "92c981ac-3298-43b0-8f31-b4874ed6e354",
-      "activeAgent": "pi",
-      "activeSessionId": "01a19acb-ad1c-772e-9251-d664b151811f",
-      "status": "active",
-      "updatedAt": 1793598504.239952,
-      "title": "Reviewing implemented session handoff features"
-    },
-    {
       "id": "0d985c8a-88ab-4d71-bd38-adca94fd3dbe",
       "project": "Shortcut Manager",
       "originAgent": "antigravity",

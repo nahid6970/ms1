@@ -4,6 +4,7 @@
 
 - Updated Codex sessions opened from the AGENT picker to use `--dangerously-bypass-approvals-and-sandbox`, matching the configured Codex resume command.
 - Documented the full-access resume flags used by Codex, Pi, Kiro, and Antigravity.
+- Added an explicit selection mode to the AGENT picker; row checkboxes stay hidden until enabled, with select-all-matching and confirmed bulk deletion.
 
 ## [2024-12-15] - Codex Profile Management via Separate Script
 
