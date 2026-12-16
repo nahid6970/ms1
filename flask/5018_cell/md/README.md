@@ -11,6 +11,7 @@ This folder contains feature documentation, test cases, and specifications for t
 - **AI_CELL_INSTRUCTIONS.md** - Gemini model setup, per-cell instruction updates, and current search limitations
 - **CELL_FEATURES.md** - Cell actions and individual styling, including AI cell instructions
 - **IMAGE_MARKDOWN.md** - Inline image syntax, F3 image formatting, and display sizing
+- **F3_SELECTION_HIGHLIGHT.md** - How outside-edit F3 source selections map to the rendered preview highlight
 - **CONVEX_IMAGE_UPLOADS.md** - Upload previews, history, copy links, and deletion
 - **UX_NAVIGATION.md** - Guide to sidebar, sub-sheets, and F1-F9 keyboard shortcuts
 - **EDITING_EXTENSIONS.md** - Multi-term search, F8 word pick, F9 swap, and Alt+Up/Down line tools.
