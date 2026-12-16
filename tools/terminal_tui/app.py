@@ -2889,10 +2889,33 @@ def _codex_home_for_account_id(account_id):
 
 
 def _codex_profile_entries(profile_home):
-    """Return the default and configured Codex homes with stable UI labels."""
-    default_home = os.path.abspath(os.environ.get('CODEX_HOME') or os.path.join(profile_home, '.codex'))
-    profiles = [{'id': '', 'name': 'Default', 'home': default_home}]
-    known_homes = {os.path.normcase(os.path.realpath(default_home))}
+    """Return Codex homes with stable labels, even when CODEX_HOME selects a named account."""
+    configured_accounts = _codex_usage_accounts()
+    configured_homes = {
+        os.path.normcase(os.path.realpath(os.path.abspath(os.path.expandvars(
+            os.path.expanduser(str(account['codexHome']))
+        ))))
+        for account in configured_accounts
+    }
+
+    # CODEX_HOME can be set by the user's PowerShell profile to one of the
+    # named accounts. In that case it must keep the account's configured label
+    # and ID; using it as the empty-ID Default entry breaks resume and handoff
+    # source-account validation. Keep a distinct conventional/default home in
+    # the picker when one exists.
+    environment_home = os.path.abspath(os.path.expandvars(os.path.expanduser(
+        os.environ.get('CODEX_HOME') or os.path.join(profile_home, '.codex')
+    )))
+    conventional_home = os.path.abspath(os.path.join(profile_home, '.codex'))
+    environment_key = os.path.normcase(os.path.realpath(environment_home))
+    default_home = conventional_home if environment_key in configured_homes else environment_home
+
+    profiles = []
+    known_homes = set()
+    default_key = os.path.normcase(os.path.realpath(default_home))
+    if default_key not in configured_homes:
+        profiles.append({'id': '', 'name': 'Default', 'home': default_home})
+        known_homes.add(default_key)
     for account in _codex_usage_accounts():
         home = os.path.abspath(os.path.expandvars(os.path.expanduser(str(account['codexHome']))))
         normalized_home = os.path.normcase(os.path.realpath(home))

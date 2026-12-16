@@ -2136,6 +2136,45 @@
       "activeSessionId": null,
       "status": "pending",
       "updatedAt": 1793812059.6011393
+    },
+    {
+      "id": "19629ea3-c17a-42c3-90a9-ed5c65d62452",
+      "project": "Terminal TUI",
+      "originAgent": "codex",
+      "originSessionId": "01a27f8e-e313-7ed3-9491-9f2d092ebf19",
+      "sessions": [
+        {
+          "agent": "codex",
+          "sessionId": "01a27f8e-e313-7ed3-9491-9f2d092ebf19"
+        }
+      ],
+      "handoffs": [
+        {
+          "id": "8c73692f-660d-4da0-bc0b-64df3ce0a201",
+          "token": "791ddc0ee5684d73aea5d3be1a58090d",
+          "sourceAgent": "codex",
+          "sourceSessionId": "01a27f8e-e313-7ed3-9491-9f2d092ebf19",
+          "targetAgent": "kiro",
+          "targetSessionId": null,
+          "status": "pending",
+          "createdAt": 1797441424.0244584
+        },
+        {
+          "id": "700eb884-eda7-42b2-8528-b25d783a4821",
+          "token": "8849bcc0ce754ec491f1a00c3c8af37a",
+          "sourceAgent": "codex",
+          "sourceSessionId": "01a27f8e-e313-7ed3-9491-9f2d092ebf19",
+          "targetAgent": "kiro",
+          "targetSessionId": null,
+          "status": "pending",
+          "createdAt": 1797441804.6476731
+        }
+      ],
+      "activeHandoffId": "700eb884-eda7-42b2-8528-b25d783a4821",
+      "activeAgent": "kiro",
+      "activeSessionId": null,
+      "status": "pending",
+      "updatedAt": 1797441804.6476731
     }
   ],
   "agent_session_title_overrides": {
