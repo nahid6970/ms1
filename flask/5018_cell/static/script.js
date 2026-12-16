@@ -621,6 +621,40 @@ function getRenderedWordOccurrences(root, visibleWord) {
     return occurrences;
 }
 
+function getRenderedWordOccurrenceIndex(root, visibleWord, targetOffset) {
+    if (!root || !visibleWord) return -1;
+    let renderedText = '';
+    const appendText = node => {
+        if (node.nodeType === Node.TEXT_NODE) {
+            renderedText += (node.textContent || '').replace(/\u200B/g, '');
+            return;
+        }
+        if (node.nodeName === 'BR') {
+            renderedText += '\n';
+            return;
+        }
+        for (const child of node.childNodes) appendText(child);
+    };
+    appendText(root);
+
+    const isBoundaryChar = char => !char || !/[a-zA-Z0-9\u0980-\u09FF]/.test(char);
+    const offsets = [];
+    let from = 0;
+    while (from <= renderedText.length - visibleWord.length) {
+        const at = renderedText.indexOf(visibleWord, from);
+        if (at < 0) break;
+        if (isBoundaryChar(renderedText[at - 1]) && isBoundaryChar(renderedText[at + visibleWord.length])) offsets.push(at);
+        from = at + Math.max(visibleWord.length, 1);
+    }
+    if (!offsets.length) return -1;
+
+    let best = 0;
+    for (let i = 1; i < offsets.length; i++) {
+        if (Math.abs(offsets[i] - targetOffset) < Math.abs(offsets[best] - targetOffset)) best = i;
+    }
+    return best;
+}
+
 function clearF10SelectionHighlight() {
     if (f10HighlightOverlay && f10HighlightOverlay.isConnected) {
         f10HighlightOverlay.remove();
@@ -1261,6 +1295,34 @@ function findRenderedTextRange(root, targetText, approximateOffset = 0) {
         : createRangeFromVisibleOffsets(root, bestOffset, bestOffset + targetText.length);
 }
 
+function findRenderedTextRangeByOccurrence(root, targetText, occurrenceIndex) {
+    if (!root || !targetText || occurrenceIndex < 0) return null;
+    let renderedText = '';
+    const appendText = node => {
+        if (node.nodeType === Node.TEXT_NODE) {
+            renderedText += (node.textContent || '').replace(/\u200B/g, '');
+            return;
+        }
+        if (node.nodeName === 'BR') {
+            renderedText += '\n';
+            return;
+        }
+        for (const child of node.childNodes) appendText(child);
+    };
+    appendText(root);
+
+    let from = 0;
+    for (let index = 0; index <= occurrenceIndex; index++) {
+        const at = renderedText.indexOf(targetText, from);
+        if (at < 0) return null;
+        if (index === occurrenceIndex) {
+            return createRangeFromVisibleOffsets(root, at, at + targetText.length);
+        }
+        from = at + Math.max(targetText.length, 1);
+    }
+    return null;
+}
+
 function getPreviewRangeForRawSelection(input, start, end) {
     input = getF10CurrentInput({ input }) || input;
     if (!input) return null;
@@ -1273,8 +1335,15 @@ function getPreviewRangeForRawSelection(input, start, end) {
     const visibleEnd = findVisibleOffsetFromRaw(raw, end);
     const range = createRangeFromVisibleOffsets(preview, visibleStart, Math.max(visibleStart, visibleEnd));
     const expectedText = getSyntaxVisibleText(raw, start, end);
-    if (expectedText && range.toString() !== expectedText) {
-        return findRenderedTextRange(preview, expectedText, visibleStart) || range;
+    if (expectedText) {
+        const rawVisible = getSyntaxVisibleText(raw, 0, raw.length);
+        const visibleSelectionStart = findVisibleOffsetFromRaw(raw, start);
+        const occurrenceIndex = rawVisible.slice(0, visibleSelectionStart).split(expectedText).length - 1;
+        const exactOccurrence = findRenderedTextRangeByOccurrence(preview, expectedText, occurrenceIndex);
+        if (exactOccurrence) return exactOccurrence;
+        if (range.toString() !== expectedText) {
+            return findRenderedTextRange(preview, expectedText, visibleStart) || range;
+        }
     }
     return range;
 }
@@ -1677,16 +1746,12 @@ function getHoverFormatterSelection() {
         if (rawMatches && rawMatches.length > 0) {
             const visibleStartOffset = getRenderedTextOffset(root, node, localStart);
             
-            // Find the raw match whose visible start offset is closest to the clicked position
-            let bestMatchIndex = 0;
-            let minDiff = Infinity;
-            rawMatches.forEach((m, i) => {
-                const diff = Math.abs(m.visibleStart - visibleStartOffset);
-                if (diff < minDiff) {
-                    minDiff = diff;
-                    bestMatchIndex = i;
-                }
-            });
+            // Raw visible offsets do not include rendered list markers and other
+            // preview-only text. Match by occurrence order in the rendered cell.
+            const renderedIndex = getRenderedWordOccurrenceIndex(root, visibleWord, visibleStartOffset);
+            const bestMatchIndex = renderedIndex >= 0
+                ? Math.min(renderedIndex, rawMatches.length - 1)
+                : 0;
 
             const rawMatch = rawMatches[bestMatchIndex];
             const matches = rawMatches.map((match) => ({
