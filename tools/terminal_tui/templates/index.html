@@ -8887,7 +8887,7 @@ kiro-cli whoami --format json</code></pre>
             } else {
                 const safePath = String(session.cwd || '').replace(/'/g, "''");
                 const safeCodexHome = String(session.codexHome || '').replace(/'/g, "''");
-                command = `${safeCodexHome ? `$env:CODEX_HOME = '${safeCodexHome}'; ` : ''}${safePath ? `Set-Location -LiteralPath '${safePath}' -ErrorAction SilentlyContinue; ` : ''}codex --yolo resume ${session.sessionId}`;
+                command = `${safeCodexHome ? `$env:CODEX_HOME = '${safeCodexHome}'; ` : ''}${safePath ? `Set-Location -LiteralPath '${safePath}' -ErrorAction SilentlyContinue; ` : ''}codex --dangerously-bypass-approvals-and-sandbox resume ${session.sessionId}`;
             }
             splitTerminal('tabs', command,
                 session.agent === 'codex' ? (session.codexAccountId || '') : undefined,

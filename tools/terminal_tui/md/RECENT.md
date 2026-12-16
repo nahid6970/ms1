@@ -1,5 +1,10 @@
 # Recent Development Log
 
+## [2026-12-16] - Resume Codex Sessions with Full Access
+
+- Updated Codex sessions opened from the AGENT picker to use `--dangerously-bypass-approvals-and-sandbox`, matching the configured Codex resume command.
+- Documented the full-access resume flags used by Codex, Pi, Kiro, and Antigravity.
+
 ## [2024-12-15] - Codex Profile Management via Separate Script
 
 **What Changed:**
