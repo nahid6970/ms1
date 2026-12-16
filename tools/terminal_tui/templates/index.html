@@ -8964,6 +8964,7 @@ kiro-cli whoami --format json</code></pre>
                     </button>
                     <span class="agent-session-row-actions" data-testid="agent-session-row-actions" style="flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:6px;max-width:46%;">
                         <span style="display:flex;align-items:center;gap:6px;">
+                    ${session.agent === 'antigravity' ? `<button type="button" id="agent-session-location-${escapeHtml(sessionDomKey)}" class="agent-session-location" data-testid="agent-session-location" title="Show conversation database in File Explorer" aria-label="Show ${agentName} conversation database in File Explorer" style="flex:none;width:30px;height:30px;display:grid;place-items:center;padding:0;border:1px solid rgba(96,165,250,.25);border-radius:6px;background:rgba(37,99,235,.08);color:#93c5fd;cursor:pointer;"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v1"></path><path d="M3 7v11a2 2 0 0 0 2 2h11"></path><path d="M15 15h6"></path><path d="m18 12 3 3-3 3"></path></svg></button>` : ''}
                     <button type="button" id="agent-session-rename-${escapeHtml(sessionDomKey)}" class="agent-session-rename" data-testid="agent-session-rename" title="${session.agent === 'antigravity' ? 'Rename in the Terminal TUI session list' : 'Rename this conversation'}" aria-label="Rename ${agentName} conversation: ${escapeHtml(sessionTitle)}" style="flex:none;width:30px;height:30px;display:${canRenameSession ? 'grid' : 'none'};place-items:center;padding:0;border:1px solid rgba(148,163,184,.25);border-radius:6px;background:rgba(51,65,85,.18);color:#cbd5e1;cursor:pointer;"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4Z"></path></svg></button>
                     <button type="button" id="agent-session-handoff-${escapeHtml(sessionDomKey)}" class="agent-session-handoff" data-testid="agent-session-handoff" title="Continue with another agent" aria-label="Continue ${agentName} session with another agent" style="flex:none;width:30px;height:30px;display:${canHandoffSession ? 'grid' : 'none'};place-items:center;padding:0;border:1px solid rgba(167,139,250,.25);border-radius:6px;background:rgba(124,58,237,.08);color:#c4b5fd;cursor:pointer;"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3l4 4-4 4"></path><path d="M20 7H4"></path><path d="M8 21l-4-4 4-4"></path><path d="M4 17h16"></path></svg></button>
                     ${['codex', 'kiro'].includes(session.agent) ? `<button type="button" id="agent-session-continue-account-${escapeHtml(sessionDomKey)}" class="agent-session-continue-account" data-testid="agent-session-continue-account" title="Continue this conversation with another ${agentName} account" aria-label="Continue ${agentName} session on another account" style="flex:none;width:30px;height:30px;display:grid;place-items:center;padding:0;border:1px solid rgba(52,211,153,.28);border-radius:6px;background:rgba(16,185,129,.08);color:#6ee7b7;cursor:pointer;"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10a4 4 0 0 1 0 8h-1"></path><path d="m13 11 3 4-3 4"></path><path d="M17 17H7a4 4 0 0 1 0-8h1"></path><path d="m11 13-3-4 3-4"></path></svg></button>` : ''}
@@ -8984,6 +8985,7 @@ kiro-cli whoami --format json</code></pre>
                     const session = findAgentSavedSession(row.dataset.agent, row.dataset.sessionId, row.dataset.sessionPath);
                     if (session) toggleAgentSessionSelection(session, event.target.checked);
                 });
+                row.querySelector('.agent-session-location')?.addEventListener('click', () => openAgentSessionLocation(row.dataset.agent, row.dataset.sessionId, row.dataset.sessionPath));
                 row.querySelector('.agent-session-rename')?.addEventListener('click', () => renameAgentConversation(row.dataset.agent, row.dataset.sessionId, row.dataset.sessionPath));
                 row.querySelector('.agent-session-handoff')?.addEventListener('click', () => openAgentHandoffModal(row.dataset.agent, row.dataset.sessionId, row.dataset.sessionPath));
                 row.querySelector('.agent-session-continue-account')?.addEventListener('click', () => {
@@ -8998,6 +9000,20 @@ kiro-cli whoami --format json</code></pre>
 
         function findAgentSavedSession(agent, sessionId, sessionPath = '') {
             return agentSavedSessions.find(item => item.agent === agent && item.sessionId === sessionId && (!sessionPath || item.sessionPath === sessionPath));
+        }
+
+        async function openAgentSessionLocation(agent, sessionId, sessionPath = '') {
+            try {
+                const response = await fetch('/api/agent/session/open-location', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ project: activeProject, agent, sessionId, sessionPath }),
+                });
+                const data = await response.json();
+                if (!response.ok) throw new Error(data.error || 'Could not open this conversation in File Explorer.');
+            } catch (error) {
+                alert(String(error.message || error));
+            }
         }
 
         function resumeAgentSession(agent, sessionId, sessionPath = '') {

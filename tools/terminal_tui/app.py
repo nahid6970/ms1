@@ -4868,6 +4868,38 @@ def api_agent_session_delete():
         set_config_val('agent_handoff_conversations', updated_conversations)
     return jsonify({'success': True, 'agent': agent, 'sessionId': session_id, 'deletedFiles': len(files_to_delete)})
 
+@app.route('/api/agent/session/open-location', methods=['POST'])
+def api_agent_session_open_location():
+    data = request.get_json(silent=True) or {}
+    project_name = str(data.get('project') or '').strip()
+    agent = str(data.get('agent') or '').strip().lower()
+    session_id = str(data.get('sessionId') or '').strip()
+    session_path = os.path.abspath(os.path.expanduser(str(data.get('sessionPath') or '')))
+    if agent != 'antigravity' or not re.fullmatch(r'[A-Za-z0-9._-]{8,128}', session_id):
+        return jsonify({'error': 'Invalid Antigravity conversation.'}), 400
+    if os.name != 'nt':
+        return jsonify({'error': 'File Explorer is only available on Windows.'}), 400
+    project = next((item for item in scan_projects() if item['name'].casefold() == project_name.casefold()), None)
+    if not project:
+        return jsonify({'error': 'Workspace not found.'}), 404
+    project_path = os.path.normcase(os.path.realpath(os.path.abspath(project['path'])))
+    try:
+        summary = _antigravity_cli_conversation_summary(session_id, session_path, project_path)
+    except (OSError, ValueError, TypeError, AttributeError):
+        summary = None
+    if not summary:
+        return jsonify({'error': 'Antigravity conversation was not found in this workspace.'}), 404
+    conversation_db = os.path.realpath(summary['conversationDb'])
+    conversations_root = os.path.realpath(os.path.join(os.path.dirname(summary['dbPath']), 'conversations'))
+    if (not _path_is_within(conversation_db, conversations_root) or
+            os.path.normcase(os.path.basename(conversation_db)) != os.path.normcase(f'{session_id}.db')):
+        return jsonify({'error': 'Conversation database is outside its configured folder.'}), 403
+    try:
+        subprocess.Popen(['explorer.exe', f'/select,{conversation_db}'], close_fds=True)
+    except OSError as exc:
+        return jsonify({'error': f'Could not open the conversation in File Explorer: {exc}'}), 500
+    return jsonify({'success': True, 'path': conversation_db})
+
 @app.route('/api/agent/session-context', methods=['GET'])
 def api_agent_session_context():
     project_name = (request.args.get('project') or '').strip()
