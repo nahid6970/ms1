@@ -2168,13 +2168,33 @@
           "targetSessionId": null,
           "status": "pending",
           "createdAt": 1797441804.6476731
+        },
+        {
+          "id": "3cc87437-b600-407c-b6cd-b78b68528f83",
+          "token": "9146bd99ffa8490fb21b4e5ca14fb3ae",
+          "sourceAgent": "codex",
+          "sourceSessionId": "01a27f8e-e313-7ed3-9491-9f2d092ebf19",
+          "targetAgent": "kiro",
+          "targetSessionId": null,
+          "status": "pending",
+          "createdAt": 1797441888.8747938
+        },
+        {
+          "id": "c8e413e2-58b0-4bf5-a048-9086653b3a88",
+          "token": "e9764d67fdaf4971b22e3060840a2704",
+          "sourceAgent": "codex",
+          "sourceSessionId": "01a27f8e-e313-7ed3-9491-9f2d092ebf19",
+          "targetAgent": "pi",
+          "targetSessionId": null,
+          "status": "pending",
+          "createdAt": 1797442090.3452241
         }
       ],
-      "activeHandoffId": "700eb884-eda7-42b2-8528-b25d783a4821",
-      "activeAgent": "kiro",
+      "activeHandoffId": "c8e413e2-58b0-4bf5-a048-9086653b3a88",
+      "activeAgent": "pi",
       "activeSessionId": null,
       "status": "pending",
-      "updatedAt": 1797441804.6476731
+      "updatedAt": 1797442090.3452241
     }
   ],
   "agent_session_title_overrides": {
