@@ -7812,10 +7812,35 @@ kiro-cli whoami --format json</code></pre>
                     const isActive = account.id === selectedId;
                     const email = data?.accountEmail;
                     const accountLabel = account.id === '' ? 'Default' : account.name;
+                    const accountInfo = document.createElement('div');
+                    accountInfo.style.cssText = 'display:flex;align-items:center;gap:6px;';
                     const nameEl = document.createElement('div');
                     nameEl.style.cssText = 'font-weight:600;color:var(--text-primary);';
                     nameEl.textContent = email ? `${accountLabel} · ${email}` : accountLabel;
-                    accountCell.appendChild(nameEl);
+                    accountInfo.appendChild(nameEl);
+                    const copyBtn = document.createElement('button');
+                    copyBtn.type = 'button';
+                    copyBtn.title = `Copy ${accountLabel} profile path`;
+                    copyBtn.setAttribute('aria-label', `Copy ${accountLabel} profile path`);
+                    copyBtn.style.cssText = 'display:inline-grid;place-items:center;width:22px;height:22px;padding:0;border:1px solid var(--border-color);border-radius:5px;background:transparent;color:var(--text-secondary);cursor:pointer;flex:none;';
+                    copyBtn.innerHTML = '<svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="13" height="13" rx="2"></rect><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"></path></svg>';
+                    copyBtn.onclick = async () => {
+                        const path = String(account.codexHome || '');
+                        if (!path) return;
+                        try {
+                            await navigator.clipboard.writeText(path);
+                            copyBtn.style.color = '#34d399';
+                            copyBtn.title = 'Profile path copied';
+                            setTimeout(() => {
+                                copyBtn.style.color = 'var(--text-secondary)';
+                                copyBtn.title = `Copy ${accountLabel} profile path`;
+                            }, 1200);
+                        } catch (_) {
+                            window.prompt('Copy Codex profile path:', path);
+                        }
+                    };
+                    accountInfo.appendChild(copyBtn);
+                    accountCell.appendChild(accountInfo);
                     if (error) {
                         accountCell.title = error;
                         renderQuotaCell(quotaCell, [], 'Unavailable', account);
@@ -7848,32 +7873,7 @@ kiro-cli whoami --format json</code></pre>
                             closeCodexUsageComparison();
                         };
                     }
-                    const actionGroup = document.createElement('div');
-                    actionGroup.style.cssText = 'display:flex;align-items:center;justify-content:center;gap:5px;';
-                    actionGroup.appendChild(useBtn);
-                    const copyBtn = document.createElement('button');
-                    copyBtn.type = 'button';
-                    copyBtn.title = `Copy ${accountLabel} profile path`;
-                    copyBtn.setAttribute('aria-label', `Copy ${accountLabel} profile path`);
-                    copyBtn.style.cssText = 'display:inline-grid;place-items:center;width:25px;height:25px;padding:0;border:1px solid var(--border-color);border-radius:6px;background:transparent;color:var(--text-secondary);cursor:pointer;';
-                    copyBtn.innerHTML = '<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="13" height="13" rx="2"></rect><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"></path></svg>';
-                    copyBtn.onclick = async () => {
-                        const path = String(account.codexHome || '');
-                        if (!path) return;
-                        try {
-                            await navigator.clipboard.writeText(path);
-                            copyBtn.style.color = '#34d399';
-                            copyBtn.title = 'Profile path copied';
-                            setTimeout(() => {
-                                copyBtn.style.color = 'var(--text-secondary)';
-                                copyBtn.title = `Copy ${accountLabel} profile path`;
-                            }, 1200);
-                        } catch (_) {
-                            window.prompt('Copy Codex profile path:', path);
-                        }
-                    };
-                    actionGroup.appendChild(copyBtn);
-                    useCell.appendChild(actionGroup);
+                    useCell.appendChild(useBtn);
 
                     row.append(accountCell, quotaCell, useCell);
                     rows.appendChild(row);
