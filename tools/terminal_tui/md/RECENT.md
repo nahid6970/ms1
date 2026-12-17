@@ -1852,3 +1852,9 @@ Text paste behavior is unchanged. The global `document` paste handler remains as
 - Kept the table scrollable for profile lists that still exceed the viewport.
 
 **Files Modified:** `templates/index.html`, `md/RECENT.md`
+
+## [2026-12-18] - Copy Codex Profile Path from Usage Comparison
+- Added a copy icon beside each account name/email in the Codex usage comparison table.
+- Clicking the icon copies that profile's Codex home path.
+
+**Files Modified:** `templates/index.html`, `md/RECENT.md`
