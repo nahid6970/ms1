@@ -1845,3 +1845,10 @@ Text paste behavior is unchanged. The global `document` paste handler remains as
 - Hidden (inactive) tabs remain `display: none` as before.
 
 **Files Modified:** `templates/index.html`
+
+## [2026-12-18] - Compact Codex Usage Comparison Modal
+- Reduced the comparison table's row and header padding and tightened the modal's content spacing.
+- Increased the modal's maximum height from 84vh to 92vh so more account profiles fit in the available screen space.
+- Kept the table scrollable for profile lists that still exceed the viewport.
+
+**Files Modified:** `templates/index.html`, `md/RECENT.md`
