@@ -17,6 +17,7 @@ __pycache__/
 projects.json
 Project_data/
 tui_config.json
+tui_runtime_state.json
 
 # Temporary/backup files
 *.bak

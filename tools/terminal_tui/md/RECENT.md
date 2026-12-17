@@ -1,5 +1,11 @@
 # Recent Development Log
 
+## [2026-12-17] - Separate Runtime State from TUI Configuration
+
+- Moved agent handoff conversation links and AI quota reset warm-up snapshots/statuses to the ignored local `tui_runtime_state.json` file.
+- Kept the warm-up enabled preference in `tui_config.json` because it is a user setting.
+- Added startup migration so existing runtime state is transferred out of `tui_config.json` without losing handoff history or quota snapshots.
+
 ## [2026-12-16] - Resume Codex Sessions with Full Access
 
 - Updated Codex sessions opened from the AGENT picker to use `--dangerously-bypass-approvals-and-sandbox`, matching the configured Codex resume command.

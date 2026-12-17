@@ -161,6 +161,7 @@ socketio = SocketIO(app, cors_allowed_origins="*", async_mode='threading')
 PORT = 5577
 BASE_DIR = r"C:\@delta\ms1\tools"
 CONFIG_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'tui_config.json')
+RUNTIME_STATE_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'tui_runtime_state.json')
 
 DEFAULT_PROJECT_AUTO_CHECK_SETTINGS = {
     "github": {"enabled": False, "intervalMinutes": 15, "concurrency": 1,
@@ -188,6 +189,78 @@ def _project_check_lock(manager, project_name):
 _CONFIG_CACHE = None
 _CONFIG_CACHE_FILE_SIGNATURE = None
 _CONFIG_LOCK = threading.Lock()
+_RUNTIME_STATE_CACHE = None
+_RUNTIME_STATE_FILE_SIGNATURE = None
+_RUNTIME_STATE_LOCK = threading.RLock()
+
+def _runtime_state_file_signature():
+    try:
+        stat = os.stat(RUNTIME_STATE_FILE)
+        return stat.st_mtime_ns, stat.st_size
+    except OSError:
+        return None
+
+def get_runtime_state_val(key, default_factory=dict):
+    global _RUNTIME_STATE_CACHE, _RUNTIME_STATE_FILE_SIGNATURE
+    with _RUNTIME_STATE_LOCK:
+        signature = _runtime_state_file_signature()
+        if _RUNTIME_STATE_CACHE is None or signature != _RUNTIME_STATE_FILE_SIGNATURE:
+            try:
+                with open(RUNTIME_STATE_FILE, 'r', encoding='utf-8') as f:
+                    loaded = json.load(f)
+                _RUNTIME_STATE_CACHE = loaded if isinstance(loaded, dict) else {}
+            except (OSError, ValueError, TypeError):
+                _RUNTIME_STATE_CACHE = {}
+            _RUNTIME_STATE_FILE_SIGNATURE = signature
+        val = _RUNTIME_STATE_CACHE.get(key)
+        return copy.deepcopy(val if val is not None else default_factory())
+
+def set_runtime_state_val(key, val):
+    global _RUNTIME_STATE_CACHE, _RUNTIME_STATE_FILE_SIGNATURE
+    with _RUNTIME_STATE_LOCK:
+        signature = _runtime_state_file_signature()
+        if _RUNTIME_STATE_CACHE is None or signature != _RUNTIME_STATE_FILE_SIGNATURE:
+            try:
+                with open(RUNTIME_STATE_FILE, 'r', encoding='utf-8') as f:
+                    loaded = json.load(f)
+                _RUNTIME_STATE_CACHE = loaded if isinstance(loaded, dict) else {}
+            except (OSError, ValueError, TypeError):
+                _RUNTIME_STATE_CACHE = {}
+        if _RUNTIME_STATE_CACHE.get(key) == val:
+            _RUNTIME_STATE_FILE_SIGNATURE = _runtime_state_file_signature()
+            return
+        _RUNTIME_STATE_CACHE[key] = copy.deepcopy(val)
+        os.makedirs(os.path.dirname(RUNTIME_STATE_FILE), exist_ok=True)
+        temp_path = RUNTIME_STATE_FILE + '.tmp'
+        with open(temp_path, 'w', encoding='utf-8') as f:
+            json.dump(_RUNTIME_STATE_CACHE, f, indent=2, ensure_ascii=False)
+        os.replace(temp_path, RUNTIME_STATE_FILE)
+        _RUNTIME_STATE_FILE_SIGNATURE = _runtime_state_file_signature()
+
+def migrate_runtime_state_from_config():
+    """Move volatile handoff and quota monitor state out of user configuration."""
+    global _CONFIG_CACHE, _CONFIG_CACHE_FILE_SIGNATURE
+    keys = ('agent_handoff_conversations', 'ai_usage_reset_warmup_state')
+    with _CONFIG_LOCK:
+        signature = _config_file_signature()
+        if _CONFIG_CACHE is None or signature != _CONFIG_CACHE_FILE_SIGNATURE:
+            _CONFIG_CACHE = _load_raw_config()
+            _CONFIG_CACHE_FILE_SIGNATURE = signature
+        moved = {key: _CONFIG_CACHE[key] for key in keys if key in _CONFIG_CACHE}
+        if not moved:
+            return
+    with _RUNTIME_STATE_LOCK:
+        for key, val in moved.items():
+            if get_runtime_state_val(key, type(val)) in (None, {}, []):
+                set_runtime_state_val(key, val)
+    with _CONFIG_LOCK:
+        signature = _config_file_signature()
+        if _CONFIG_CACHE is None or signature != _CONFIG_CACHE_FILE_SIGNATURE:
+            _CONFIG_CACHE = _load_raw_config()
+        for key in moved:
+            _CONFIG_CACHE.pop(key, None)
+        _save_raw_config(_CONFIG_CACHE)
+        _CONFIG_CACHE_FILE_SIGNATURE = _config_file_signature()
 
 def _config_file_signature():
     try:
@@ -284,6 +357,7 @@ def migrate_existing_configs():
 
 # Run migration on startup
 migrate_existing_configs()
+migrate_runtime_state_from_config()
 
 def load_custom_buttons():
     return get_config_val("custom_buttons", dict)
@@ -2340,7 +2414,7 @@ def _ai_reset_warmup_poll_once():
     if not _ai_reset_warmup_enabled():
         return
     now = time.time()
-    state = get_config_val('ai_usage_reset_warmup_state', dict)
+    state = get_runtime_state_val('ai_usage_reset_warmup_state', dict)
     if not isinstance(state, dict):
         state = {}
     snapshots = state.setdefault('snapshots', {})
@@ -2409,7 +2483,7 @@ def _ai_reset_warmup_poll_once():
                     snapshots[key][window_id]['lastAttemptAt'] = now
                 if model_migration_needed:
                     statuses[key] = {**account_status, 'modelSelectionAttemptVersion': 2}
-                set_config_val('ai_usage_reset_warmup_state', state)
+                set_runtime_state_val('ai_usage_reset_warmup_state', state)
                 try:
                     warmed_models = _ai_reset_warmup_run(account)
                     completed_at = time.time()
@@ -2440,7 +2514,7 @@ def _ai_reset_warmup_poll_once():
             old_status = statuses.get(key) or {}
             statuses[key] = {**old_status, 'accountName': account['name'], 'provider': account['provider'],
                              'state': 'unavailable', 'error': str(exc)[:400]}
-    set_config_val('ai_usage_reset_warmup_state', state)
+    set_runtime_state_val('ai_usage_reset_warmup_state', state)
 
 
 def _ai_reset_warmup_loop():
@@ -2475,7 +2549,7 @@ def api_ai_usage_reset_warmup():
         set_config_val('ai_usage_reset_warmup_enabled', enabled)
         if enabled:
             threading.Thread(target=_ai_reset_warmup_manual_poll, name='ai-reset-warmup-refresh', daemon=True).start()
-    state = get_config_val('ai_usage_reset_warmup_state', dict)
+    state = get_runtime_state_val('ai_usage_reset_warmup_state', dict)
     state = state if isinstance(state, dict) else {}
     visible_state = {**state, 'statuses': {**(state.get('statuses') or {})}}
     with _AI_RESET_WARMUP_MANUAL_LOCK:
@@ -4543,7 +4617,7 @@ def api_agent_sessions():
         pass
 
     sessions.sort(key=lambda item: item['lastModified'], reverse=True)
-    conversations = get_config_val('agent_handoff_conversations', list)
+    conversations = get_runtime_state_val('agent_handoff_conversations', list)
     registry_changed = False
     for session in sessions:
         token = session.get('handoffToken')
@@ -4600,7 +4674,7 @@ def api_agent_sessions():
             break
         session.pop('handoffToken', None)
     if registry_changed:
-        set_config_val('agent_handoff_conversations', conversations)
+        set_runtime_state_val('agent_handoff_conversations', conversations)
     return jsonify({'sessions': sessions})
 
 @app.route('/api/agent/session-title', methods=['PATCH'])
@@ -4667,7 +4741,7 @@ def api_agent_session_title():
         except (OSError, ValueError, TypeError, AttributeError):
             return jsonify({'error': 'Could not read the saved session.'}), 404
 
-    conversations = get_config_val('agent_handoff_conversations', list)
+    conversations = get_runtime_state_val('agent_handoff_conversations', list)
     conversation = next((item for item in conversations if
         item.get('project') == project['name'] and any(
             member.get('agent') == agent and member.get('sessionId') == session_id
@@ -4676,7 +4750,7 @@ def api_agent_session_title():
     if conversation:
         conversation['title'] = title
         conversation['updatedAt'] = time.time()
-        set_config_val('agent_handoff_conversations', conversations)
+        set_runtime_state_val('agent_handoff_conversations', conversations)
     else:
         overrides = get_config_val('agent_session_title_overrides', dict)
         overrides.setdefault(project['name'], {})[f'{agent}:{session_id}'] = title
@@ -4856,7 +4930,7 @@ def api_agent_session_delete():
         except OSError as exc:
             return jsonify({'error': f'Could not delete the session file: {exc}'}), 409
 
-    conversations = get_config_val('agent_handoff_conversations', list)
+    conversations = get_runtime_state_val('agent_handoff_conversations', list)
     updated_conversations = []
     registry_changed = False
     deleted_key = (agent, session_id)
@@ -4888,7 +4962,7 @@ def api_agent_session_delete():
                     continue
         updated_conversations.append(conversation)
     if registry_changed:
-        set_config_val('agent_handoff_conversations', updated_conversations)
+        set_runtime_state_val('agent_handoff_conversations', updated_conversations)
     return jsonify({'success': True, 'agent': agent, 'sessionId': session_id, 'deletedFiles': len(files_to_delete)})
 
 @app.route('/api/agent/session/open-location', methods=['POST'])
@@ -5033,7 +5107,7 @@ def api_codex_continue_on_account():
         return jsonify({'error': 'Could not read the source session.'}), 404
 
     source_transcript = session_path
-    conversations = get_config_val('agent_handoff_conversations', list)
+    conversations = get_runtime_state_val('agent_handoff_conversations', list)
     conversation = next((item for item in conversations if
         item.get('project') == project['name'] and any(
             member.get('agent') == 'codex' and member.get('sessionId') == session_id
@@ -5068,7 +5142,7 @@ def api_codex_continue_on_account():
         'status': 'pending',
         'createdAt': time.time(),
     })
-    set_config_val('agent_handoff_conversations', conversations)
+    set_runtime_state_val('agent_handoff_conversations', conversations)
     note = f"\n\nAdditional instruction from the user: {handoff_note}" if handoff_note else ''
     prompt = (
         f"Continue the work from the saved Codex conversation titled `{os.path.basename(session_path)}`. "
@@ -5128,7 +5202,7 @@ def api_kiro_continue_on_account():
     transcript_path = _kiro_transcript_path(session_path)
     if not os.path.isfile(transcript_path):
         transcript_path = session_path
-    conversations = get_config_val('agent_handoff_conversations', list)
+    conversations = get_runtime_state_val('agent_handoff_conversations', list)
     conversation = next((item for item in conversations if
         item.get('project') == project['name'] and any(
             member.get('agent') == 'kiro' and member.get('sessionId') == session_id
@@ -5163,7 +5237,7 @@ def api_kiro_continue_on_account():
         'status': 'pending',
         'createdAt': time.time(),
     })
-    set_config_val('agent_handoff_conversations', conversations)
+    set_runtime_state_val('agent_handoff_conversations', conversations)
     note = f"\n\nAdditional instruction from the user: {handoff_note}" if handoff_note else ''
     prompt = (
         f"Continue the work from the saved Kiro conversation `{session_id}`. "
@@ -5222,7 +5296,7 @@ def api_agent_handoff_create():
     if len(handoff_text) > 18000:
         return jsonify({'error': 'Additional handoff notes must be 18,000 characters or fewer.'}), 400
 
-    conversations = get_config_val('agent_handoff_conversations', list)
+    conversations = get_runtime_state_val('agent_handoff_conversations', list)
     conversation = next((item for item in conversations if
         item.get('project') == project['name'] and any(
             member.get('agent') == source_agent and member.get('sessionId') == session_id
@@ -5259,7 +5333,7 @@ def api_agent_handoff_create():
         'status': 'pending',
         'createdAt': time.time(),
     })
-    set_config_val('agent_handoff_conversations', conversations)
+    set_runtime_state_val('agent_handoff_conversations', conversations)
     optional_note = f"Additional note from the user: {handoff_text}\n" if handoff_text and source_agent != 'antigravity' else ''
     if source_agent == 'antigravity':
         handoff_prompt = (
