@@ -381,4 +381,4 @@ Right-click the same folder button to open the active project folder in Windows 
 **Usage:** Click **AGENT** beside the workspace selector, choose the switch icon on any session, select a different agent, and optionally add a short note. Use the adjacent trash icon to permanently delete one native session; other linked agent sessions remain.
 **Supported directions:** Codex ↔ Pi, Codex ↔ Kiro CLI, Pi ↔ Kiro CLI.
 **Notes:** Handoffs create a fresh target-agent session, not a conversion or copy of the source agent's private session format. The target is asked to read the original transcript as reference and follow any earlier handoff paths it finds there. Each newly created native session is linked back to the original conversation when it appears in the session store.
-**Persistence:** Handoff conversation links are stored in the ignored local `tui_runtime_state.json`, separately from user configuration.
+**Persistence:** Handoff conversation links and agent session title overrides are stored in the ignored local `tui_runtime_state.json`, separately from user configuration.

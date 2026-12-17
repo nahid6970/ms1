@@ -240,7 +240,7 @@ def set_runtime_state_val(key, val):
 def migrate_runtime_state_from_config():
     """Move volatile handoff and quota monitor state out of user configuration."""
     global _CONFIG_CACHE, _CONFIG_CACHE_FILE_SIGNATURE
-    keys = ('agent_handoff_conversations', 'ai_usage_reset_warmup_state')
+    keys = ('agent_handoff_conversations', 'agent_session_title_overrides', 'ai_usage_reset_warmup_state')
     with _CONFIG_LOCK:
         signature = _config_file_signature()
         if _CONFIG_CACHE is None or signature != _CONFIG_CACHE_FILE_SIGNATURE:
@@ -4497,7 +4497,7 @@ def api_agent_sessions():
         for agent, root in _agent_session_roots(profile_home, project['path'])
         if agent == 'pi'
     )
-    title_overrides = get_config_val('agent_session_title_overrides', dict).get(project['name'], {})
+    title_overrides = get_runtime_state_val('agent_session_title_overrides', dict).get(project['name'], {})
 
     sessions = []
     seen_ids = set()
@@ -4752,9 +4752,9 @@ def api_agent_session_title():
         conversation['updatedAt'] = time.time()
         set_runtime_state_val('agent_handoff_conversations', conversations)
     else:
-        overrides = get_config_val('agent_session_title_overrides', dict)
+        overrides = get_runtime_state_val('agent_session_title_overrides', dict)
         overrides.setdefault(project['name'], {})[f'{agent}:{session_id}'] = title
-        set_config_val('agent_session_title_overrides', overrides)
+        set_runtime_state_val('agent_session_title_overrides', overrides)
     return jsonify({'success': True, 'title': title, 'conversation': bool(conversation)})
 
 @app.route('/api/agent/session-title/suggest', methods=['POST'])
@@ -4895,14 +4895,14 @@ def api_agent_session_delete():
                 return jsonify({'error': 'Antigravity conversation was already removed from its index.'}), 404
         except sqlite3.Error as exc:
             return jsonify({'error': f'Could not update the Antigravity conversation index: {exc}'}), 409
-        title_overrides = get_config_val('agent_session_title_overrides', dict)
+        title_overrides = get_runtime_state_val('agent_session_title_overrides', dict)
         project_overrides = title_overrides.get(project['name'], {})
         project_overrides.pop(f'antigravity:{session_id}', None)
         if project_overrides:
             title_overrides[project['name']] = project_overrides
         else:
             title_overrides.pop(project['name'], None)
-        set_config_val('agent_session_title_overrides', title_overrides)
+        set_runtime_state_val('agent_session_title_overrides', title_overrides)
     else:
         allowed_roots = [root for root_agent, root in _agent_session_roots(profile_home, project['path']) if root_agent == agent]
         allowed_extension = session_path.lower().endswith('.json' if agent == 'kiro' else '.jsonl')

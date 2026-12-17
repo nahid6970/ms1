@@ -3,6 +3,7 @@
 ## [2026-12-17] - Separate Runtime State from TUI Configuration
 
 - Moved agent handoff conversation links and AI quota reset warm-up snapshots/statuses to the ignored local `tui_runtime_state.json` file.
+- Moved agent session title overrides to the same runtime file so renaming sessions does not update `tui_config.json`.
 - Kept the warm-up enabled preference in `tui_config.json` because it is a user setting.
 - Added startup migration so existing runtime state is transferred out of `tui_config.json` without losing handoff history or quota snapshots.
 
