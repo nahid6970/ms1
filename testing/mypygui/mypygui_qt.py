@@ -5479,6 +5479,26 @@ class StatusBar(QMainWindow):
         voice_hk_cb.setCurrentText(v_cfg.get("hotkey", "Ctrl+Space"))
         form_voice.addRow("HOTKEY", voice_hk_cb)
         left_col.addWidget(grp_voice)
+
+        grp_gemini = QGroupBox("GEMINI LIVE"); form_gemini = QFormLayout(); grp_gemini.setLayout(form_gemini)
+        gemini_cfg_file = Path(__file__).with_name("gemini_live_config.json")
+        try:
+            gemini_cfg = json.loads(gemini_cfg_file.read_text(encoding="utf-8")) if gemini_cfg_file.exists() else {}
+        except Exception:
+            gemini_cfg = {}
+        gemini_key_le = QLineEdit(str(gemini_cfg.get("api_key", "")))
+        gemini_key_le.setEchoMode(QLineEdit.EchoMode.Password)
+        gemini_key_le.setPlaceholderText("Paste Gemini API key")
+        gemini_key_le.setMinimumWidth(210)
+        form_gemini.addRow("API KEY", gemini_key_le)
+        gemini_model_le = QLineEdit(str(gemini_cfg.get("model", "gemini-4-live")))
+        gemini_model_le.setPlaceholderText("Live API model")
+        form_gemini.addRow("LIVE MODEL", gemini_model_le)
+        gemini_note = QLabel("Stored separately in gemini_live_config.json (ignored by Git).")
+        gemini_note.setWordWrap(True)
+        gemini_note.setStyleSheet("color:#8f9bae; font-size:9pt;")
+        form_gemini.addRow("", gemini_note)
+        left_col.addWidget(grp_gemini)
         
         left_col.addStretch()
 
@@ -5587,6 +5607,13 @@ class StatusBar(QMainWindow):
                 cfg["git_exclude_patterns"] = [git_ex_list.item(i).text() for i in range(git_ex_list.count())]
                 cfg["komorebi_item_indent"] = int(komorebi_indent_le.text())
                 cfg["proc_top_n"] = proc_top_n_spin.value()
+
+                # Keep Gemini credentials in a dedicated local-only config file.
+                gemini_cfg_file = Path(__file__).with_name("gemini_live_config.json")
+                gemini_cfg_file.write_text(json.dumps({
+                    "api_key": gemini_key_le.text().strip(),
+                    "model": gemini_model_le.text().strip() or "gemini-4-live",
+                }, indent=2) + "\n", encoding="utf-8")
 
                 # Save Voice config
                 v_cfg_file = Path(r"C:\@delta\ms1\tools\Voice\voice_config.json")
@@ -7004,6 +7031,148 @@ class ContinuousThread(QThread):
 DEFAULT_VOICE_STATUS_SVG = '''<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><g id="SVGRepo_bgCarrier" stroke-width="0"></g><g id="SVGRepo_tracerCarrier" stroke-linecap="round" stroke-linejoin="round"></g><g id="SVGRepo_iconCarrier"><path fill-rule="evenodd" clip-rule="evenodd" d="M14.5 10.5V5.5C14.5 4.11929 13.3807 3 12 3C10.6193 3 9.5 4.11929 9.5 5.5V10.5C9.5 11.8807 10.6193 13 12 13C13.3807 13 14.5 11.8807 14.5 10.5ZM12 1C9.51472 1 7.5 3.01472 7.5 5.5V10.5C7.5 12.9853 9.51472 15 12 15C14.4853 15 16.5 12.9853 16.5 10.5V5.5C16.5 3.01472 14.4853 1 12 1Z" fill="currentColor"/><path d="M12 17C5.49999 17 5.99999 12 5.99999 12C5.99999 12 6.00001 11 5.00001 11C4.00001 11 3.99999 12 3.99999 12C3.99999 12 3.54013 18.4382 11 18.9657V22C11 22.5523 11.4477 23 12 23C12.5523 23 13 22.5523 13 22V18.9657C20.4599 18.4382 20 12 20 12C20 12 20 11 19 11C18 11 18 12 18 12C18 12 18.5 17 12 17Z" fill="currentColor"/></g></svg>'''
 
 
+class GeminiLiveWorker(QThread):
+    status = pyqtSignal(str)
+    transcript = pyqtSignal(str, str, bool)
+    error = pyqtSignal(str)
+
+    def __init__(self, api_key, model, parent=None):
+        super().__init__(parent)
+        self.api_key, self.model = api_key, model
+        self._stop_event = threading.Event()
+        self._text_queue = Queue()
+
+    def stop(self):
+        self._stop_event.set()
+        self._text_queue.put(None)
+
+    def send_text(self, text):
+        self._text_queue.put(text)
+
+    def run(self):
+        import asyncio
+        try:
+            asyncio.run(self._run_session())
+        except Exception as exc:
+            self.error.emit(str(exc))
+
+    async def _run_session(self):
+        from google import genai
+        import pyaudio
+        from google.genai import types
+        client = genai.Client(api_key=self.api_key, http_options={"api_version": "v1beta"})
+        audio = pyaudio.PyAudio()
+        stream_in = stream_out = None
+        self.status.emit("Connecting to Gemini Live…")
+        try:
+            stream_in = audio.open(format=pyaudio.paInt16, channels=1, rate=16000, input=True, frames_per_buffer=1024)
+            stream_out = audio.open(format=pyaudio.paInt16, channels=1, rate=24000, output=True, frames_per_buffer=2048)
+            config = {
+                "response_modalities": ["AUDIO"],
+                "input_audio_transcription": {},
+                "output_audio_transcription": {},
+                "system_instruction": "You are a helpful voice assistant. Understand and respond naturally in the language the user speaks, including English and Bangla. Keep replies concise.",
+            }
+            async with client.aio.live.connect(model=self.model, config=config) as session:
+                self.status.emit("Connected · Listening")
+                async def send_audio():
+                    while not self._stop_event.is_set():
+                        data = await asyncio.to_thread(stream_in.read, 1024, False)
+                        await session.send_realtime_input(audio=types.Blob(data=data, mime_type="audio/pcm;rate=16000"))
+                async def send_text():
+                    while not self._stop_event.is_set():
+                        try:
+                            text = await asyncio.to_thread(self._text_queue.get, True, 0.1)
+                        except Exception:
+                            continue
+                        if text is None: break
+                        await session.send_realtime_input(text=text)
+                async def receive():
+                    async for response in session.receive():
+                        content = response.server_content
+                        if not content: continue
+                        if content.input_transcription and content.input_transcription.text:
+                            self.transcript.emit("You", content.input_transcription.text, True)
+                        if content.output_transcription and content.output_transcription.text:
+                            self.transcript.emit("Gemini", content.output_transcription.text, False)
+                        if content.model_turn:
+                            for part in content.model_turn.parts:
+                                if part.inline_data and part.inline_data.data:
+                                    await asyncio.to_thread(stream_out.write, part.inline_data.data)
+                        if self._stop_event.is_set(): break
+                tasks = [asyncio.create_task(send_audio()), asyncio.create_task(send_text()), asyncio.create_task(receive())]
+                done, pending = await asyncio.wait(tasks, return_when=asyncio.FIRST_EXCEPTION)
+                for task in pending: task.cancel()
+                await asyncio.gather(*pending, return_exceptions=True)
+                for task in done: task.result()
+        finally:
+            self.status.emit("Disconnected")
+            if stream_in:
+                stream_in.stop_stream(); stream_in.close()
+            if stream_out:
+                stream_out.stop_stream(); stream_out.close()
+            audio.terminate()
+            client.close()
+
+
+class GeminiLiveWindow(QDialog):
+    """Native PyQt conversation window connected to Gemini Live."""
+    def __init__(self, api_key, model, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle("Gemini Live")
+        self.setMinimumWidth(480); self.resize(540, 500)
+        self.setStyleSheet("""
+            QDialog { background:#101512; color:#edf5ef; }
+            QLabel#header { background:#151b17; border-bottom:1px solid #29342e; padding:14px 16px; color:#e8f2eb; font-weight:600; }
+            QScrollArea { border:0; background:#101512; }
+            QLabel#bubble { background:#171e19; border:1px solid #29352e; border-radius:12px; padding:10px 12px; color:#e5eee8; }
+            QLabel#hint { color:#89958c; padding:8px; }
+            QLineEdit { background:#121814; border:1px solid #2c3831; border-radius:8px; padding:10px; color:#edf5ef; }
+            QPushButton { background:#27ee85; color:#082012; border:0; border-radius:18px; padding:8px 14px; font-weight:600; }
+            QPushButton#stop { background:#ef7474; }
+        """)
+        root=QVBoxLayout(self); root.setContentsMargins(0,0,0,0); root.setSpacing(0)
+        header=QLabel("✳   Gemini Live"); header.setObjectName("header"); root.addWidget(header)
+        scroll=QScrollArea(); scroll.setWidgetResizable(True); root.addWidget(scroll,1)
+        body=QWidget(); self.messages=QVBoxLayout(body); self.messages.setContentsMargins(16,16,16,16); self.messages.setSpacing(12); self.messages.addStretch(); scroll.setWidget(body)
+        row=QHBoxLayout(); row.setContentsMargins(14,12,14,6)
+        self.input=QLineEdit(); self.input.setPlaceholderText("Type a message…"); self.input.returnPressed.connect(self._send)
+        self.send_button=QPushButton("Send"); self.send_button.clicked.connect(self._send)
+        row.addWidget(self.input,1); row.addWidget(self.send_button); root.addLayout(row)
+        controls=QHBoxLayout(); controls.setContentsMargins(14,2,14,2)
+        self.status_label=QLabel("Starting…"); self.mic_button=QPushButton("End conversation"); self.mic_button.setObjectName("stop"); self.mic_button.clicked.connect(self.close)
+        controls.addWidget(self.status_label,1); controls.addWidget(self.mic_button); root.addLayout(controls)
+        self.hint=QLabel("Speak naturally in your language"); self.hint.setObjectName("hint"); root.addWidget(self.hint)
+        self.worker=GeminiLiveWorker(api_key,model,self)
+        self.worker.status.connect(self.status_label.setText)
+        self.worker.error.connect(self._show_error)
+        self.worker.transcript.connect(self._on_transcript)
+        self.worker.start()
+
+    def _add_message(self, who, text, is_user):
+        label=QLabel(f"{who}\n{text}"); label.setObjectName("bubble"); label.setWordWrap(True); label.setMaximumWidth(410)
+        if is_user: label.setStyleSheet("QLabel#bubble { background:#143421; border:1px solid #245439; }")
+        self.messages.insertWidget(self.messages.count()-1,label,0,Qt.AlignmentFlag.AlignRight if is_user else Qt.AlignmentFlag.AlignLeft)
+        QTimer.singleShot(0, lambda: self.findChild(QScrollArea).verticalScrollBar().setValue(self.findChild(QScrollArea).verticalScrollBar().maximum()))
+
+    def _on_transcript(self, who, text, is_user):
+        self._add_message(who,text,is_user)
+
+    def _send(self):
+        text=self.input.text().strip()
+        if text and self.worker.isRunning():
+            self.worker.send_text(text); self.input.clear()
+
+    def _show_error(self, message):
+        self.status_label.setText("Connection error")
+        self._add_message("Gemini Live",message,False)
+
+    def closeEvent(self,event):
+        if self.worker.isRunning():
+            self.worker.stop(); self.worker.wait(2500)
+        super().closeEvent(event)
+
+
 class VoiceApp(QMainWindow):
     toggle_record_requested = pyqtSignal()
     space_press_requested = pyqtSignal()
@@ -7313,6 +7482,14 @@ class VoiceApp(QMainWindow):
                 html = f'<span style="color:#8f9bae;">○ {_tip_esc(m_label)}</span>'
             _menu_rich_action(menu, html, partial(self._set_output_mode, m_key))
 
+        gemini_selected = current_mode == "gemini_live"
+        gemini_color = CP_GREEN if gemini_selected else "#8f9bae"
+        gemini_mark = "●" if gemini_selected else "○"
+        _menu_rich_action(
+            menu,
+            f'<span style="color:{gemini_color};">{gemini_mark} ✳ Gemini Live</span>',
+            partial(self._set_output_mode, "gemini_live"))
+
         menu.addSeparator()
 
         spc_active = self.config.get("stop_mode", "auto") == "space"
@@ -7333,6 +7510,37 @@ class VoiceApp(QMainWindow):
         _menu_rich_action(menu, '<span style="color:#8f9bae;">⚙ Voice Settings...</span>', self.show_settings)
 
         menu.exec(_menu_gpos(self.status_btn, menu))
+
+    def _ensure_gemini_vite_server(self):
+        import urllib.request
+        try:
+            with urllib.request.urlopen("http://127.0.0.1:5173", timeout=0.35): return "running"
+        except Exception: pass
+        app_dir = Path(__file__).with_name("gemini-live-app")
+        if not (app_dir / "node_modules").exists():
+            QMessageBox.warning(self, "Gemini Live", "Vite dependencies are missing. Run `npm install` in the gemini-live-app folder."); return False
+        try:
+            subprocess.Popen(["powershell.exe", "-NoExit", "-Command", f"Set-Location -LiteralPath '{str(app_dir)}'; npm run dev"], cwd=str(app_dir)); return "starting"
+        except Exception as exc:
+            QMessageBox.warning(self, "Gemini Live", f"Could not start Vite:\n{exc}"); return False
+
+    def _open_gemini_live(self):
+        if not self._ensure_gemini_vite_server(): return
+        def check_and_open(attempt=0):
+            import urllib.request
+            try:
+                with urllib.request.urlopen("http://127.0.0.1:5173", timeout=0.5):
+                    edge=shutil.which("msedge")
+                    if not edge:
+                        roots=[os.environ.get("PROGRAMFILES(X86)",r"C:\Program Files (x86)"),os.environ.get("PROGRAMFILES",r"C:\Program Files")]
+                        edge=next((str(Path(root)/"Microsoft/Edge/Application/msedge.exe") for root in roots if (Path(root)/"Microsoft/Edge/Application/msedge.exe").exists()),None)
+                    if edge: subprocess.Popen([edge,"--app=http://127.0.0.1:5173"])
+                    else: webbrowser.open("http://127.0.0.1:5173")
+                    return
+            except Exception:
+                if attempt<30: QTimer.singleShot(500,lambda:check_and_open(attempt+1))
+                else: QMessageBox.warning(self,"Gemini Live","Vite did not start. Check the npm terminal for errors.")
+        check_and_open()
 
     def _set_output_mode(self, mode):
         self.config["output_mode"] = mode
@@ -7357,7 +7565,7 @@ class VoiceApp(QMainWindow):
 
     def _update_status_tooltip(self):
         mode = self.config.get("output_mode", "search")
-        labels = {"search": "🔍 Search", "clipboard": "📋 Clipboard", "gg": "⚡ GG"}
+        labels = {"search": "🔍 Search", "clipboard": "📋 Clipboard", "gg": "⚡ GG", "gemini_live": "✳ Gemini Live"}
         self.status_btn.setToolTip(f"Voice Input\nLeft Click: Record\nRight Click: Mode Menu\nCurrent: {labels.get(mode, mode)}")
 
     def show_help(self):
@@ -7755,7 +7963,7 @@ class VoiceApp(QMainWindow):
             text_color = CP_GREEN
 
         mode = self.config.get("output_mode", "search")
-        border_color = {"search": "#FF8C00", "clipboard": "#00BFFF", "gg": "#39FF14"}.get(mode, "#FF8C00")
+        border_color = {"search": "#FF8C00", "clipboard": "#00BFFF", "gg": "#39FF14", "gemini_live": CP_GREEN}.get(mode, "#FF8C00")
         self.lang_btn.setText(lbl)
         self.lang_btn.setStyleSheet(f"""
             QPushButton#lang {{
@@ -7847,6 +8055,9 @@ class VoiceApp(QMainWindow):
         return self._active_language
 
     def toggle_record(self):
+        if self.config.get("output_mode") == "gemini_live":
+            self._open_gemini_live()
+            return
         if self.config.get("engine", "local") == "browser":
             if self._live_recording:
                 self._stop_continuous()
@@ -8154,3 +8365,5 @@ if __name__ == "__main__":
     app.setStyleSheet(GLOBAL_QSS)
     _filter = AppEventFilter(); app.installEventFilter(_filter)
     window = StatusBar(); _main_window = window; window.show(); calculate_time_to_appear(start_time); sys.exit(app.exec())
+
+
