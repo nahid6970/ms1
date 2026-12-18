@@ -30,3 +30,5 @@ header{padding-right:4px}
 .model-setting{display:flex;flex-direction:column;gap:6px;color:#aab6ad;font-size:12px}.model-setting select{height:38px;width:100%;padding:0 10px;background:#0e1410;color:#edf5ef;border:1px solid #35443a;border-radius:7px;font:inherit}.font-section-title{padding-top:6px;border-top:1px solid #29372f;color:#dce8df;font-size:12px;font-weight:650}
 
 .font-section-title{width:100%;display:flex;justify-content:space-between;align-items:center;text-align:left;padding:8px 0;background:none;border:0;cursor:pointer}.font-section-title span{color:#28ee85}
+
+.markdown-content p{margin:0 0 10px}.markdown-content p:last-child{margin-bottom:0}.markdown-content ul{margin:0 0 10px;padding-left:22px}.markdown-content code{padding:2px 5px;border-radius:4px;background:#0d120f;font-family:Consolas,monospace}.markdown-content pre{padding:10px;border-radius:7px;background:#0d120f;overflow-x:auto;white-space:pre}.markdown-content a{color:#68e8a1}
