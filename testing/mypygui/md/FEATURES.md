@@ -15,3 +15,9 @@
 
 ## MyPyGUI status-bar utilities
 **Status:** Existing project functionality. Main code is `mypygui_qt.py`; settings/config and long-form history are in the project root.
+
+## Conversation modes and Markdown
+- Header mode switch: **Voice** keeps Gemini Live speech input and spoken Live responses. **Text** keeps the Gemini Live mic/transcription active, then routes recognized speech or typed input to the configured text model for a written answer.
+- Settings stores the selected text model in `localStorage` (`gemini-text-model`). Supported choices: `gemini-3.5-flash-lite`, `gemini-3.5-flash`, `gemini-3.1-flash-lite`, and `gemini-3.8-flash`.
+- `gemini-live-app/server.js` handles `textModel` WebSocket messages with recent conversation history and the API key from `gemini_live_config.json`; model IDs are validated.
+- `src/Markdown.jsx` renders headings, emphasis, lists, code, links, tables, and horizontal rules. Keep output as React elements; do not use `dangerouslySetInnerHTML`.

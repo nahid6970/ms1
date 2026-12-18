@@ -17,3 +17,9 @@ Windows PyQt6 status-bar utility (`mypygui_qt.py`) plus a separate Gemini Live c
 - Keep the `BrowserWindow` reference and Vite `base: './'` for packaged files.
 - Frameless header is draggable; interactive controls must use `-webkit-app-region: no-drag`.
 - Rebuild the executable after source changes; close it first if release files are locked.
+
+## Conversation behavior
+- Voice mode uses Gemini Live for speech input and Live responses.
+- Text mode still sends microphone audio to Gemini Live for transcription; transcripts and typed messages go to the selected text model, whose response is shown as text.
+- The text-model setting is saved in localStorage. Supported model IDs are listed in `md/FEATURES.md`; the bridge validates model IDs and reads the API key from local config.
+- Markdown is rendered by `gemini-live-app/src/Markdown.jsx`; tables scroll horizontally in message bubbles and `---` becomes a horizontal rule. Keep model output escaped as React text/elements.

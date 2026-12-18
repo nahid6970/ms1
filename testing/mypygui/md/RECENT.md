@@ -8,3 +8,10 @@
 **Known Issues:** Verify Live API, model access, microphone, and playback on target device after audio changes.
 
 *Next: Keep docs aligned with implementation; rebuild app after source changes.*
+
+## [2026-12-19] Text mode, model selection, and Markdown
+**What We Accomplished:** Added a Voice/Text switch. Text mode keeps Gemini Live speech transcription and uses the selected text model for written answers. Added text-model choices and Markdown rendering for formatted responses, tables, and separators.
+
+**Files Modified:** `gemini-live-app/src/main.jsx`, `src/Markdown.jsx`, `src/style.css`, `server.js`, local config, and `md/FEATURES.md` / `md/AI_CONTEXT.md`.
+
+**Build:** Run `npm run build:app` from `gemini-live-app/`; output is under `release/win-unpacked/`.
