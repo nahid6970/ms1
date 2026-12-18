@@ -1,2 +1,74 @@
-import http from 'node:http';import fs from 'node:fs';import path from 'node:path';import{fileURLToPath}from'node:url';import{WebSocketServer,WebSocket}from'ws';import{GoogleGenAI}from'@google/genai';const here=path.dirname(fileURLToPath(import.meta.url)),cfgPath=process.env.GEMINI_LIVE_CONFIG_PATH||path.resolve(process.cwd(),'..','gemini_live_config.json');const server=http.createServer((q,r)=>{if(q.url==='/health'){r.writeHead(200,{'Content-Type':'application/json'});r.end('{"service":"gemini-live-bridge"}');return}r.writeHead(404);r.end()});const wss=new WebSocketServer({server,path:'/live'});wss.on('connection',async client=>{let session;const send=o=>client.readyState===WebSocket.OPEN&&client.send(JSON.stringify(o));try{const cfg=JSON.parse(fs.readFileSync(cfgPath,'utf8'));if(!cfg.api_key)throw Error('API key missing in Gemini Live settings.');const ai=new GoogleGenAI({apiKey:cfg.api_key,httpOptions:{apiVersion:'v1beta'}});session=await ai.live.connect({model:cfg.model||'gemini-4-live',config:{responseModalities:['AUDIO'],inputAudioTranscription:{},outputAudioTranscription:{},systemInstruction:'Be a concise helpful voice assistant. Understand English and Bangla and reply naturally in the language the user speaks.'},callbacks:{onmessage:m=>{const c=m.serverContent;if(c?.inputTranscription?.text)send({type:'transcript',role:'user',text:c.inputTranscription.text});if(c?.outputTranscription?.text)send({type:'transcript',role:'assistant',text:c.outputTranscription.text});for(const p of c?.modelTurn?.parts||[])if(p.inlineData?.data)send({type:'audio',data:p.inlineData.data,mimeType:p.inlineData.mimeType||'audio/pcm;rate=24000'});if(c?.turnComplete)send({type:'turnComplete'})},onerror:e=>send({type:'error',message:e.message||String(e)})}});send({type:'status',status:'Connected · Ready'});client.on('message',raw=>{try{const m=JSON.parse(raw);if(m.type==='audio')session.sendRealtimeInput({audio:{data:m.data,mimeType:'audio/pcm;rate=16000'}});if(m.type==='text')session.sendRealtimeInput({text:m.text})}catch(e){send({type:'error',message:e.message})}})}catch(e){send({type:'error',message:e.message||String(e)})}client.on('close',()=>{try{session?.close()}catch{}})});server.listen(18765,'127.0.0.1',()=>console.log('Gemini bridge listening at 127.0.0.1:18765'));
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { WebSocketServer, WebSocket } from 'ws';
+import { GoogleGenAI } from '@google/genai';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const cfgPath = process.env.GEMINI_LIVE_CONFIG_PATH || path.resolve(process.cwd(), '..', 'gemini_live_config.json');
+const server = http.createServer((req, res) => {
+  if (req.url === '/health') {
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end('{"service":"gemini-live-bridge"}');
+    return;
+  }
+  res.writeHead(404);
+  res.end();
+});
+const wss = new WebSocketServer({ server, path: '/live' });
+wss.on('connection', async client => {
+  let session;
+  let ai;
+  const send = value => client.readyState === WebSocket.OPEN && client.send(JSON.stringify(value));
+  try {
+    const cfg = JSON.parse(fs.readFileSync(cfgPath, 'utf8'));
+    if (!cfg.api_key) throw new Error('API key missing in Gemini Live settings.');
+    ai = new GoogleGenAI({ apiKey: cfg.api_key, httpOptions: { apiVersion: 'v1beta' } });
+    session = await ai.live.connect({
+      model: cfg.model || 'gemini-4-live',
+      config: {
+        responseModalities: ['AUDIO'], inputAudioTranscription: {}, outputAudioTranscription: {},
+        systemInstruction: 'Be a concise helpful voice assistant. Understand English and Bangla and reply naturally in the language the user speaks.'
+      },
+      callbacks: {
+        onmessage: message => {
+          const content = message.serverContent;
+          if (content?.inputTranscription?.text) send({ type: 'transcript', role: 'user', text: content.inputTranscription.text });
+          if (content?.outputTranscription?.text) send({ type: 'transcript', role: 'assistant', text: content.outputTranscription.text });
+          for (const part of content?.modelTurn?.parts || []) if (part.inlineData?.data) send({ type: 'audio', data: part.inlineData.data, mimeType: part.inlineData.mimeType || 'audio/pcm;rate=24000' });
+          if (content?.turnComplete) send({ type: 'turnComplete' });
+        },
+        onerror: error => send({ type: 'error', message: error.message || String(error) })
+      }
+    });
+    send({ type: 'status', status: 'Connected · Ready' });
+    client.on('message', async raw => {
+      try {
+        const message = JSON.parse(raw);
+        if (message.type === 'audio') session.sendRealtimeInput({ audio: { data: message.data, mimeType: 'audio/pcm;rate=16000' } });
+        else if (message.type === 'text') session.sendRealtimeInput({ text: message.text });
+        else if (message.type === 'textModel') {
+          const cfg = JSON.parse(fs.readFileSync(cfgPath, 'utf8'));
+          const history = (Array.isArray(message.messages) ? message.messages : []).slice(-24)
+            .filter(item => typeof item?.text === 'string' && ['user', 'assistant'].includes(item.role))
+            .map(item => ({ role: item.role === 'assistant' ? 'model' : 'user', parts: [{ text: item.text }] }));
+          if (!history.length || history.at(-1).role !== 'user') throw new Error('A user message is required.');
+          const result = await ai.models.generateContent({
+            model: cfg.text_model || 'gemini-3.5-flash-lite',
+            contents: history,
+            config: { systemInstruction: 'Be a concise, helpful assistant. Understand English and Bangla and reply naturally in the language the user uses.' }
+          });
+          send({ type: 'textReply', text: result.text || '' });
+        }
+      } catch (error) {
+        send({ type: 'error', message: error.message || String(error) });
+      }
+    });
+  } catch (error) {
+    send({ type: 'error', message: error.message || String(error) });
+  }
+  client.on('close', () => { try { session?.close(); } catch {} });
+});
+server.listen(18765, '127.0.0.1', () => console.log('Gemini bridge listening at 127.0.0.1:18765'));
 
