@@ -7,7 +7,11 @@
     "dev": "node dev.js",
     "server": "node server.js",
     "vite": "vite --host 127.0.0.1",
-    "server-and-vite": "concurrently -k \"npm:server\" \"npm:vite\""
+    "server-and-vite": "concurrently -k \"npm:server\" \"npm:vite\"",
+    "desktop": "concurrently -k \"npm:dev\" \"npm:electron\"",
+    "electron": "electron .",
+    "build:web": "vite build",
+    "build:app": "npm run build:web && electron-builder --win dir"
   },
   "dependencies": {
     "@google/genai": "^3.11.1",
@@ -17,5 +21,31 @@
     "react-dom": "latest",
     "vite": "latest",
     "ws": "^8.18.3"
+  },
+  "main": "electron/main.cjs",
+  "devDependencies": {
+    "electron": "^37.2.0",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "com.delta.geminilive",
+    "productName": "Gemini Live",
+    "asar": false,
+    "files": [
+      "electron/**/*",
+      "dist/**/*",
+      "package.json",
+      "server.js",
+      "node_modules/**/*"
+    ],
+    "directories": {
+      "output": "release"
+    },
+    "win": {
+      "target": [
+        "portable"
+      ],
+      "artifactName": "Gemini-Live-${version}.${ext}"
+    }
   }
 }

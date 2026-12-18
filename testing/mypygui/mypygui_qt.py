@@ -7511,36 +7511,19 @@ class VoiceApp(QMainWindow):
 
         menu.exec(_menu_gpos(self.status_btn, menu))
 
-    def _ensure_gemini_vite_server(self):
-        import urllib.request
-        try:
-            with urllib.request.urlopen("http://127.0.0.1:5173", timeout=0.35): return "running"
-        except Exception: pass
-        app_dir = Path(__file__).with_name("gemini-live-app")
-        if not (app_dir / "node_modules").exists():
-            QMessageBox.warning(self, "Gemini Live", "Vite dependencies are missing. Run `npm install` in the gemini-live-app folder."); return False
-        try:
-            subprocess.Popen(["powershell.exe", "-NoExit", "-Command", f"Set-Location -LiteralPath '{str(app_dir)}'; npm run dev"], cwd=str(app_dir)); return "starting"
-        except Exception as exc:
-            QMessageBox.warning(self, "Gemini Live", f"Could not start Vite:\n{exc}"); return False
-
     def _open_gemini_live(self):
-        if not self._ensure_gemini_vite_server(): return
-        def check_and_open(attempt=0):
-            import urllib.request
-            try:
-                with urllib.request.urlopen("http://127.0.0.1:5173", timeout=0.5):
-                    edge=shutil.which("msedge")
-                    if not edge:
-                        roots=[os.environ.get("PROGRAMFILES(X86)",r"C:\Program Files (x86)"),os.environ.get("PROGRAMFILES",r"C:\Program Files")]
-                        edge=next((str(Path(root)/"Microsoft/Edge/Application/msedge.exe") for root in roots if (Path(root)/"Microsoft/Edge/Application/msedge.exe").exists()),None)
-                    if edge: subprocess.Popen([edge,"--app=http://127.0.0.1:5173"])
-                    else: webbrowser.open("http://127.0.0.1:5173")
-                    return
-            except Exception:
-                if attempt<30: QTimer.singleShot(500,lambda:check_and_open(attempt+1))
-                else: QMessageBox.warning(self,"Gemini Live","Vite did not start. Check the npm terminal for errors.")
-        check_and_open()
+        app_dir = Path(__file__).with_name("gemini-live-app")
+        packaged = app_dir / "release" / "win-unpacked" / "Gemini Live.exe"
+        if packaged.exists():
+            subprocess.Popen([str(packaged)], cwd=str(app_dir))
+            return
+        if not (app_dir / "node_modules" / "electron").exists():
+            QMessageBox.warning(self, "Gemini Live", "Electron dependencies are missing. Run npm install in gemini-live-app.")
+            return
+        try:
+            subprocess.Popen(["powershell.exe", "-NoExit", "-Command", f"Set-Location -LiteralPath '{str(app_dir)}'; npm run desktop"], cwd=str(app_dir))
+        except Exception as exc:
+            QMessageBox.warning(self, "Gemini Live", f"Could not start Gemini Live:\n{exc}")
 
     def _set_output_mode(self, mode):
         self.config["output_mode"] = mode
