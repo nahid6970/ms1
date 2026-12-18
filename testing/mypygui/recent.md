@@ -190,3 +190,7 @@ Note: This leaves komorebi paused after restart — user unpauses manually. A sm
 Live-test workspace app rules: right-click a dot → assign an exe → launch it → confirm it opens on that workspace; remove the rule afterwards.
 
 Verify event pipe stays stable after the FILE_FLAG_OVERLAPPED fix (no more error 230 loop in log).
+
+## 2026-12-18 — Gemini Live desktop documentation
+- Added `dev.md` and focused project docs under `md/`.
+- Current architecture: MyPyGUI launches Electron; React UI and local Node Gemini bridge run in the desktop app.
