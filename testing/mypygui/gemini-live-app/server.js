@@ -55,7 +55,7 @@ wss.on('connection', async client => {
             .map(item => ({ role: item.role === 'assistant' ? 'model' : 'user', parts: [{ text: item.text }] }));
           if (!history.length || history.at(-1).role !== 'user') throw new Error('A user message is required.');
           const result = await ai.models.generateContent({
-            model: cfg.text_model || 'gemini-3.5-flash-lite',
+            model: ['gemini-3.5-flash-lite','gemini-3.5-flash','gemini-3.1-flash-lite','gemini-3.8-flash'].includes(message.model) ? message.model : (cfg.text_model || 'gemini-3.5-flash-lite'),
             contents: history,
             config: { systemInstruction: 'Be a concise, helpful assistant. Understand English and Bangla and reply naturally in the language the user uses.' }
           });
@@ -71,4 +71,5 @@ wss.on('connection', async client => {
   client.on('close', () => { try { session?.close(); } catch {} });
 });
 server.listen(18765, '127.0.0.1', () => console.log('Gemini bridge listening at 127.0.0.1:18765'));
+
 
