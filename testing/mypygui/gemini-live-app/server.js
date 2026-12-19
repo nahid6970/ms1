@@ -94,7 +94,7 @@ wss.on('connection', async (client, request) => {
           }
           if (!cfg.cli_api_password) throw new Error('Gemini CLI account password is missing from local settings.');
           const script = process.env.GEMINI_CLI_SCRIPT || 'C:/@delta/ms1/tools/Gemini_CLI/gemini_cli.py';
-          const child = spawn(process.env.PYTHON_EXECUTABLE || 'python', [script, '--password', cfg.cli_api_password, '--model', model, '--project-root', cfg.cli_project_root || process.cwd(), '--max-tool-loops', '8', '-p', conversation], { windowsHide: true, env: { ...process.env, PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1' } });
+          const child = spawn(process.env.PYTHON_EXECUTABLE || 'python', [script, '--password', cfg.cli_api_password, '--model', model, '--project-root', cfg.cli_project_root || process.cwd(), '--max-tool-loops', '8', '--raw-output', '-p', conversation], { windowsHide: true, env: { ...process.env, PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1' } });
           let output = '', errors = '';
           child.stdout.on('data', chunk => { const text = chunk.toString(); output += text; for (const line of text.split(/\r?\n/)) if (/tool|running|searching|reading|writing|screenshot|command/i.test(line)) send({ type: 'toolStatus', status: 'running', name: line.replace(/\x1b\[[0-9;]*m/g, '').trim().slice(0, 100) || 'Gemini CLI is working…' }); });
           child.stderr.on('data', chunk => { errors += chunk.toString(); });
@@ -103,7 +103,8 @@ wss.on('connection', async (client, request) => {
             send({ type: 'toolStatus', status: 'done', name: '' });
             if (code !== 0) { send({ type: 'error', message: (errors || output).replace(/\x1b\[[0-9;]*m/g, '').trim().slice(-1200) || `Gemini CLI exited with code ${code}.` }); return; }
             const clean = output.replace(/\x1b\[[0-9;]*m/g, '').trim();
-            send({ type: 'textReply', text: clean || 'Gemini CLI finished without a text response.' });
+            const responses = [...clean.matchAll(/__APP_RESPONSE_BEGIN__\s*([\s\S]*?)\s*__APP_RESPONSE_END__/g)];
+            send({ type: 'textReply', text: responses.at(-1)?.[1]?.trim() || clean || 'Gemini CLI finished without a text response.' });
           });
         }
       } catch (error) {
