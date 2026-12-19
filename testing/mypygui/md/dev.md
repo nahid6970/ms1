@@ -10,6 +10,10 @@ MyPyGUI is a Windows PyQt6 status-bar utility. The Gemini Live conversation is a
 - `gemini-live-app/server.js` — local Node WebSocket bridge to Gemini Live. It reads the local API configuration and keeps the key out of renderer code.
 - `gemini_live_config.json` — local API key and model configuration; ignored by Git. Never commit or copy its key into documentation.
 
+## Window frame and controls
+
+The Windows app intentionally uses a frameless Electron window. Keep `frame: false` in `electron/main.cjs`; the UI owns the header, drag region, close button, and dark styling. Preserve the BrowserWindow reference and ensure buttons inside the draggable header use `-webkit-app-region: no-drag`.
+
 ## Run in development
 
 From `gemini-live-app/`:
