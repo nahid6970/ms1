@@ -7032,6 +7032,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Gemini terminal CLI")
     parser.add_argument("startup_args", nargs="*", help="Optional startup command such as /api 09")
     parser.add_argument("-p", "--prompt", help="Run one prompt and exit")
+    parser.add_argument("--raw-output", action="store_true", help="Emit raw Markdown response markers for app integrations")
     parser.add_argument("-gui", "--gui", action="store_true", help="Display output in Cyberpunk PyQt6 GUI window")
     parser.add_argument("--api-key", default=None, help="Gemini API key")
     parser.add_argument("--password", "--api-password", dest="api_password", default=None, help="Password for locked API accounts")
@@ -7696,7 +7697,12 @@ def main() -> int:
                     last_assistant_response_text = text
                     last_assistant_raw_markdown = raw_txt
                     print()
-                    print(text)
+                    if args.raw_output:
+                        print("\n__APP_RESPONSE_BEGIN__")
+                        print(raw_txt)
+                        print("__APP_RESPONSE_END__\n")
+                    else:
+                        print(text)
                     print()
 
                 function_calls = extract_function_calls(parts)
