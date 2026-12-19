@@ -1,115 +1,190 @@
-# Browser Automation Documentation - Index
+# Gemini CLI Documentation - Index
 
-## 📖 Main Guide
+## 🎯 Quick Navigation
 
+### Browser Automation
+📖 **[BROWSER_AUTOMATION_GUIDE.md](BROWSER_AUTOMATION_GUIDE.md)** - Complete browser automation guide
+
+### Usage Tracking & Refresh
+📊 **[README_USAGE_REFRESH.md](README_USAGE_REFRESH.md)** - Quick reference for usage count refresh features
+📊 **[USAGE_TRACKING_GUIDE.md](USAGE_TRACKING_GUIDE.md)** - Complete usage tracking guide
+
+### Integration & Setup
+🔗 **[INTEGRATIONS.md](INTEGRATIONS.md)** - How external apps connect to Gemini CLI
+📝 **[README.md](README.md)** - Project overview and quick start
+
+---
+
+## 📊 Usage Tracking Documentation
+
+### Quick Reference
+**[README_USAGE_REFRESH.md](README_USAGE_REFRESH.md)** - **START HERE**
+- TL;DR: Two ways to refresh counts
+- Quick test instructions
+- Common questions
+
+### Complete Guides
+**[USAGE_TRACKING_GUIDE.md](USAGE_TRACKING_GUIDE.md)** - Comprehensive guide
+- How tracking works
+- Where usage is tracked
+- Common workflows
+- Debugging and troubleshooting
+
+### Technical Details
+**[USAGE_RELOAD_FIX.md](USAGE_RELOAD_FIX.md)** - Auto-reload implementation
+- Why it's needed
+- How it works
+- Code changes
+
+**[REFRESH_KEY_FEATURE.md](REFRESH_KEY_FEATURE.md)** - Press 'R' to refresh
+- Feature overview
+- Implementation details
+- Screen redraw flow
+
+**[REFRESH_FIX_FINAL.md](REFRESH_FIX_FINAL.md)** - Technical deep dive
+- Root cause analysis
+- Why previous implementation failed
+- How the fix works
+
+---
+
+## 🌐 Browser Automation Documentation
+
+### Main Guide
 **[BROWSER_AUTOMATION_GUIDE.md](BROWSER_AUTOMATION_GUIDE.md)** - **START HERE**
 - Complete usage guide
 - Tool reference
 - Examples and workflows
-- Best practices
-- Troubleshooting
+- Best practices and troubleshooting
 
-## 🚀 Quick References
-
+### Quick References
 **[NO_PLAYWRIGHT_FIX.md](NO_PLAYWRIGHT_FIX.md)** - No dependencies needed
 - How it works without Playwright
 - What changed and why
-- Quick test instructions
 
 **[ACCESSIBILITY_REF_SOLUTION.md](ACCESSIBILITY_REF_SOLUTION.md)** - Modern forms
 - Why @refs are needed
 - CSS vs @ref selectors
-- Quick reference table
 
 **[BROWSER_FORM_INSPECTION_SETUP.md](BROWSER_FORM_INSPECTION_SETUP.md)** - Setup guide
 - Installation steps
 - Two inspection approaches
-- When to use each
 
 **[IMPLEMENTATION_SUMMARY.md](IMPLEMENTATION_SUMMARY.md)** - What was built
 - Technical overview
 - Files modified
 - Key features added
 
-## 📚 Other Documentation
+---
 
-**[README.md](README.md)** - Project overview
-- Quick start
-- Feature highlights
-- Links to detailed docs
+## 🔗 Integration Documentation
 
-**[INTEGRATIONS.md](INTEGRATIONS.md)** - External app integrations & move guide
-- How Gemini Live (CLI mode) and Pi AI agent connect to `Gemini_CLI`
-- Usage-count tracking in `model_prefs.json`
-- What breaks and what to update if project folders are moved
+**[INTEGRATIONS.md](INTEGRATIONS.md)** - External app integrations
+- How Gemini Live (CLI mode) connects
+- How Pi AI agent connects via proxy
+- Usage count tracking
+- What breaks if you move folders
 
-**[recent.md](recent.md)** / **[Recentfixes.md](Recentfixes.md)** - Change history
+---
+
+## 📝 Change History
+
+**[recent.md](recent.md)** - Recent implementation details
+- Latest changes
+- Technical context
+- Pending tasks
+
+**[Recentfixes.md](Recentfixes.md)** - Bug fixes and improvements
+- Terminal input/paste fixes
+- Response output wrapping
 - Recent updates
-- Bug fixes
-- New features
 
-## 🎯 Quick Start
+---
 
+## 🎯 Find What You Need
+
+### "How do I see updated usage counts?"
+→ [README_USAGE_REFRESH.md](README_USAGE_REFRESH.md)
+
+### "How does usage tracking work?"
+→ [USAGE_TRACKING_GUIDE.md](USAGE_TRACKING_GUIDE.md)
+
+### "Press 'R' doesn't work"
+→ [REFRESH_KEY_FEATURE.md](REFRESH_KEY_FEATURE.md) → Troubleshooting section
+
+### "How do I automate web forms?"
+→ [BROWSER_AUTOMATION_GUIDE.md](BROWSER_AUTOMATION_GUIDE.md)
+
+### "Do I need Playwright?"
+→ [NO_PLAYWRIGHT_FIX.md](NO_PLAYWRIGHT_FIX.md)
+
+### "My form has no name attributes"
+→ [ACCESSIBILITY_REF_SOLUTION.md](ACCESSIBILITY_REF_SOLUTION.md)
+
+### "How does Gemini Live connect to the CLI?"
+→ [INTEGRATIONS.md](INTEGRATIONS.md)
+
+### "What's new?"
+→ [recent.md](recent.md) / [Recentfixes.md](Recentfixes.md)
+
+---
+
+## 🚀 Quick Start Guides
+
+### Usage Count Refresh
+```bash
+# Method 1: Auto-reload (easiest)
+python gemini_cli.py --password 182358
+> /mm  # Automatically reloads from file
+
+# Method 2: Press 'R' (real-time)
+> /mm  # Keep picker open
+# (Use Gemini Live in another window)
+# Press 'R' in picker → Updates instantly!
+```
+
+### Browser Automation
 ```bash
 # 1. Install agent-browser
 npm install -g agent-browser
 
-# 2. Test it
-agent-browser --version
-
-# 3. Use it in Gemini CLI
-agent-browser open --headed "https://example.com/form" fill using @profile.md
+# 2. Use in CLI
+python gemini_cli.py --password 182358
+> agent-browser open --headed "https://example.com" fill form
 ```
 
-## ❓ Common Questions
+---
 
-### "Which document should I read?"
+## 📊 Documentation Status
 
-**Just getting started?** → [BROWSER_AUTOMATION_GUIDE.md](BROWSER_AUTOMATION_GUIDE.md)
+### Usage Tracking
+| Document | Status | Purpose |
+|----------|--------|---------|
+| README_USAGE_REFRESH.md | ✅ Complete | Quick reference |
+| USAGE_TRACKING_GUIDE.md | ✅ Complete | Comprehensive guide |
+| USAGE_RELOAD_FIX.md | ✅ Complete | Auto-reload details |
+| REFRESH_KEY_FEATURE.md | ✅ Complete | 'R' key feature |
+| REFRESH_FIX_FINAL.md | ✅ Complete | Technical deep dive |
 
-**Form not filling correctly?** → [ACCESSIBILITY_REF_SOLUTION.md](ACCESSIBILITY_REF_SOLUTION.md)
+### Browser Automation
+| Document | Status | Purpose |
+|----------|--------|---------|
+| BROWSER_AUTOMATION_GUIDE.md | ✅ Complete | Main guide |
+| ACCESSIBILITY_REF_SOLUTION.md | ✅ Complete | @ref selectors |
+| NO_PLAYWRIGHT_FIX.md | ✅ Complete | Dependency-free |
+| BROWSER_FORM_INSPECTION_SETUP.md | ✅ Complete | Setup guide |
+| IMPLEMENTATION_SUMMARY.md | ✅ Complete | Technical overview |
 
-**Setup issues?** → [BROWSER_FORM_INSPECTION_SETUP.md](BROWSER_FORM_INSPECTION_SETUP.md)
+### Integration
+| Document | Status | Purpose |
+|----------|--------|---------|
+| INTEGRATIONS.md | ✅ Complete | External app connections |
+| README.md | ✅ Updated | Project overview |
 
-**Want technical details?** → [IMPLEMENTATION_SUMMARY.md](IMPLEMENTATION_SUMMARY.md)
+---
 
-### "Do I need Playwright?"
+## 🎉 Everything is Up to Date!
 
-**No!** See [NO_PLAYWRIGHT_FIX.md](NO_PLAYWRIGHT_FIX.md)
+All documentation is complete, current, and ready to use. Start with the quick reference guides and dive deeper as needed.
 
-### "My form has no name attributes. What do I do?"
-
-Use `@ref` selectors! See [ACCESSIBILITY_REF_SOLUTION.md](ACCESSIBILITY_REF_SOLUTION.md)
-
-### "How does this compare to T3-Code?"
-
-Same capabilities - both use inspect-first, both support @refs, both handle Unicode. See [BROWSER_AUTOMATION_GUIDE.md](BROWSER_AUTOMATION_GUIDE.md) comparison section.
-
-## 🔧 Tools Reference
-
-| Tool | Purpose | When to Use |
-|------|---------|-------------|
-| `check_agent_browser()` | Check availability | Always first |
-| `browser_open(url)` | Open browser | Start automation |
-| `browser_inspect_form()` | Get HTML fields | Standard forms |
-| `browser_snapshot()` | Get @refs | Modern forms |
-| `browser_type(sel, text)` | Fill input | Any field |
-| `browser_click(selector)` | Click element | Buttons, links |
-| `browser_select(sel, val)` | Dropdown | Select fields |
-
-## 📝 Documentation Status
-
-| Document | Status | Last Updated |
-|----------|--------|--------------|
-| BROWSER_AUTOMATION_GUIDE.md | ✅ Complete | 2026-12-15 |
-| ACCESSIBILITY_REF_SOLUTION.md | ✅ Complete | 2026-12-15 |
-| NO_PLAYWRIGHT_FIX.md | ✅ Complete | 2026-12-15 |
-| BROWSER_FORM_INSPECTION_SETUP.md | ✅ Complete | 2026-12-15 |
-| IMPLEMENTATION_SUMMARY.md | ✅ Complete | 2026-12-15 |
-| README.md | ✅ Updated | 2026-12-15 |
-
-## 🎉 You're Ready!
-
-All documentation is complete and up-to-date. Start with [BROWSER_AUTOMATION_GUIDE.md](BROWSER_AUTOMATION_GUIDE.md) and you'll have everything you need.
-
-**Happy automating! 🚀**
+**Happy coding! 🚀**
