@@ -19,16 +19,18 @@ const server = http.createServer((req, res) => {
   res.end();
 });
 const wss = new WebSocketServer({ server, path: '/live' });
-wss.on('connection', async client => {
+wss.on('connection', async (client, request) => {
   let session;
   let ai;
+  const requestedModel = new URL(request.url, 'http://127.0.0.1').searchParams.get('model');
+  const liveModel = ['gemini-4-live', 'gemini-3.8-live', 'gemini-2.5-flash-native-audio-latest'].includes(requestedModel) ? requestedModel : null;
   const send = value => client.readyState === WebSocket.OPEN && client.send(JSON.stringify(value));
   try {
     const cfg = JSON.parse(fs.readFileSync(cfgPath, 'utf8'));
     if (!cfg.api_key) throw new Error('API key missing in Gemini Live settings.');
     ai = new GoogleGenAI({ apiKey: cfg.api_key, httpOptions: { apiVersion: 'v1beta' } });
     session = await ai.live.connect({
-      model: cfg.model || 'gemini-4-live',
+      model: liveModel || cfg.model || 'gemini-4-live',
       config: {
         responseModalities: ['AUDIO'], inputAudioTranscription: {}, outputAudioTranscription: {},
         systemInstruction: 'Be a concise helpful voice assistant. Understand English and Bangla and reply naturally in the language the user speaks.'
