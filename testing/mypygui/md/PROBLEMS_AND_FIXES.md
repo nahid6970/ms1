@@ -23,3 +23,9 @@
 
 ## [2026-12-19] Wake-word mode bypassed or failed on non-ASCII words
 **Problem:** Wake mode let the first utterance through without the wake word, re-armed incorrectly on mode switch, and failed for non-ASCII wake words. **Cause:** `wakeArmedRef` started as `true`, clicking the Wake button set it to `true`, and the regex used ASCII-only `\b`. **Fix:** Initialized `wakeArmedRef` to `micMode !== 'wake'`, disarmed on switching to Wake mode, and replaced `\b` with Unicode-aware `(?:^|[^\p{L}\p{N}])...(?:$|[^\p{L}\p{N}])` (`iu`). **Files:** `gemini-live-app/src/main.jsx`.
+
+## [2026-12-19] Loading status scrolled out of view
+**Problem:** `#tool-loading-status` stopped showing once the conversation grew past the viewport height. **Cause:** It was rendered at the top of the scrollable `#conversation-view` container before all messages. **Fix:** Moved `#tool-loading-status` outside `#conversation-view` directly above `<footer>` with `flex: none` and `role="status"`. **Files:** `gemini-live-app/src/main.jsx`, `gemini-live-app/src/style.css`.
+
+## [2026-12-19] CLI/Text auto-scroll stopped partway on tall replies
+**Problem:** After a long CLI/Text reply arrived, the chat sometimes stopped partway down instead of scrolling to the bottom. **Cause:** Checking only `scrollHeight - scrollTop - clientHeight < 120` flipped `shouldAutoScrollRef` to `false` when a tall `textReply` jumped `scrollHeight` or when `toolStatus` resized `.chat`. **Fix:** Tracked `lastScrollTopRef` so auto-scroll only disables when the user actually scrolls up (`el.scrollTop < lastScrollTopRef.current - 2`), ran scroll in `useEffect([messages, toolStatus])`, and used double `requestAnimationFrame` + a `120ms` follow-up. **Files:** `gemini-live-app/src/main.jsx`.

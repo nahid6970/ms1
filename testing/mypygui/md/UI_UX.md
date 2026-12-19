@@ -1,7 +1,7 @@
 # UI/UX Design Notes
 
 ## Gemini Live window
-**Layout:** Frameless resizable window, draggable title/header, custom close button, scrollable chat, compact composer with text input, icon send, and round mic control. Footer connection/help text was removed per user request.
+**Layout:** Frameless resizable window, draggable title/header, custom close button, scrollable chat, pinned tool/loading status pill (`#tool-loading-status`) directly above the composer so it never scrolls out of view, compact composer with text input, icon send, and round mic control. Footer connection/help text was removed per user request.
 
 **Theme:** Near-black green tint, dark green chat bubbles, green send/idle mic, red recording state. Segoe UI/system sans-serif with Bengali fallback.
 

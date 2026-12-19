@@ -45,3 +45,10 @@
 **Files Modified:** `gemini-live-app/src/Markdown.jsx`, `gemini-live-app/src/main.jsx`, `gemini-live-app/src/style.css`, `gemini-live-app/electron/main.cjs`, `gemini-live-app/electron/preload.cjs`, `md/RECENT.md`, `md/PROBLEMS_AND_FIXES.md`, `md/UI_UX.md`.
 
 **Build:** Rebuilt successfully with `npm run build:app` to `release/win-unpacked/Gemini Live.exe`.
+
+## [2026-12-19] Pinned loading status and CLI/Text auto-scroll fix
+**What We Accomplished:** Moved `#tool-loading-status` out of the scrollable `#conversation-view` container to sit directly above the composer footer (`flex: none`, `role="status"`, `aria-live="polite"`) so it stays visible regardless of conversation length. Fixed CLI/Text auto-scroll by tracking `lastScrollTopRef` so tall non-streaming `textReply` insertions no longer falsely disable auto-scroll, splitting scroll into its own `useEffect([messages, toolStatus])`, and following up with double `requestAnimationFrame` + a `120ms` timer.
+
+**Files Modified:** `gemini-live-app/src/main.jsx`, `gemini-live-app/src/style.css`, `md/RECENT.md`, `md/PROBLEMS_AND_FIXES.md`, `md/UI_UX.md`.
+
+**Build:** Rebuilt successfully with `npm run build:app` to `release/win-unpacked/Gemini Live.exe`.
