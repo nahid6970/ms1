@@ -38,6 +38,11 @@
 - Feature highlights
 - Links to detailed docs
 
+**[INTEGRATIONS.md](INTEGRATIONS.md)** - External app integrations & move guide
+- How Gemini Live (CLI mode) and Pi AI agent connect to `Gemini_CLI`
+- Usage-count tracking in `model_prefs.json`
+- What breaks and what to update if project folders are moved
+
 **[recent.md](recent.md)** / **[Recentfixes.md](Recentfixes.md)** - Change history
 - Recent updates
 - Bug fixes
