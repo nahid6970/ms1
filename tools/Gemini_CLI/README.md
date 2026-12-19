@@ -32,9 +32,9 @@ agent-browser open --headed "https://example.com/form" fill the form using @prof
 
 ### Documentation
 
-- **[Browser Automation Setup](BROWSER_FORM_INSPECTION_SETUP.md)** - Installation and setup guide
-- **[Accessibility @refs Solution](ACCESSIBILITY_REF_SOLUTION.md)** - How to work with modern forms
-- **[Implementation Summary](IMPLEMENTATION_SUMMARY.md)** - Technical details
+- **[Browser Automation Setup](md/BROWSER_FORM_INSPECTION_SETUP.md)** - Installation and setup guide
+- **[Accessibility @refs Solution](md/ACCESSIBILITY_REF_SOLUTION.md)** - How to work with modern forms
+- **[Implementation Summary](md/IMPLEMENTATION_SUMMARY.md)** - Technical details
 
 ---
 
@@ -284,3 +284,4 @@ App integration options:
 - `--no-memory` removes `save_memory`, `read_memory`, `list_memories`, and `delete_memory` from the tool catalog for that run.
 
 The app sets `PYTHONIOENCODING=utf-8` and `PYTHONUTF8=1` so Unicode responses can be captured on Windows.
+
