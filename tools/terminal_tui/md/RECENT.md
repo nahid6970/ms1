@@ -1,5 +1,13 @@
 # Recent Development Log
 
+## [2026-12-19] - Fix Antigravity Warm-Up Model Selection and Remove Claude
+
+- Removed Claude from Antigravity warm-up logic and from the `#antigravity-usage-comparison-modal` comparison table since `agy models` no longer lists Claude models.
+- Updated `_ai_reset_warmup_agy_models()` to preserve `agy models` output order (picking the most recent model family listed first) and prefer the `low` tier (falling back to `flash`, `medium`, then other).
+- Added `--disable-slash-commands` to `agy --print`, included `stderr`/exit code in warm-up errors, returned exact warmed model IDs, and increased the manual warm-up poll timeout to 90s.
+
+**Files Modified:** `app.py`, `templates/index.html`, `md/PROBLEMS_AND_FIXES.md`, `md/RECENT.md`
+
 ## [2026-12-19] - Add Vite + React + Electron Starter
 
 - Added an Electron starter card to the framework selector with a companion packaging guide.

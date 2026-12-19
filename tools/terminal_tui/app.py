@@ -2370,7 +2370,7 @@ def _ai_reset_warmup_codex(codex_home):
         raise RuntimeError(detail[-1][:400] if detail else f'Codex warm-up exited with code {result.returncode}.')
 
 
-def _ai_reset_warmup_agy_models(executable, families=('gemini', 'claude'), process_env=None):
+def _ai_reset_warmup_agy_models(executable, families=('gemini',), process_env=None):
     model_env = dict(process_env or os.environ)
     model_env['PATH'] = os.path.dirname(executable) + os.pathsep + model_env.get('PATH', '')
     result = subprocess.run(
@@ -2380,29 +2380,46 @@ def _ai_reset_warmup_agy_models(executable, families=('gemini', 'claude'), proce
         creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0),
     )
     if result.returncode != 0:
-        raise RuntimeError('Could not list models for the default agy account.')
-    model_ids = set()
+        detail = (result.stderr or result.stdout or '').strip().splitlines()
+        suffix = f': {detail[-1][:200]}' if detail else f' (exit {result.returncode})'
+        raise RuntimeError(f'Could not list models for this agy account{suffix}.')
+    model_ids = []
+    seen = set()
     ansi_escape = re.compile(r'\x1B(?:[@-Z\\-_]|\[[0-?]*[ -/]*[@-~])')
     for line in ansi_escape.sub('', result.stdout or '').splitlines():
-        match = re.search(r'\b((?:gemini|claude)[a-z0-9._/-]*)\b', line, re.IGNORECASE)
+        match = re.search(r'\b(gemini[a-z0-9._/-]*)\b', line, re.IGNORECASE)
         if match:
-            model_ids.add(match.group(1))
+            model_id = match.group(1)
+            key = model_id.casefold()
+            if key not in seen:
+                seen.add(key)
+                model_ids.append(model_id)
     selected = {}
     for family in families:
-        candidates = [model for model in model_ids if family in model.casefold()]
+        candidates = [(idx, model) for idx, model in enumerate(model_ids) if family in model.casefold()]
         if candidates:
-            if family == 'gemini':
-                candidates.sort(key=lambda model: ('flash' not in model.casefold(), 'medium' not in model.casefold(), len(model)))
-            else:
-                candidates.sort(key=lambda model: ('sonnet' not in model.casefold(), 'thinking' in model.casefold(), len(model)))
-            selected[family] = candidates[0]
-    if len(selected) != len(families):
-        missing = ', '.join(family for family in families if family not in selected)
+            def _rank(item):
+                idx, model = item
+                lowered = model.casefold()
+                if 'low' in lowered:
+                    tier = 0
+                elif 'flash' in lowered:
+                    tier = 1
+                elif 'medium' in lowered:
+                    tier = 2
+                else:
+                    tier = 3
+                # Preserve `agy models` order so the most recent model family listed first is chosen.
+                return (tier, idx)
+            candidates.sort(key=_rank)
+            selected[family] = candidates[0][1]
+    if not selected:
+        missing = ', '.join(families)
         raise RuntimeError(f'agy did not list a usable {missing} model for this account.')
     return selected
 
 
-def _ai_reset_warmup_agy_cli(families=('gemini', 'claude'), profile_home=None):
+def _ai_reset_warmup_agy_cli(families=('gemini',), profile_home=None):
     executable = _antigravity_cli_executable()
     if not executable:
         raise RuntimeError('Antigravity CLI (agy) was not found.')
@@ -2413,10 +2430,11 @@ def _ai_reset_warmup_agy_cli(families=('gemini', 'claude'), profile_home=None):
     else:
         process_env.pop('AGY_ACP_FORCE_FILE_STORAGE', None)
     process_env['PATH'] = os.path.dirname(executable) + os.pathsep + process_env.get('PATH', '')
+    warmed_models = []
     for family, model in _ai_reset_warmup_agy_models(executable, families, process_env).items():
         result = subprocess.run(
             [executable, '--print', 'Reply with only: OK. Do not use tools or access files.',
-             '--model', model, '--output-format', 'json', '--print-timeout', '60s'],
+             '--disable-slash-commands', '--model', model, '--output-format', 'json', '--print-timeout', '60s'],
             stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
             text=True, encoding='utf-8', errors='replace', timeout=75, env=process_env,
             creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0),
@@ -2424,10 +2442,19 @@ def _ai_reset_warmup_agy_cli(families=('gemini', 'claude'), profile_home=None):
         try:
             envelope = json.loads(result.stdout or '')
         except (ValueError, TypeError) as exc:
-            raise RuntimeError(f'agy returned an unreadable {family} warm-up response.') from exc
+            stderr_lines = (result.stderr or '').strip().splitlines()
+            stdout_lines = (result.stdout or '').strip().splitlines()
+            detail = (stderr_lines[-1] if stderr_lines else (stdout_lines[-1] if stdout_lines else ''))[:250]
+            suffix = f' ({detail})' if detail else f' (exit {result.returncode})'
+            raise RuntimeError(f'agy returned an unreadable {family} warm-up response for {model}{suffix}.') from exc
         if result.returncode != 0 or not isinstance(envelope, dict) or envelope.get('status') != 'SUCCESS':
             detail = envelope.get('error') if isinstance(envelope, dict) else ''
-            raise RuntimeError(f'agy {family} warm-up failed: {detail or "no successful response"}')
+            if not detail:
+                stderr_lines = (result.stderr or '').strip().splitlines()
+                detail = stderr_lines[-1][:250] if stderr_lines else f'exit {result.returncode}'
+            raise RuntimeError(f'agy {family} warm-up ({model}) failed: {detail or "no successful response"}')
+        warmed_models.append(model)
+    return warmed_models
 
 
 def _ai_reset_warmup_accounts():
@@ -2462,13 +2489,11 @@ def _ai_reset_warmup_run(account, families=None):
         _ai_reset_warmup_codex(account['home'])
         return ['codex']
     elif account['mode'] == 'agy':
-        selected = tuple(families or ('gemini', 'claude'))
-        _ai_reset_warmup_agy_cli(selected)
-        return list(selected)
+        selected = tuple(families or ('gemini',))
+        return _ai_reset_warmup_agy_cli(selected)
     else:
-        selected = tuple(families or ('gemini', 'claude'))
-        _ai_reset_warmup_agy_cli(selected, _antigravity_acp_profile_home(account['id']))
-        return list(selected)
+        selected = tuple(families or ('gemini',))
+        return _ai_reset_warmup_agy_cli(selected, _antigravity_acp_profile_home(account['id']))
 
 
 def _ai_reset_warmup_poll_once():
@@ -2539,7 +2564,7 @@ def _ai_reset_warmup_poll_once():
                 model_migration_needed and account_status.get('modelSelectionAttemptVersion') != 2
             )
             if model_migration_needed:
-                due.append('target Gemini and Claude models')
+                due.append('target Gemini model')
             retry_ready = any(
                     now - float((snapshots.get(key) or {}).get(window_id, {}).get('lastAttemptAt') or 0) >= 900
                     for window_id in eligible_windows)
@@ -2691,9 +2716,12 @@ def api_ai_usage_reset_warmup_manual():
                     if item['provider'] == provider and item['id'] == lookup_id), None)
     if not account:
         return jsonify({'error': 'That signed-in account is not available for warm-up.'}), 404
-    if provider == 'antigravity' and family not in ('gemini', 'claude'):
-        return jsonify({'error': 'Choose Gemini or Claude to warm up.'}), 400
-    families = [family] if provider == 'antigravity' else ['codex']
+    if provider == 'antigravity':
+        if family and family != 'gemini':
+            return jsonify({'error': 'Only Gemini warm-up is supported for Antigravity.'}), 400
+        families = ['gemini']
+    else:
+        families = ['codex']
     key = f"{provider}:{lookup_id}"
     with _AI_RESET_WARMUP_MANUAL_LOCK:
         if key in _AI_RESET_WARMUP_MANUAL_RUNNING:

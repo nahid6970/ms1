@@ -2,6 +2,12 @@
 
 ---
 
+## [2026-12-19] - Antigravity Warm-Up Failed Missing Unavailable Claude Models
+**Problem:** Antigravity quota reset warm-up failed for accounts `01` and `02` with `agy did not list a usable claude model for this account.`, preventing Gemini from being warmed.
+**Root Cause:** `agy models` now only lists Gemini models (no Claude models), while `_ai_reset_warmup_agy_models()` required every requested family (`gemini` and `claude`) to be present. The selector also sorted by `flash` → `medium` instead of preferring `low` and preserving `agy models` order for recent models.
+**Solution:** Removed Claude from Antigravity warm-up logic and from the `#antigravity-usage-comparison-modal` table, changed model selection to prefer `low` (then `flash`, `medium`, other) while preserving `agy models` output order so future newest models listed first are picked automatically, added `--disable-slash-commands`, surfaced `stderr`/exit code details on failures, returned the exact warmed model IDs, and increased the frontend poll timeout from 60s to 90s.
+**Files Modified:** `app.py`, `templates/index.html`, `md/PROBLEMS_AND_FIXES.md`, `md/RECENT.md`
+
 ## [2026-12-09] - Git Rescue Inaccessible When Repository Config Is Corrupt
 **Problem:** A malformed or NUL-filled `.git/config` caused Git status to fail. The status bar treated the repository as uninitialized and showed the Initialize Git button, hiding the route to the Git modal's Rescue panel. The rescue endpoint also depended on `git rev-parse`, which failed on the same damaged config.
 **Root Cause:** Repository detection was coupled to successful Git commands, so unreadable repository metadata was indistinguishable from a folder without `.git`.

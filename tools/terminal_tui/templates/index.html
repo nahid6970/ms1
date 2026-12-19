@@ -4882,10 +4882,9 @@ kiro-cli whoami --format json</code></pre>
                     <thead><tr style="color:var(--text-secondary);border-bottom:1px solid var(--border-color);">
                         <th style="padding:8px 10px 9px 4px;min-width:150px;">Account</th>
                         <th style="padding:8px 10px 9px;min-width:125px;">Gemini</th>
-                        <th style="padding:8px 10px 9px;min-width:125px;">Claude</th>
                         <th style="padding:8px 4px 9px 10px;width:60px;text-align:center;">Use</th>
                     </tr></thead>
-                    <tbody id="antigravity-usage-comparison-rows"><tr><td colspan="4" style="padding:12px 4px;color:var(--text-muted);">Loading…</td></tr></tbody>
+                    <tbody id="antigravity-usage-comparison-rows"><tr><td colspan="3" style="padding:12px 4px;color:var(--text-muted);">Loading…</td></tr></tbody>
                 </table>
             </div>
         </div>
@@ -7566,7 +7565,7 @@ npm run build:app</pre>
                 if (!response.ok) throw new Error(data.error || 'Could not start warm-up.');
                 button.title = 'Warm-up running…';
                 const statusKey = `${provider}:${accountId || 'default'}`;
-                for (let attempt = 0; attempt < 50; attempt += 1) {
+                for (let attempt = 0; attempt < 75; attempt += 1) {
                     await new Promise(resolve => window.setTimeout(resolve, 1200));
                     const statusResponse = await fetch('/api/ai-usage/reset-warmup');
                     const statusData = await statusResponse.json();
@@ -8800,9 +8799,8 @@ npm run build:app</pre>
                     row.style.borderBottom = '1px solid var(--border-color)';
                     const accountCell = document.createElement('td');
                     const geminiCell = document.createElement('td');
-                    const claudeCell = document.createElement('td');
                     const useCell = document.createElement('td');
-                    [accountCell, geminiCell, claudeCell, useCell].forEach(cell => {
+                    [accountCell, geminiCell, useCell].forEach(cell => {
                         cell.style.padding = '10px 10px';
                         cell.style.verticalAlign = 'top';
                     });
@@ -8814,23 +8812,17 @@ npm run build:app</pre>
                         ? `${accountLabel} · ${email}` : accountLabel, 'var(--text-primary)');
                     if (error) {
                         renderQuotaCell(geminiCell, [], 'Unavailable', account, 'gemini');
-                        renderQuotaCell(claudeCell, [], 'Unavailable', account, 'claude');
                         accountCell.title = error;
                     } else if (!data) {
                         renderQuotaCell(geminiCell, [], 'Not signed in', account, 'gemini');
-                        renderQuotaCell(claudeCell, [], 'Not signed in', account, 'claude');
                     } else if (!data.available) {
                         renderQuotaCell(geminiCell, [], 'Unavailable', account, 'gemini');
-                        renderQuotaCell(claudeCell, [], 'Unavailable', account, 'claude');
                         accountCell.title = data.error || 'Quota unavailable';
                     } else {
                         const windows = Array.isArray(data.windows) ? data.windows : [];
                         const geminiWindows = windows.filter(item => String(item.id || '').toLowerCase().startsWith('gemini-')
                             || String(item.label || '').toLowerCase().includes('gemini'));
-                        const claudeWindows = windows.filter(item => String(item.id || '').toLowerCase().startsWith('3p-')
-                            || /claude/i.test(String(item.label || '')));
                         renderQuotaCell(geminiCell, geminiWindows, '—', account, 'gemini');
-                        renderQuotaCell(claudeCell, claudeWindows, '—', account, 'claude');
                     }
                     // Use / Used button (like Codex comparison)
                     const isActive = account.id === activeId;
@@ -8854,13 +8846,13 @@ npm run build:app</pre>
                         };
                     }
                     useCell.appendChild(useBtn);
-                    row.append(accountCell, geminiCell, claudeCell, useCell);
+                    row.append(accountCell, geminiCell, useCell);
                     rows.appendChild(row);
                 });
                 if (!results.length) {
                     const row = document.createElement('tr');
                     const cell = document.createElement('td');
-                    cell.colSpan = 4;
+                    cell.colSpan = 3;
                     cell.style.cssText = 'padding:12px 4px;color:var(--text-muted);';
                     cell.textContent = 'No named Google profiles found. Add a profile in Settings → AI Usage & Accounts.';
                     row.appendChild(cell);
