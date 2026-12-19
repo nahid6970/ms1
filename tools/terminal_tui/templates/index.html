@@ -5201,7 +5201,7 @@ kiro-cli whoami --format json</code></pre>
     <div id="electron-guide-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="electron-guide-title" style="z-index:1420;">
       <div id="electron-guide-panel" style="width:620px;max-width:94vw;max-height:88vh;overflow:auto;padding:20px;border:1px solid var(--border-color);border-radius:12px;background:var(--bg-card);color:var(--text-primary);">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;"><h2 id="electron-guide-title" style="margin:0;font-size:1rem;">Package Vite + React as a Windows app</h2><button type="button" id="electron-guide-close" class="btn btn-secondary" onclick="closeElectronGuide()" aria-label="Close packaging guide">✕</button></div>
-        <p style="font-size:.78rem;color:var(--text-secondary);line-height:1.55;">The starter includes a secure Electron main process and preload bridge. Install its dependencies from the project folder, then use these scripts.</p>
+        <p style="font-size:.78rem;color:var(--text-secondary);line-height:1.55;">The starter includes a frameless Electron window with accessible minimize, maximize, and close controls. The controls use inline SVG; optional Nerd Font setup is documented in <code>src/assets/fonts/README.md</code>. Install dependencies from the project folder, then use these scripts.</p>
         <pre id="electron-guide-install" style="white-space:pre-wrap;overflow-wrap:anywhere;padding:10px;border-radius:7px;background:var(--bg-main);font-size:.72rem;">npm install</pre>
         <pre id="electron-guide-commands" style="white-space:pre-wrap;overflow-wrap:anywhere;padding:10px;border-radius:7px;background:var(--bg-main);font-size:.72rem;">npm run desktop
 npm run build:app</pre>
@@ -10211,7 +10211,15 @@ npm run build:app</pre>
                 const terminalPane = terminalPanes?.find(pane => pane.element?.classList.contains('active-pane')) || terminalPanes?.[0];
                 const response = await fetch(`/api/project/${encodeURIComponent(activeProject)}/init-official-framework`, {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({framework:officialFrameworkChoice,output:document.getElementById('official-framework-output').value.trim(),paneId:terminalPane?.paneId || 'main'})});
                 const data = await response.json(); if (!response.ok) throw new Error(data.error || 'Scaffolder failed.');
-                status.style.color = '#34d399'; status.textContent = `✓ ${frameworkNamesForStatus(officialFrameworkChoice)} scaffolded in ${data.outputPath || data.output}. Install dependencies in that folder to start.`;
+                status.style.color = '#34d399';
+                const scaffoldPath = data.outputPath || data.output;
+                if (officialFrameworkChoice === 'electron') {
+                    const safePath = String(scaffoldPath).replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+                    status.style.cssText += ';border:1px solid rgba(52,211,153,.3);background:rgba(16,185,129,.08);color:#d1fae5;padding:12px;border-radius:8px;';
+                    status.innerHTML = `<div style="font-weight:700;font-size:.82rem;margin-bottom:5px;">✓ Electron project created</div><div style="font-size:.72rem;color:#a7b6cb;margin-bottom:11px;">Project folder: <code style="color:#e2e8f0;overflow-wrap:anywhere;">${safePath}</code></div><div style="font-size:.72rem;font-weight:600;margin-bottom:6px;">Run these commands in that folder, in order:</div><div style="display:grid;gap:7px;"><div style="display:flex;align-items:center;gap:9px;padding:8px 10px;border-radius:6px;background:var(--bg-main);"><span style="color:#93c5fd;font-size:.68rem;white-space:nowrap;">1 · Install dependencies</span><code id="electron-install-command" style="margin-left:auto;color:#f8fafc;font-size:.74rem;">npm install</code></div><div style="display:flex;align-items:center;gap:9px;padding:8px 10px;border-radius:6px;background:var(--bg-main);"><span style="color:#93c5fd;font-size:.68rem;white-space:nowrap;">2 · Build Windows app</span><code id="electron-build-command" style="margin-left:auto;color:#f8fafc;font-size:.74rem;">npm run build:app</code></div></div><div style="font-size:.67rem;color:#94a3b8;margin-top:8px;">For development instead, run <code>npm run desktop</code>.</div>`;
+                } else {
+                    status.textContent = `✓ ${frameworkNamesForStatus(officialFrameworkChoice)} scaffolded in ${scaffoldPath}. Run npm install in that folder before starting the app.`;
+                }
                 if (typeof loadExplorerRoot === 'function') loadExplorerRoot();
             } catch(error) { status.style.color = '#f87171'; status.textContent = `⚠ ${error.message}`; }
             finally { button.disabled = false; }

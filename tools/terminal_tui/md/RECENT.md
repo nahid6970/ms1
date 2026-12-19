@@ -7,6 +7,8 @@
 - The guide lists `npm install`, `npm run desktop`, and `npm run build:app`.
 - Electron scaffolding now uses the active terminal's current directory, so `cd` controls where the starter is created. A blank output folder means that directory itself; non-empty folders remain protected.
 - Applied the same active-terminal directory handling to every framework initializer and clarified the relative output-folder label.
+- Clarified the scaffolder success message to run `npm install` before starting or packaging the generated project.
+- Updated generated Electron apps to use a frameless resizable window with accessible minimize, maximize, and close controls via a restricted preload API; added inline SVG controls and optional Nerd Font asset setup files.
 
 **Files Modified:** `app.py`, `templates/index.html`, `md/RECENT.md`
 

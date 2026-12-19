@@ -8262,25 +8262,137 @@ def api_project_init_official_framework(project):
                     package_file.write('\n')
                 os.makedirs(os.path.join(target, 'electron'), exist_ok=True)
                 with open(os.path.join(target, 'electron', 'main.cjs'), 'w', encoding='utf-8') as main_file:
-                    main_file.write("""const { app, BrowserWindow } = require('electron');
+                    main_file.write("""const { app, BrowserWindow, ipcMain } = require('electron');
 const path = require('node:path');
 
 let mainWindow;
 function createWindow() {
   mainWindow = new BrowserWindow({
-    width: 1000, height: 720, minWidth: 640, minHeight: 480,
+    width: 1000, height: 720, minWidth: 640, minHeight: 480, frame: false, resizable: true,
     webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false }
   });
   if (app.isPackaged) mainWindow.loadFile(path.join(__dirname, '..', 'dist', 'index.html'));
   else mainWindow.loadURL('http://127.0.0.1:5173');
   mainWindow.on('closed', () => { mainWindow = null; });
 }
+ipcMain.on('window:minimize', event => BrowserWindow.fromWebContents(event.sender)?.minimize());
+ipcMain.on('window:toggle-maximize', event => {
+  const window = BrowserWindow.fromWebContents(event.sender);
+  if (!window) return;
+  if (window.isMaximized()) window.unmaximize(); else window.maximize();
+});
+ipcMain.on('window:close', event => BrowserWindow.fromWebContents(event.sender)?.close());
 app.whenReady().then(createWindow);
 app.on('activate', () => { if (!mainWindow) createWindow(); });
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
 """)
                 with open(os.path.join(target, 'electron', 'preload.cjs'), 'w', encoding='utf-8') as preload_file:
-                    preload_file.write("const { contextBridge } = require('electron');\ncontextBridge.exposeInMainWorld('electronAPI', Object.freeze({ isDesktop: true }));\n")
+                    preload_file.write("""const { contextBridge, ipcRenderer } = require('electron');
+contextBridge.exposeInMainWorld('electronAPI', Object.freeze({
+  isDesktop: true,
+  minimize: () => ipcRenderer.send('window:minimize'),
+  toggleMaximize: () => ipcRenderer.send('window:toggle-maximize'),
+  close: () => ipcRenderer.send('window:close')
+}));
+""")
+                with open(os.path.join(target, 'src', 'App.jsx'), 'w', encoding='utf-8') as app_file:
+                    app_file.write("""import './App.css'
+
+function App() {
+  return (
+    <main id="app-shell">
+      <header id="app-titlebar" className="titlebar">
+        <div id="app-title" className="titlebar-brand">Vite + React + Electron</div>
+        <nav id="window-controls" className="window-controls" aria-label="Window controls">
+          <button id="window-minimize" className="window-control" type="button" aria-label="Minimize window" title="Minimize" onClick={() => window.electronAPI?.minimize()}>
+            <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 6h8" /></svg>
+          </button>
+          <button id="window-maximize" className="window-control" type="button" aria-label="Maximize or restore window" title="Maximize or restore" onClick={() => window.electronAPI?.toggleMaximize()}>
+            <svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2.5" y="2.5" width="7" height="7" /></svg>
+          </button>
+          <button id="window-close" className="window-control window-control-close" type="button" aria-label="Close window" title="Close" onClick={() => window.electronAPI?.close()}>
+            <svg viewBox="0 0 12 12" aria-hidden="true"><path d="m3 3 6 6M9 3 3 9" /></svg>
+          </button>
+        </nav>
+      </header>
+      <section id="app-content" className="app-content">
+        <p className="eyebrow">Desktop starter</p>
+        <h1>Your Vite + React app is ready.</h1>
+        <p>Edit <code>src/App.jsx</code> to build your interface. The title bar controls use a restricted preload bridge; Node integration stays disabled in the page.</p>
+      </section>
+    </main>
+  )
+}
+
+export default App
+""")
+                with open(os.path.join(target, 'src', 'App.css'), 'w', encoding='utf-8') as style_file:
+                    style_file.write("""#app-shell {
+  width: 100vw;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: #10131a;
+  color: #f3f4f6;
+}
+.titlebar {
+  height: 42px;
+  min-height: 42px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-left: 14px;
+  background: #191e29;
+  border-bottom: 1px solid #2b3240;
+  -webkit-app-region: drag;
+  user-select: none;
+}
+.titlebar-brand { font-size: 12px; font-weight: 600; letter-spacing: .02em; color: #d9e1f2; }
+.window-controls { height: 100%; display: flex; -webkit-app-region: no-drag; }
+.window-control {
+  width: 44px;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: #cbd5e1;
+  cursor: pointer;
+}
+.window-control:hover { background: #303746; }
+.window-control svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.2; stroke-linecap: round; }
+.window-control-close:hover { background: #e5484d; color: white; }
+.app-content { width: min(720px, calc(100% - 64px)); margin: auto; padding: 32px 0; }
+.app-content h1 { margin: 8px 0 12px; font-size: clamp(26px, 5vw, 42px); letter-spacing: -.04em; }
+.app-content p { color: #aab4c5; line-height: 1.65; }
+.app-content .eyebrow { color: #91a5ff; font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+.app-content code { color: #b8c6ff; }
+""")
+                with open(os.path.join(target, 'src', 'index.css'), 'w', encoding='utf-8') as style_file:
+                    style_file.write("""* { box-sizing: border-box; }
+html, body, #root { width: 100%; height: 100%; margin: 0; }
+body { min-width: 450px; min-height: 400px; font-family: Inter, 'Segoe UI', sans-serif; }
+button { font: inherit; }
+""")
+                font_dir = os.path.join(target, 'src', 'assets', 'fonts')
+                os.makedirs(font_dir, exist_ok=True)
+                with open(os.path.join(target, 'src', 'icon-font.css'), 'w', encoding='utf-8') as icon_style:
+                    icon_style.write("""/* Optional Nerd Font support. Copy a patched JetBrainsMono Nerd Font TTF to
+   src/assets/fonts/JetBrainsMonoNerdFont-Regular.ttf, then import this file. */
+@font-face {
+  font-family: "App Nerd Icons";
+  src: url("./assets/fonts/JetBrainsMonoNerdFont-Regular.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 400;
+  font-display: block;
+}
+.icon-font { font-family: "App Nerd Icons", sans-serif; font-weight: 400; line-height: 1; }
+""")
+                with open(os.path.join(font_dir, 'README.md'), 'w', encoding='utf-8') as font_readme:
+                    font_readme.write("""# Optional Nerd Font icons\n\nCopy a Nerd Font patched TTF to this folder as `JetBrainsMonoNerdFont-Regular.ttf`, then import `../icon-font.css` where needed. Bundle only patched fonts that contain the exact private-use codepoints used by the UI. Do not use the unpatched JetBrains Mono font as an icon font. Keep the font license and notices with the project. The default window controls use inline SVG and do not depend on an installed or bundled font.\n""")
                 vite_config = os.path.join(target, 'vite.config.js')
                 if os.path.isfile(vite_config):
                     with open(vite_config, 'r', encoding='utf-8') as config_file:
