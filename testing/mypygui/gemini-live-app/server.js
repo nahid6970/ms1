@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { WebSocketServer, WebSocket } from 'ws';
 import { GoogleGenAI } from '@google/genai';
 import { spawn } from 'node:child_process';
+import os from 'node:os';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const cfgPath = process.env.GEMINI_LIVE_CONFIG_PATH || path.resolve(process.cwd(), '..', 'gemini_live_config.json');
@@ -77,6 +78,20 @@ wss.on('connection', async (client, request) => {
           const model = availableModels.some(item => item.id === message.model) ? message.model : (availableModels[0]?.id || 'gemini-3.5-flash-lite');
           const conversation = (Array.isArray(message.messages) ? message.messages : []).slice(-12).filter(item => ['user', 'assistant'].includes(item?.role) && typeof item.text === 'string').map(item => `${item.role === 'user' ? 'User' : 'Assistant'}: ${item.text}`).join('\n');
           if (!conversation) throw new Error('A user message is required.');
+          const lastPrompt = (Array.isArray(message.messages) ? message.messages : []).filter(item => item?.role === 'user').at(-1)?.text || '';
+          if (/\b(system|pc|computer|device)\b.{0,30}\b(status|health|specs?|information|info)\b|\b(check|show|get)\b.{0,20}\b(system|pc|computer)\b/i.test(lastPrompt)) {
+            send({ type: 'toolStatus', status: 'running', name: 'Checking system status…' });
+            const report = `**System status**\n\n- **Computer:** ${os.hostname()}\n- **Operating system:** ${os.type()} ${os.release()} (${os.arch()})\n- **Processors:** ${os.cpus().length}\n- **Memory:** ${(os.freemem() / 1024 ** 3).toFixed(1)} GB free of ${(os.totalmem() / 1024 ** 3).toFixed(1)} GB\n- **Uptime:** ${(os.uptime() / 3600).toFixed(1)} hours`;
+            send({ type: 'toolStatus', status: 'done', name: 'System status ready' });
+            send({ type: 'textReply', text: report });
+            return;
+          }
+          if (/\b(local )?time\b|\bwhat time is it\b/i.test(lastPrompt)) {
+            send({ type: 'toolStatus', status: 'running', name: 'Checking local time…' });
+            send({ type: 'toolStatus', status: 'done', name: 'Local time ready' });
+            send({ type: 'textReply', text: `Local time: ${new Intl.DateTimeFormat(undefined, { dateStyle: 'full', timeStyle: 'long' }).format(new Date())}` });
+            return;
+          }
           if (!cfg.cli_api_password) throw new Error('Gemini CLI account password is missing from local settings.');
           const script = process.env.GEMINI_CLI_SCRIPT || 'C:/@delta/ms1/tools/Gemini_CLI/gemini_cli.py';
           const child = spawn(process.env.PYTHON_EXECUTABLE || 'python', [script, '--password', cfg.cli_api_password, '--model', model, '--project-root', cfg.cli_project_root || process.cwd(), '--max-tool-loops', '8', '-p', conversation], { windowsHide: true });
