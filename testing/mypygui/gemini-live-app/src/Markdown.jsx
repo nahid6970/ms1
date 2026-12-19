@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkMath from 'remark-math';
 import remarkBreaks from 'remark-breaks';
@@ -63,6 +63,45 @@ function remarkBrTags() {
   };
 }
 
+function extractText(node) {
+  if (node == null || typeof node === 'boolean') return '';
+  if (typeof node === 'string' || typeof node === 'number') return String(node);
+  if (Array.isArray(node)) return node.map(extractText).join('');
+  if (node.props && node.props.children != null) return extractText(node.props.children);
+  return '';
+}
+
+function CodeBlock({ children, ...props }) {
+  const [copied, setCopied] = useState(false);
+  const handleCopy = () => {
+    const raw = extractText(children).replace(/\n$/, '');
+    navigator.clipboard?.writeText(raw).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1400);
+    }).catch(() => {});
+  };
+  return (
+    <div className="md-code-block" data-testid="code-block">
+      <button
+        type="button"
+        className={'md-copy-btn' + (copied ? ' copied' : '')}
+        data-testid="copy-code"
+        onClick={handleCopy}
+        aria-label={copied ? 'Code copied' : 'Copy code'}
+        title={copied ? 'Copied' : 'Copy code'}
+      >
+        {copied ? 'Copied' : 'Copy'}
+      </button>
+      <pre {...props}>{children}</pre>
+    </div>
+  );
+}
+
+const markdownComponents = {
+  table: ({ node, ...props }) => <div className="md-table-wrap"><table {...props} /></div>,
+  pre: ({ node, ...props }) => <CodeBlock {...props} />,
+};
+
 export default function Markdown({ text }) {
-  return <div className="markdown-content"><ReactMarkdown remarkPlugins={[remarkGfm, remarkMath, remarkBreaks, remarkBrTags]} rehypePlugins={[rehypeKatex]}>{formatAssistantMath(text)}</ReactMarkdown></div>;
+  return <div className="markdown-content"><ReactMarkdown remarkPlugins={[remarkGfm, remarkMath, remarkBreaks, remarkBrTags]} rehypePlugins={[rehypeKatex]} components={markdownComponents}>{formatAssistantMath(text)}</ReactMarkdown></div>;
 }
