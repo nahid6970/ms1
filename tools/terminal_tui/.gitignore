@@ -18,6 +18,7 @@ projects.json
 Project_data/
 tui_config.json
 tui_runtime_state.json
+agent_session_index_cache.json
 
 # Temporary/backup files
 *.bak

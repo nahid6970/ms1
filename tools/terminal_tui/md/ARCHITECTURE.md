@@ -270,7 +270,7 @@ Global bookmarks remain owned by a workspace until that workspace entry is delet
 
 ### Sessions
 - `POST /api/session/<project>` - Start/connect terminal session
-- `GET /api/agent/sessions?project=<workspace>` - List saved Codex, Pi, Kiro CLI, and Antigravity CLI conversations, including rough readable-text token estimates where available
+- `GET /api/agent/sessions?project=<workspace>` - List saved Codex, Pi, Kiro CLI, and Antigravity CLI conversations using single-pass parsing (`_parse_agent_session_file_once`), `os.scandir()`, nested-root deduplication, and the ignored local `agent_session_index_cache.json` cache (keyed by `[st_mtime_ns, st_size]` with cached `normCwd`), including rough readable-text token estimates where available
 - `GET /api/agent/session-context?project=<workspace>&agent=<agent>&sessionId=<id>&sessionPath=<path>` - Build editable context from a saved native session after validating its workspace and agent storage path
 - `POST /api/agent/handoffs` - Link the source session ID and native transcript path in a short prompt, then create a linked native session in the target agent
 - `DELETE /api/agent/session` - Permanently remove one validated native session file (and Kiro's transcript companion), then update linked conversation state

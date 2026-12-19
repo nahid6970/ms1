@@ -1,5 +1,15 @@
 # Recent Development Log
 
+## [2026-12-19] - Optimize Agent Session Loading with Single-Pass + Persistent Cache
+
+- Removed the unused duplicate file open in `api_agent_sessions()` and replaced separate metadata, transcript, and token-estimate passes with `_parse_agent_session_file_once()`.
+- Added an in-memory index cache backed by the ignored local `agent_session_index_cache.json` keyed by file path and `[st_mtime_ns, st_size]` (plus transcript signature for matching Kiro sessions), keeping `tui_runtime_state.json` small (20.3 KB).
+- Deduplicated nested session roots (avoiding a double scan of `.kiro/sessions/cli`), switched directory traversal to `os.scandir()`, and cached normalized `normCwd` values to avoid ~9k redundant `os.path.realpath()` calls on Windows.
+- Benchmark on `Terminal TUI`: dropped from **18.3s** to **~0.70s** (26× faster) with all 16 sessions returned.
+- Restyled the `#agent-session-open-app-group` split button to match neighboring dark `#111`/`#303030` header controls and removed auto-launch when picking an app from the dropdown.
+
+**Files Modified:** `app.py`, `templates/index.html`, `.gitignore`, `md/RECENT.md`
+
 ## [2026-12-19] - Add Open-in-App Split Dropdown to Agent Session Picker
 
 - Turned `#agent-session-open-t3code` into a split button (`#agent-session-open-app-group`) with a caret menu (`#agent-session-open-app-menu`) offering **T3 Code**, **Antigravity**, **Kiro**, and **Codex**.

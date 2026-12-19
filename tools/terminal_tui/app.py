@@ -4678,6 +4678,196 @@ def _estimate_agent_session_tokens(agent, session_path):
     return (readable_characters + 3) // 4
 
 
+_AGENT_SESSION_INDEX_LOCK = threading.Lock()
+_AGENT_SESSION_INDEX_CACHE = None
+_AGENT_SESSION_INDEX_FILE = os.path.join(BASE_DIR, 'agent_session_index_cache.json')
+
+
+def _get_agent_session_index_cache():
+    global _AGENT_SESSION_INDEX_CACHE
+    if _AGENT_SESSION_INDEX_CACHE is None:
+        loaded = {}
+        try:
+            if os.path.isfile(_AGENT_SESSION_INDEX_FILE):
+                with open(_AGENT_SESSION_INDEX_FILE, 'r', encoding='utf-8') as cache_file:
+                    raw = json.load(cache_file)
+                if isinstance(raw, dict):
+                    loaded = raw
+        except (OSError, ValueError, TypeError):
+            loaded = {}
+        # Drop any legacy bloated copy from tui_runtime_state.json
+        legacy = get_runtime_state_val('agent_session_index_cache', dict)
+        if legacy:
+            if not loaded and isinstance(legacy, dict):
+                loaded = legacy
+            try:
+                set_runtime_state_val('agent_session_index_cache', {})
+            except Exception:
+                pass
+        _AGENT_SESSION_INDEX_CACHE = loaded
+    return _AGENT_SESSION_INDEX_CACHE
+
+
+def _save_agent_session_index_cache(index_cache):
+    tmp_path = _AGENT_SESSION_INDEX_FILE + '.tmp'
+    try:
+        with open(tmp_path, 'w', encoding='utf-8') as cache_file:
+            json.dump(index_cache, cache_file, separators=(',', ':'))
+        os.replace(tmp_path, _AGENT_SESSION_INDEX_FILE)
+    except OSError:
+        try:
+            if os.path.exists(tmp_path):
+                os.remove(tmp_path)
+        except OSError:
+            pass
+
+
+def _iter_session_files(session_dir, suffix):
+    """Yield (full_path, mtime_ns, size) using os.scandir (avoids extra os.stat calls on Windows)."""
+    stack = [session_dir]
+    while stack:
+        current = stack.pop()
+        try:
+            with os.scandir(current) as entries:
+                for entry in entries:
+                    try:
+                        if entry.is_dir(follow_symlinks=False):
+                            stack.append(entry.path)
+                        elif entry.is_file(follow_symlinks=False) and entry.name.lower().endswith(suffix):
+                            st = entry.stat(follow_symlinks=False)
+                            yield entry.path, st.st_mtime_ns, st.st_size
+                    except OSError:
+                        continue
+        except OSError:
+            continue
+
+
+def _file_sig(path):
+    try:
+        st = os.stat(path)
+        return [st.st_mtime_ns, st.st_size]
+    except OSError:
+        return None
+
+
+def _parse_agent_session_file_once(agent, session_path, project_path):
+    """Single-pass read for metadata, title, handoff token, and token estimate."""
+    session_id = ''
+    cwd = ''
+    kiro_title = ''
+    transcript_path = session_path
+
+    if agent == 'kiro':
+        with open(session_path, 'r', encoding='utf-8', errors='replace') as session_file:
+            metadata = json.load(session_file)
+        if not metadata.get('cwd'):
+            workspace_paths = metadata.get('workspacePaths') or metadata.get('rootPaths') or []
+            if isinstance(workspace_paths, list) and workspace_paths:
+                metadata['cwd'] = workspace_paths[0]
+        session_id = str(metadata.get('session_id') or metadata.get('sessionId') or metadata.get('id') or '')
+        cwd = str(metadata.get('cwd') or '')
+        kiro_title = str(metadata.get('title') or '').strip()
+        if kiro_title.casefold() in {'new session', 'new chat session', 'untitled chat'}:
+            kiro_title = ''
+        transcript_path = _kiro_transcript_path(session_path)
+    else:
+        with open(session_path, 'r', encoding='utf-8', errors='replace') as session_file:
+            first_line = session_file.readline()
+            first = json.loads(first_line)
+            metadata = (first.get('payload') or {}) if agent == 'codex' else first
+            session_id = str(metadata.get('session_id') or metadata.get('sessionId') or metadata.get('id') or '')
+            cwd = str(metadata.get('cwd') or '')
+            if not re.fullmatch(r'[A-Za-z0-9._-]{8,128}', session_id) or not cwd:
+                return {'sessionId': session_id, 'cwd': cwd, 'valid': False}
+            session_cwd = os.path.normcase(os.path.realpath(os.path.abspath(cwd)))
+            try:
+                if os.path.commonpath([project_path, session_cwd]) != project_path:
+                    return {'sessionId': session_id, 'cwd': cwd, 'valid': True}
+            except ValueError:
+                return {'sessionId': session_id, 'cwd': cwd, 'valid': True}
+
+            title = ''
+            handoff_token = ''
+            readable_characters = 0
+            for line in session_file:
+                if len(line) > 2_000_000:
+                    continue
+                try:
+                    record = json.loads(line)
+                except (json.JSONDecodeError, TypeError):
+                    continue
+                role, text = _agent_message_from_record(agent, record)
+                if not role or not text:
+                    continue
+                if not handoff_token:
+                    marker = re.search(r'<!--\s*TUI-HANDOFF:([0-9a-f-]{32,36})\s*-->', text, re.IGNORECASE)
+                    if marker:
+                        handoff_token = marker.group(1).lower()
+                raw_text = re.sub(r'<!--\s*TUI-HANDOFF:[0-9a-f-]{32,36}\s*-->', '', text, flags=re.IGNORECASE).strip()
+                normalized = ' '.join(raw_text.split())
+                lowered = normalized.casefold()
+                if (lowered.startswith('# agents.md instructions') or
+                        lowered.startswith('## environment context') or
+                        ('<instructions>' in lowered and 'agents.md' in lowered)):
+                    continue
+                readable_characters += len(raw_text)
+                if not title and role == 'user' and normalized:
+                    title = normalized[:180]
+            return {
+                'sessionId': session_id,
+                'cwd': cwd,
+                'title': title,
+                'handoffToken': handoff_token,
+                'tokenEstimate': (readable_characters + 3) // 4,
+                'valid': True,
+                'summaryComplete': True,
+            }
+
+    if not re.fullmatch(r'[A-Za-z0-9._-]{8,128}', session_id) or not cwd:
+        return {'sessionId': session_id, 'cwd': cwd, 'valid': False}
+    session_cwd = os.path.normcase(os.path.realpath(os.path.abspath(cwd)))
+    try:
+        if os.path.commonpath([project_path, session_cwd]) != project_path:
+            return {'sessionId': session_id, 'cwd': cwd, 'kiroTitle': kiro_title, 'valid': True}
+    except ValueError:
+        return {'sessionId': session_id, 'cwd': cwd, 'kiroTitle': kiro_title, 'valid': True}
+
+    title = ''
+    handoff_token = ''
+    readable_characters = 0
+    try:
+        for record in _agent_transcript_records(agent, transcript_path):
+            role, text = _agent_message_from_record(agent, record)
+            if not role or not text:
+                continue
+            if not handoff_token:
+                marker = re.search(r'<!--\s*TUI-HANDOFF:([0-9a-f-]{32,36})\s*-->', text, re.IGNORECASE)
+                if marker:
+                    handoff_token = marker.group(1).lower()
+            raw_text = re.sub(r'<!--\s*TUI-HANDOFF:[0-9a-f-]{32,36}\s*-->', '', text, flags=re.IGNORECASE).strip()
+            normalized = ' '.join(raw_text.split())
+            lowered = normalized.casefold()
+            if (lowered.startswith('# agents.md instructions') or
+                    lowered.startswith('## environment context') or
+                    ('<instructions>' in lowered and 'agents.md' in lowered)):
+                continue
+            readable_characters += len(raw_text)
+            if not title and role == 'user' and normalized:
+                title = normalized[:180]
+    except OSError:
+        pass
+    return {
+        'sessionId': session_id,
+        'cwd': cwd,
+        'kiroTitle': kiro_title,
+        'title': title,
+        'handoffToken': handoff_token,
+        'tokenEstimate': (readable_characters + 3) // 4,
+        'valid': True,
+        'summaryComplete': True,
+    }
+
+
 @app.route('/api/agent/sessions', methods=['GET'])
 @app.route('/api/codex/sessions', methods=['GET'])
 def api_agent_sessions():
@@ -4713,42 +4903,75 @@ def api_agent_sessions():
 
     sessions = []
     seen_ids = set()
-
-    for agent, session_dir, profile_id, profile_name, codex_home, kiro_account_id, kiro_account_name, kiro_home in session_roots:
-        if not os.path.isdir(session_dir):
+    cache_dirty = False
+    # Deduplicate exact/nested roots (e.g. .kiro/sessions already covers .kiro/sessions/cli)
+    deduped_roots = []
+    seen_root_paths = {}
+    for root_entry in session_roots:
+        agent, session_dir = root_entry[0], root_entry[1]
+        norm_dir = os.path.normcase(os.path.realpath(os.path.abspath(session_dir)))
+        existing = seen_root_paths.setdefault(agent, [])
+        if any(os.path.commonpath([parent, norm_dir]) == parent for parent in existing):
             continue
-        for root, _dirs, filenames in os.walk(session_dir):
-            for filename in filenames:
-                if agent == 'kiro':
-                    if not filename.lower().endswith('.json'):
-                        continue
-                elif not filename.lower().endswith('.jsonl'):
-                    continue
-                session_path = os.path.join(root, filename)
+        existing.append(norm_dir)
+        deduped_roots.append(root_entry)
+
+    with _AGENT_SESSION_INDEX_LOCK:
+        index_cache = _get_agent_session_index_cache()
+        for agent, session_dir, profile_id, profile_name, codex_home, kiro_account_id, kiro_account_name, kiro_home in deduped_roots:
+            if not os.path.isdir(session_dir):
+                continue
+            suffix = '.json' if agent == 'kiro' else '.jsonl'
+            for session_path, mtime_ns, size in _iter_session_files(session_dir, suffix):
                 try:
-                    modified_at = os.path.getmtime(session_path)
-                    with open(session_path, 'r', encoding='utf-8', errors='replace') as session_file:
-                        metadata = _agent_session_metadata(agent, session_path)
+                    sig = [mtime_ns, size]
+                    modified_at = mtime_ns / 1_000_000_000
+                    cache_key = f"{agent}:{os.path.normcase(os.path.abspath(session_path))}"
+                    cached = index_cache.get(cache_key)
+                    if isinstance(cached, dict) and cached.get('sig') == sig:
+                        entry = cached
+                    else:
+                        entry = _parse_agent_session_file_once(agent, session_path, project_path)
+                        entry['sig'] = sig
+                        if agent == 'kiro' and entry.get('summaryComplete'):
+                            entry['transcriptSig'] = _file_sig(_kiro_transcript_path(session_path))
+                        index_cache[cache_key] = entry
+                        cache_dirty = True
 
-                        session_id = str(metadata.get('session_id') or metadata.get('sessionId') or metadata.get('id') or '')
-                        session_identity = (agent, session_id, os.path.normcase(os.path.realpath(session_path)))
-                        if not re.fullmatch(r'[A-Za-z0-9._-]{8,128}', session_id) or session_identity in seen_ids:
-                            continue
-                        cwd = str(metadata.get('cwd') or '')
-                        if not cwd:
-                            continue
+                    if not entry.get('valid'):
+                        continue
+                    session_id = str(entry.get('sessionId') or '')
+                    if not re.fullmatch(r'[A-Za-z0-9._-]{8,128}', session_id):
+                        continue
+                    cwd = str(entry.get('cwd') or '')
+                    if not cwd:
+                        continue
+                    session_cwd = entry.get('normCwd')
+                    if not session_cwd:
                         session_cwd = os.path.normcase(os.path.realpath(os.path.abspath(cwd)))
-                        try:
-                            if os.path.commonpath([project_path, session_cwd]) != project_path:
-                                continue
-                        except ValueError:
+                        entry['normCwd'] = session_cwd
+                        cache_dirty = True
+                    try:
+                        if os.path.commonpath([project_path, session_cwd]) != project_path:
                             continue
+                    except ValueError:
+                        continue
+                    session_identity = (agent, session_id, os.path.normcase(os.path.realpath(session_path)))
+                    if session_identity in seen_ids:
+                        continue
 
-                        transcript = _extract_agent_transcript(agent, session_path)
-                        title = str(metadata.get('title') or '').strip() if agent == 'kiro' else ''
-                        if agent == 'kiro' and title.casefold() in {'new session', 'new chat session', 'untitled chat'}:
-                            title = ''
-                        title = title_overrides.get(f'{agent}:{session_id}') or title or transcript['title']
+                    # For matching Kiro sessions, verify transcript file hasn't grown/changed.
+                    transcript_sig = _file_sig(_kiro_transcript_path(session_path)) if agent == 'kiro' else None
+                    if not entry.get('summaryComplete') or (agent == 'kiro' and entry.get('transcriptSig') != transcript_sig):
+                        entry = _parse_agent_session_file_once(agent, session_path, project_path)
+                        entry['sig'] = sig
+                        if agent == 'kiro':
+                            entry['transcriptSig'] = transcript_sig
+                        index_cache[cache_key] = entry
+                        cache_dirty = True
+
+                    base_title = str(entry.get('kiroTitle') or '').strip() if agent == 'kiro' else ''
+                    title = title_overrides.get(f'{agent}:{session_id}') or base_title or str(entry.get('title') or '')
                     if agent == 'kiro' and not title:
                         continue
 
@@ -4766,11 +4989,13 @@ def api_agent_sessions():
                         'kiroHome': kiro_home if agent == 'kiro' else None,
                         'kiroAccountId': kiro_account_id if agent == 'kiro' else None,
                         'kiroAccountName': kiro_account_name if agent == 'kiro' else None,
-                        'tokenEstimate': _estimate_agent_session_tokens(agent, session_path),
-                        'handoffToken': transcript['handoffToken'],
+                        'tokenEstimate': int(entry.get('tokenEstimate') or 0),
+                        'handoffToken': str(entry.get('handoffToken') or ''),
                     })
                 except (OSError, ValueError, TypeError, AttributeError):
                     continue
+        if cache_dirty:
+            _save_agent_session_index_cache(index_cache)
 
     # Antigravity CLI stores indexed session metadata in SQLite, not JSONL files.
     try:
