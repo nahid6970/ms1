@@ -1,1 +1,1 @@
-const{contextBridge,ipcRenderer}=require('electron');contextBridge.exposeInMainWorld('electronAPI',{close:()=>ipcRenderer.send('window:close'),listFonts:()=>ipcRenderer.invoke('fonts:list')});
+const{contextBridge,ipcRenderer}=require('electron');contextBridge.exposeInMainWorld('electronAPI',{close:()=>ipcRenderer.send('window:close'),listFonts:()=>ipcRenderer.invoke('fonts:list'),pickDirectory:()=>ipcRenderer.invoke('directory:pick')});
