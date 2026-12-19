@@ -2177,7 +2177,7 @@ def api_sessions_reset():
 @app.route('/api/session/<project>/stop', methods=['POST'])
 def api_session_stop(project):
     with sessions_lock:
-        temporary = temporary_workspaces.pop(project, None)
+        temporary = temporary_workspaces.get(project)
     if temporary:
         kill_sessions(detach_project_sessions(project), wait=False)
         return jsonify({'success': True, 'temporary': True})
