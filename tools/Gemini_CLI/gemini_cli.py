@@ -4465,6 +4465,33 @@ def proxy_log(message: str, account: Optional[str] = None, model: Optional[str] 
     sys.stderr.flush()
 
 
+_MODEL_PREFS_LOCK = Lock()
+
+
+def record_proxy_model_usage(model_name_value: str, amount: int = 1) -> None:
+    """Thread-safely increment model_usage_counts in model_prefs.json."""
+    if not model_name_value or amount <= 0:
+        return
+    with _MODEL_PREFS_LOCK:
+        try:
+            data: Dict[str, Any] = {}
+            if MODEL_PREFS_FILE.exists():
+                raw = json.loads(MODEL_PREFS_FILE.read_text(encoding="utf-8"))
+                if isinstance(raw, dict):
+                    data = raw
+            usage = data.get("model_usage_counts")
+            if not isinstance(usage, dict):
+                usage = {}
+            key = str(model_name_value)
+            usage[key] = int(usage.get(key, 0) or 0) + amount
+            data["model_usage_counts"] = dict(sorted((str(k), int(v)) for k, v in usage.items()))
+            tmp_path = MODEL_PREFS_FILE.with_suffix(MODEL_PREFS_FILE.suffix + ".tmp")
+            tmp_path.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
+            os.replace(tmp_path, MODEL_PREFS_FILE)
+        except Exception as exc:
+            proxy_log(f"event=usage_update_error reason={str(exc)[:120]}", model=model_name_value)
+
+
 class GeminiFailoverRouter:
     """Thread-safe router backed by this CLI's encrypted API accounts."""
 
@@ -4503,6 +4530,7 @@ class GeminiFailoverRouter:
                 response = client.generate_raw(payload, model=model)
                 with self.lock:
                     self.index = self.names.index(name)
+                record_proxy_model_usage(model)
                 proxy_log("event=success mode=json", account=name, model=model)
                 return response, name
             except GeminiUpstreamError as exc:
@@ -4530,6 +4558,7 @@ class GeminiFailoverRouter:
                 response = client.open_stream(payload, model=model)
                 with self.lock:
                     self.index = self.names.index(name)
+                record_proxy_model_usage(model)
                 proxy_log("event=success mode=stream", account=name, model=model)
                 return response, name
             except GeminiUpstreamError as exc:
