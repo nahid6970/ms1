@@ -87,9 +87,9 @@ wss.on('connection', async (client, request) => {
           const catalog = JSON.parse(fs.readFileSync(cliModelsPath, 'utf8'));
           const availableModels = catalog.providers?.['google-failover']?.models || [];
           const model = availableModels.some(item => item.id === message.model) ? message.model : (availableModels[0]?.id || 'gemini-3.5-flash-lite');
-          const conversation = (Array.isArray(message.messages) ? message.messages : []).slice(-12).filter(item => ['user', 'assistant'].includes(item?.role) && typeof item.text === 'string').map(item => `${item.role === 'user' ? 'User' : 'Assistant'}: ${item.text}`).join('\n');
-          if (!conversation) throw new Error('A user message is required.');
           const lastPrompt = (Array.isArray(message.messages) ? message.messages : []).filter(item => item?.role === 'user').at(-1)?.text || '';
+          const conversation = lastPrompt;
+          if (!conversation) throw new Error('A user message is required.');
           if (/\b(system|pc|computer|device)\b.{0,30}\b(status|health|specs?|information|info)\b|\b(check|show|get)\b.{0,20}\b(system|pc|computer)\b/i.test(lastPrompt)) {
             send({ type: 'toolStatus', status: 'running', name: 'Checking system status…' });
             const report = `**System status**\n\n- **Computer:** ${os.hostname()}\n- **Operating system:** ${os.type()} ${os.release()} (${os.arch()})\n- **Processors:** ${os.cpus().length}\n- **Memory:** ${(os.freemem() / 1024 ** 3).toFixed(1)} GB free of ${(os.totalmem() / 1024 ** 3).toFixed(1)} GB\n- **Uptime:** ${(os.uptime() / 3600).toFixed(1)} hours`;
@@ -106,7 +106,10 @@ wss.on('connection', async (client, request) => {
           if (!cfg.cli_api_password) throw new Error('Gemini CLI account password is missing from local settings.');
           const script = process.env.GEMINI_CLI_SCRIPT || 'C:/@delta/ms1/tools/Gemini_CLI/gemini_cli.py';
           send({ type: 'toolStatus', status: 'running', name: 'Starting Gemini CLI…' });
-          const child = spawn(process.env.PYTHON_EXECUTABLE || 'python', [script, '--password', cfg.cli_api_password, ...(cfg.cli_no_notify ? ['--no-notify'] : []), ...(cfg.cli_no_memory ? ['--no-memory'] : []), '--model', model, '--project-root', cfg.cli_project_root || 'C:/@delta/ms1/tools/terminal_tui/gemini_terminal_cli', '--max-tool-loops', '8', '--raw-output', '-p', conversation], { windowsHide: true, env: { ...process.env, PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1' } });
+          const sessionPath = path.join(process.env.APPDATA || os.homedir(), 'Gemini Live', 'cli-session.json');
+          fs.mkdirSync(path.dirname(sessionPath), { recursive: true });
+          const sessionArgs = fs.existsSync(sessionPath) ? ['--load-transcript', sessionPath] : [];
+          const child = spawn(process.env.PYTHON_EXECUTABLE || 'python', [script, ...sessionArgs, '--save-transcript', sessionPath, '--password', cfg.cli_api_password, ...(cfg.cli_no_notify ? ['--no-notify'] : []), ...(cfg.cli_no_memory ? ['--no-memory'] : []), '--model', model, '--project-root', cfg.cli_project_root || 'C:/@delta/ms1/tools/terminal_tui/gemini_terminal_cli', '--max-tool-loops', '8', '--raw-output', '-p', conversation], { windowsHide: true, env: { ...process.env, PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1' } });
           let output = '', errors = '';
           child.stdout.on('data', chunk => { const text = chunk.toString(); output += text; for (const line of text.split(/\r?\n/)) if (/tool|running|searching|reading|writing|screenshot|command/i.test(line)) send({ type: 'toolStatus', status: 'running', name: line.replace(/\x1b\[[0-9;]*m/g, '').trim().slice(0, 100) || 'Gemini CLI is working…' }); });
           child.stderr.on('data', chunk => { errors += chunk.toString(); });
