@@ -44,6 +44,10 @@
     "assistant_name": {
       "content": "User named assistant Jason",
       "updated_at": "2026-10-13-19:47:34.740888"
+    },
+    "current_movie_topic": {
+      "content": "Discussion about the movie 'Street Fight'.",
+      "updated_at": "2026-12-19-11:29:25.370286"
     }
   },
   "sub_memories": {}

@@ -616,7 +616,11 @@ def _now() -> dt.datetime:
     return dt.datetime.now()
 
 
+NOTIFICATIONS_ENABLED = True
+
 def write_notification() -> None:
+    if not NOTIFICATIONS_ENABLED:
+        return
     try:
         NOTIFICATION_FILE.write_text(_now_stamp(), encoding="utf-8")
     except Exception:
@@ -4260,8 +4264,10 @@ def tool_name_set() -> Set[str]:
     return {tool["name"] for tool in list_tool_catalog()}
 
 
-def enabled_tool_names(disabled_tools: Set[str]) -> List[str]:
+def enabled_tool_names(disabled_tools: Set[str], no_memory: bool = False) -> List[str]:
     disabled = set(disabled_tools)
+    if no_memory:
+        disabled.update({"save_memory", "read_memory", "list_memories", "delete_memory"})
     return [tool["name"] for tool in list_tool_catalog() if tool["name"] not in disabled]
 
 
@@ -7050,7 +7056,11 @@ def main() -> int:
     parser.add_argument("--proxy-host", default="127.0.0.1", help="Proxy bind address (default: loopback only)")
     parser.add_argument("--proxy-port", type=int, default=8765, help="Proxy port (default: 8765)")
     parser.add_argument("--proxy-key", default=None, help="Local key required by proxy clients")
+    parser.add_argument("--no-notify", action="store_true", help="Disable desktop notifications")
+    parser.add_argument("--no-memory", action="store_true", help="Disable memory tools for this run")
     args = parser.parse_args()
+    global NOTIFICATIONS_ENABLED
+    NOTIFICATIONS_ENABLED = not args.no_notify
 
     if args.proxy:
         proxy_password = args.api_password or os.environ.get("GEMINI_ACCOUNTS_PASSWORD")
@@ -7656,7 +7666,7 @@ def main() -> int:
                     response = client.generate(
                         contents=contents,
                         system_instruction=eff_system,
-                        tool_names=enabled_tool_names(disabled_tools),
+                        tool_names=enabled_tool_names(disabled_tools, no_memory=args.no_memory),
                         temperature=args.temperature,
                         max_output_tokens=args.max_output_tokens,
                     )
