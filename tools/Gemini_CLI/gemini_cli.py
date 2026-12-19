@@ -5734,13 +5734,35 @@ def pick_model_interactive(
     current_model: str,
     title_text: str = "Select Model",
     model_cooldowns: Optional[Dict[str, dt.datetime]] = None,
+    model_usage_counts_ref: Optional[Dict[str, int]] = None,  # Reference to live usage counts
+    speed_tags_ref: Optional[Dict[str, str]] = None,  # Reference to speed tags for re-tagging
 ) -> Optional[str]:
     model_cooldowns = model_cooldowns or {}
-    decorated_models: List[Dict[str, Any]] = []
-    for model in models:
-        copy_model = dict(model)
-        copy_model["_state"] = format_cooldown_until(model_cooldowns.get(model_name(model)))
-        decorated_models.append(copy_model)
+    
+    def rebuild_models():
+        # Re-apply tags if refresh is enabled
+        if model_usage_counts_ref is not None and speed_tags_ref is not None:
+            # Apply usage count tags
+            tagged = apply_model_tags(models, speed_tags_ref, model_usage_counts_ref)
+        else:
+            tagged = models
+        
+        # Add state decoration (cooldown/hidden markers)
+        decorated_models: List[Dict[str, Any]] = []
+        for model in tagged:
+            copy_model = dict(model)
+            name = model_name(model)
+            cooldown_text = format_cooldown_until(model_cooldowns.get(name))
+            if cooldown_text:
+                copy_model["_state"] = cooldown_text
+            elif copy_model.get("_hidden"):
+                copy_model["_state"] = "hidden"
+            else:
+                copy_model["_state"] = ""
+            decorated_models.append(copy_model)
+        return decorated_models
+    
+    decorated_models = rebuild_models()
     widths = build_model_table_widths(decorated_models)
 
     def render_item(model: Dict[str, Any], index: int, selected: bool = False) -> str:
@@ -5751,15 +5773,35 @@ def pick_model_interactive(
             widths=widths,
             selected=selected,
         )
+    
+    # Handler for 'r' key to refresh usage counts
+    def handle_refresh_key(key: str, items: List[Dict[str, Any]], index: int) -> Optional[str]:
+        if key.lower() == 'r' and model_usage_counts_ref is not None:
+            try:
+                # Reload usage counts from file
+                fresh_prefs = load_model_prefs()
+                model_usage_counts_ref.clear()
+                model_usage_counts_ref.update(fresh_prefs.get("model_usage_counts", {}))
+                # Rebuild the decorated models with fresh usage counts
+                items.clear()
+                items.extend(rebuild_models())
+            except Exception:
+                pass
+        return None
 
+    footer = ["  Use Up/Down to choose, Enter to select, Esc/Q to cancel."]
+    if model_usage_counts_ref is not None:
+        footer[0] += " Press R to refresh usage."
+    
     chosen = interactive_select(
         title_text="",
         items=decorated_models,
         render_item=render_item,
         header_lines=build_model_table_header(widths),
         dynamic_footer=None,
-        footer_lines=["  Use Up/Down to choose, Enter to select, Esc/Q to cancel."],
+        footer_lines=footer,
         instructions="",
+        on_key=handle_refresh_key if model_usage_counts_ref else None,
     )
     if not chosen:
         return None
@@ -8307,19 +8349,19 @@ def main() -> int:
                         else:
                             warn("Unknown model selection. Use /mm to pick from the list or /test.")
                     else:
-                        visible_models = apply_cooldown_state(apply_model_tags(
-                            [
-                                m for m in filter_models_for_display(model_cache, hidden_models, show_all=True)
-                                if not m.get("_hidden")
-                            ],
-                            speed_tags,
-                            model_usage_counts,
-                        ))
+                        # Get raw models without tags applied yet
+                        raw_models = [
+                            m for m in filter_models_for_display(model_cache, hidden_models, show_all=True)
+                            if not m.get("_hidden")
+                        ]
+                        
                         chosen = pick_model_interactive(
-                            visible_models,
+                            raw_models,
                             client.model,
                             title_text="Select Model",
                             model_cooldowns=model_cooldowns,
+                            model_usage_counts_ref=model_usage_counts,  # Pass reference for live refresh
+                            speed_tags_ref=speed_tags,  # Pass speed tags for re-tagging on refresh
                         )
                         if chosen:
                             client.model = chosen
