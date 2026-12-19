@@ -5,7 +5,7 @@
 
 **Theme:** Near-black green tint, dark green chat bubbles, green send/idle mic, red recording state. Segoe UI/system sans-serif with Bengali fallback.
 
-**Interactions:** Header mode switch offers Voice, Text, and CLI, remembers the last mode, and uses separate mode-specific model selectors. CLI uses a persistent CLI transcript and displays activity/errors. Settings expose the CLI project folder, notification and memory flags, and three microphone modes: Continuous, Pause after reply, and Wake with “Gemini.” Mic starts after bridge connection. Frequency bars reflect live microphone spectrum. Typed messages send with Enter or icon.
+**Interactions:** Header mode switch offers Voice, Text, and CLI, remembers the last mode, and uses separate mode-specific model selectors. Header also includes a Clear/New chat button (`#clear-chat-button`). Assistant messages show a pulsing streaming dot while generating and a bottom `.message-footer` row with a clipboard SVG copy icon, generation duration badge, and inline Retry button on errors. Fenced code blocks include a hover/focus copy icon, and tables scroll horizontally inside `.md-table-wrap`. Chat history persists in `localStorage` (`gemini-chat-history`). Settings expose the CLI project folder, microphone modes (Continuous, Pause after reply, Wake with custom wake word input), grouped checkbox toggles (`#settings-toggles`: Disable CLI notifications, Disable CLI memory, Always on top), and Conversation font picker. Mic starts after bridge connection. Frequency bars reflect live microphone spectrum. Typed messages send with Enter or icon.
 
 **Accessibility:** Labeled icon buttons and keyboard send. Keep controls outside the draggable region. Custom close uses Electron preload/IPC.
 

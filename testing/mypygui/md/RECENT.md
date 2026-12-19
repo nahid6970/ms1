@@ -38,3 +38,10 @@
 **Files Modified:** `gemini-live-app/src/Markdown.jsx`, `gemini-live-app/src/style.css`, `gemini-live-app/src/main.jsx`, `md/gemini-live-markdown-rendering-issue.md`, `md/PROBLEMS_AND_FIXES.md`, `md/RECENT.md`.
 
 **Build:** Rebuilt successfully with `npm run build:app` to `release/win-unpacked/Gemini Live.exe`.
+
+## [2026-12-19] Chat UX upgrades, Settings controls, and wake-word fix
+**What We Accomplished:** Wired `.md-table-wrap` horizontal scrolling for Markdown tables; added SVG copy-icon buttons on fenced code blocks and below assistant messages (`.message-footer`); added response generation duration badges (`ms`/`s`/`m s`), pulsing streaming dot, and inline Retry on error messages; added `#clear-chat-button` and `localStorage` chat history persistence (`gemini-chat-history`, max 100 messages); fixed smart auto-scroll for voice mode (re-arms on spoken user transcripts, uses `requestAnimationFrame` after reflow, `120px` threshold); added **Always on top** Electron IPC toggle and **Custom wake word** input; fixed wake-word gating (disarmed on launch/switch, Unicode-aware boundary regex); grouped all Settings checkboxes inside `#settings-toggles`.
+
+**Files Modified:** `gemini-live-app/src/Markdown.jsx`, `gemini-live-app/src/main.jsx`, `gemini-live-app/src/style.css`, `gemini-live-app/electron/main.cjs`, `gemini-live-app/electron/preload.cjs`, `md/RECENT.md`, `md/PROBLEMS_AND_FIXES.md`, `md/UI_UX.md`.
+
+**Build:** Rebuilt successfully with `npm run build:app` to `release/win-unpacked/Gemini Live.exe`.

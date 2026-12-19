@@ -17,3 +17,9 @@
 
 ## [2026-12-19] Corrupted UTF-8 icons and punctuation in UI
 **Problem:** Header spark icon (`âœ³`), input placeholder ellipsis (`â€¦`), status dots (`Â·`), font toggle minus (`âˆ’`), and checkmark (`âœ“`) rendered as mojibake. **Cause:** UTF-8 bytes in `src/main.jsx` had been saved as Windows-1252 mojibake. **Fix:** Replaced all 12 mojibake occurrences with proper UTF-8 characters (`✳`, `…`, `·`, `−`, `✓`) and rebuilt. **Files:** `gemini-live-app/src/main.jsx`.
+
+## [2026-12-19] Voice-mode auto-scroll skipped
+**Problem:** Chat sometimes stopped auto-scrolling during voice responses. **Cause:** Spoken user transcripts did not reset `shouldAutoScrollRef`, synchronous scrolling ran before KaTeX/table reflow, and the `80px` threshold was tight for large chunks. **Fix:** Reset `shouldAutoScrollRef` on spoken user transcripts, follow up with `requestAnimationFrame`, and widened the threshold to `120px`. **Files:** `gemini-live-app/src/main.jsx`.
+
+## [2026-12-19] Wake-word mode bypassed or failed on non-ASCII words
+**Problem:** Wake mode let the first utterance through without the wake word, re-armed incorrectly on mode switch, and failed for non-ASCII wake words. **Cause:** `wakeArmedRef` started as `true`, clicking the Wake button set it to `true`, and the regex used ASCII-only `\b`. **Fix:** Initialized `wakeArmedRef` to `micMode !== 'wake'`, disarmed on switching to Wake mode, and replaced `\b` with Unicode-aware `(?:^|[^\p{L}\p{N}])...(?:$|[^\p{L}\p{N}])` (`iu`). **Files:** `gemini-live-app/src/main.jsx`.
