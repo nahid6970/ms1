@@ -109,12 +109,19 @@ wss.on('connection', async (client, request) => {
           const sessionPath = path.join(process.env.APPDATA || os.homedir(), 'Gemini Live', 'cli-session.json');
           fs.mkdirSync(path.dirname(sessionPath), { recursive: true });
           const sessionArgs = fs.existsSync(sessionPath) ? ['--load-transcript', sessionPath] : [];
-          const child = spawn(process.env.PYTHON_EXECUTABLE || 'python', [script, ...sessionArgs, '--save-transcript', sessionPath, '--password', cfg.cli_api_password, ...(cfg.cli_no_notify ? ['--no-notify'] : []), ...(cfg.cli_no_memory ? ['--no-memory'] : []), '--model', model, '--project-root', cfg.cli_project_root || 'C:/@delta/ms1/tools/terminal_tui/gemini_terminal_cli', '--max-tool-loops', '8', '--raw-output', '-p', conversation], { windowsHide: true, env: { ...process.env, PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1' } });
+          const pythonExe = process.env.PYTHON_EXECUTABLE || 'python';
+          const args = [script, ...sessionArgs, '--save-transcript', sessionPath, '--password', cfg.cli_api_password, ...(cfg.cli_no_notify ? ['--no-notify'] : []), ...(cfg.cli_no_memory ? ['--no-memory'] : []), '--model', model, '--project-root', cfg.cli_project_root || 'C:/@delta/ms1/tools/terminal_tui/gemini_terminal_cli', '--max-tool-loops', '8', '--raw-output', '-p', conversation];
+          console.log(`[CLI DEBUG] Spawning: ${pythonExe} ${args.map(a => a.includes(' ') ? `"${a}"` : a).join(' ')}`);
+          console.log(`[CLI DEBUG] Model: ${model}, Conversation: ${conversation.substring(0, 50)}...`);
+          const child = spawn(pythonExe, args, { windowsHide: true, env: { ...process.env, PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1' } });
           let output = '', errors = '';
           child.stdout.on('data', chunk => { const text = chunk.toString(); output += text; for (const line of text.split(/\r?\n/)) if (/tool|running|searching|reading|writing|screenshot|command/i.test(line)) send({ type: 'toolStatus', status: 'running', name: line.replace(/\x1b\[[0-9;]*m/g, '').trim().slice(0, 100) || 'Gemini CLI is working…' }); });
           child.stderr.on('data', chunk => { errors += chunk.toString(); });
-          child.on('error', error => send({ type: 'error', message: `Could not start Gemini CLI: ${error.message}` }));
+          child.on('error', error => { console.log(`[CLI DEBUG] Error: ${error.message}`); send({ type: 'error', message: `Could not start Gemini CLI: ${error.message}` }); });
           child.on('close', code => {
+            console.log(`[CLI DEBUG] Exit code: ${code}`);
+            console.log(`[CLI DEBUG] STDOUT (${output.length} chars): ${output.substring(0, 300)}`);
+            console.log(`[CLI DEBUG] STDERR (${errors.length} chars): ${errors.substring(0, 300)}`);
             send({ type: 'toolStatus', status: 'done', name: '' });
             if (code !== 0) { send({ type: 'cliFailed', message: (errors || output).replace(/\x1b\[[0-9;]*m/g, '').trim().slice(-1200) || `Gemini CLI exited with code ${code}.` }); return; }
             const clean = output.replace(/\x1b\[[0-9;]*m/g, '').trim();
