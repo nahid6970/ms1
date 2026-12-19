@@ -48,7 +48,9 @@ wss.on('connection', async (client, request) => {
       }
     });
     send({ type: 'status', status: 'Connected · Ready' });
-    send({ type: 'cliProjectRoot', path: JSON.parse(fs.readFileSync(cfgPath, 'utf8')).cli_project_root || 'C:/@delta/ms1/tools/terminal_tui/gemini_terminal_cli' });
+    const settings = JSON.parse(fs.readFileSync(cfgPath, 'utf8'));
+    send({ type: 'cliProjectRoot', path: settings.cli_project_root || 'C:/@delta/ms1/tools/terminal_tui/gemini_terminal_cli' });
+    send({ type: 'cliOptions', noNotify: Boolean(settings.cli_no_notify), noMemory: Boolean(settings.cli_no_memory) });
     try {
       const catalog = JSON.parse(fs.readFileSync(cliModelsPath, 'utf8'));
       const models = catalog.providers?.['google-failover']?.models || [];
@@ -57,7 +59,8 @@ wss.on('connection', async (client, request) => {
     client.on('message', async raw => {
       try {
         const message = JSON.parse(raw);
-        if (message.type === 'setCliProjectRoot') {
+        if (message.type === 'setCliOptions') { const config = JSON.parse(fs.readFileSync(cfgPath, 'utf8')); config.cli_no_notify = Boolean(message.noNotify); config.cli_no_memory = Boolean(message.noMemory); fs.writeFileSync(cfgPath, JSON.stringify(config, null, 2) + '\n', 'utf8'); send({ type: 'cliOptions', noNotify: config.cli_no_notify, noMemory: config.cli_no_memory }); }
+        else if (message.type === 'setCliProjectRoot') {
           const config = JSON.parse(fs.readFileSync(cfgPath, 'utf8'));
           if (typeof message.path !== 'string' || !path.isAbsolute(message.path)) throw new Error('Choose a valid absolute project folder.');
           config.cli_project_root = message.path;
@@ -103,7 +106,7 @@ wss.on('connection', async (client, request) => {
           if (!cfg.cli_api_password) throw new Error('Gemini CLI account password is missing from local settings.');
           const script = process.env.GEMINI_CLI_SCRIPT || 'C:/@delta/ms1/tools/Gemini_CLI/gemini_cli.py';
           send({ type: 'toolStatus', status: 'running', name: 'Starting Gemini CLI…' });
-          const child = spawn(process.env.PYTHON_EXECUTABLE || 'python', [script, '--password', cfg.cli_api_password, '--model', model, '--project-root', cfg.cli_project_root || 'C:/@delta/ms1/tools/terminal_tui/gemini_terminal_cli', '--max-tool-loops', '8', '--raw-output', '-p', conversation], { windowsHide: true, env: { ...process.env, PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1' } });
+          const child = spawn(process.env.PYTHON_EXECUTABLE || 'python', [script, '--password', cfg.cli_api_password, ...(cfg.cli_no_notify ? ['--no-notify'] : []), ...(cfg.cli_no_memory ? ['--no-memory'] : []), '--model', model, '--project-root', cfg.cli_project_root || 'C:/@delta/ms1/tools/terminal_tui/gemini_terminal_cli', '--max-tool-loops', '8', '--raw-output', '-p', conversation], { windowsHide: true, env: { ...process.env, PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1' } });
           let output = '', errors = '';
           child.stdout.on('data', chunk => { const text = chunk.toString(); output += text; for (const line of text.split(/\r?\n/)) if (/tool|running|searching|reading|writing|screenshot|command/i.test(line)) send({ type: 'toolStatus', status: 'running', name: line.replace(/\x1b\[[0-9;]*m/g, '').trim().slice(0, 100) || 'Gemini CLI is working…' }); });
           child.stderr.on('data', chunk => { errors += chunk.toString(); });
