@@ -42,3 +42,5 @@ header{padding-right:4px}
 .project-folder-row .choose-folder-icon{width:34px;height:34px;padding:7px;display:grid;place-items:center}.choose-folder-icon svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 
 .auto-pause-setting{display:flex;align-items:center;gap:9px;padding:10px 0;color:#aab6ad;font-size:12px}.auto-pause-setting input{width:16px;height:16px;flex:none;accent-color:#28ee85}
+
+.mic-mode-setting{display:flex;flex-direction:column;gap:7px;padding:8px 0;color:#aab6ad;font-size:12px}.mic-mode-options{display:flex;gap:4px;padding:3px;border:1px solid #2a3930;border-radius:9px;background:#0d120f}.mic-mode-options button{flex:1;min-width:0;padding:7px 5px;border:0;border-radius:6px;background:transparent;color:#87958b;font:600 10px/1.25 var(--app-font,'Segoe UI'),sans-serif;cursor:pointer}.mic-mode-options button.selected{background:#183824;color:#b9ffd3}
