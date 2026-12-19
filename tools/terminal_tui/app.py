@@ -159,7 +159,6 @@ app.config['SECRET_KEY'] = 'terminal-tui-secret-key'
 socketio = SocketIO(app, cors_allowed_origins="*", async_mode='threading')
 
 PORT = 5577
-BASE_DIR = r"C:\@delta\ms1\tools"
 CONFIG_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'tui_config.json')
 RUNTIME_STATE_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'tui_runtime_state.json')
 

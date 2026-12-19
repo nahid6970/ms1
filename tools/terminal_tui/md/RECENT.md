@@ -3,7 +3,8 @@
 ## [2026-12-19] - Optimize Agent Session Loading with Single-Pass + Persistent Cache
 
 - Removed the unused duplicate file open in `api_agent_sessions()` and replaced separate metadata, transcript, and token-estimate passes with `_parse_agent_session_file_once()`.
-- Added an in-memory index cache backed by the ignored local `agent_session_index_cache.json` keyed by file path and `[st_mtime_ns, st_size]` (plus transcript signature for matching Kiro sessions), keeping `tui_runtime_state.json` small (20.3 KB).
+- Added an in-memory index cache backed by the ignored local `agent_session_index_cache.json` inside `tools/terminal_tui/` (matching `tui_config.json` and `tui_runtime_state.json`), keyed by file path and `[st_mtime_ns, st_size]` (plus transcript signature for matching Kiro sessions), keeping `tui_runtime_state.json` small (20.3 KB).
+- Removed the unused leftover `BASE_DIR` constant from `app.py`.
 - Deduplicated nested session roots (avoiding a double scan of `.kiro/sessions/cli`), switched directory traversal to `os.scandir()`, and cached normalized `normCwd` values to avoid ~9k redundant `os.path.realpath()` calls on Windows.
 - Benchmark on `Terminal TUI`: dropped from **18.3s** to **~0.70s** (26× faster) with all 16 sessions returned.
 - Restyled the `#agent-session-open-app-group` split button to match neighboring dark `#111`/`#303030` header controls and removed auto-launch when picking an app from the dropdown.
