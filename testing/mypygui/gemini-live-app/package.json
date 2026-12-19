@@ -14,15 +14,16 @@
     "build:app": "npm run build:web && electron-builder --win dir"
   },
   "dependencies": {
-    "katex": "^0.19.1",
     "@google/genai": "^3.11.1",
     "@vitejs/plugin-react": "latest",
     "concurrently": "^9.2.1",
+    "katex": "^0.19.1",
     "react": "latest",
     "react-dom": "latest",
     "react-markdown": "^10.1.0",
     "rehype-katex": "^7.0.1",
     "remark-breaks": "^4.0.0",
+    "remark-gfm": "^4.0.1",
     "remark-math": "^6.0.0",
     "vite": "latest",
     "ws": "^8.18.3"
