@@ -1607,7 +1607,16 @@ def api_project_path_check(project):
 def api_quick_workspaces():
     if request.method == 'GET':
         with sessions_lock:
-            return jsonify(list(temporary_workspaces.values()))
+            quick_projects = []
+            for project in temporary_workspaces.values():
+                item = dict(project)
+                item['is_active'] = any(
+                    session_project.casefold() == item['name'].casefold() and session.pty.isalive()
+                    for session_key, session in active_sessions.items()
+                    for session_project in [next((name for name in temporary_workspaces if str(session_key).casefold() == name.casefold() or str(session_key).casefold().startswith(name.casefold() + '::')), '')]
+                )
+                quick_projects.append(item)
+            return jsonify(quick_projects)
     data = request.get_json(silent=True) or {}
     path = os.path.abspath(os.path.expanduser(str(data.get('path') or '').strip().strip('"')))
     if not path or not os.path.isdir(path):
