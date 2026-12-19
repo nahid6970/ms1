@@ -40,3 +40,5 @@ header{padding-right:4px}
 .project-folder-row{display:flex;gap:8px;align-items:center}.project-folder-row code{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;color:#dce8df;background:#0e1410;padding:8px;border-radius:6px}.project-folder-row button{flex:none;border:1px solid #35443a;border-radius:6px;background:#183824;color:#b9ffd3;padding:8px;cursor:pointer}
 
 .project-folder-row .choose-folder-icon{width:34px;height:34px;padding:7px;display:grid;place-items:center}.choose-folder-icon svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+
+.auto-pause-setting{display:flex;align-items:center;gap:9px;padding:10px 0;color:#aab6ad;font-size:12px}.auto-pause-setting input{width:16px;height:16px;flex:none;accent-color:#28ee85}
