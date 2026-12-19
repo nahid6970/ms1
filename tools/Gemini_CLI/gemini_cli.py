@@ -7636,6 +7636,14 @@ def main() -> int:
             return
         model_usage_counts[model_name_value] = int(model_usage_counts.get(model_name_value, 0) or 0) + amount
         persist_selection()
+        # Debug logging for usage tracking
+        try:
+            debug_log = Path(__file__).parent / "usage_debug.log"
+            with open(debug_log, "a", encoding="utf-8") as f:
+                import datetime
+                f.write(f"{datetime.datetime.now()} | Model: {model_name_value} | Count: {model_usage_counts.get(model_name_value)} | From: CLI\n")
+        except Exception:
+            pass
 
     def retryable_account_error(message: str) -> bool:
         lowered = message.lower()
@@ -8259,6 +8267,13 @@ def main() -> int:
                         error(f"Error during summarization: {exc}")
                     continue
                 if command in {"/mm", "/test"}:
+                    # Reload model_usage_counts from file to pick up external updates (e.g., from Gemini Live app)
+                    try:
+                        fresh_prefs = load_model_prefs()
+                        model_usage_counts.clear()
+                        model_usage_counts.update(fresh_prefs.get("model_usage_counts", {}))
+                    except Exception:
+                        pass  # If reload fails, continue with cached values
                     if not model_cache:
                         refresh_model_cache()
                     if command == "/test" or remainder.lower() in {"test", "test all"}:
