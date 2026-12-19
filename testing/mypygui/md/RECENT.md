@@ -52,3 +52,10 @@
 **Files Modified:** `gemini-live-app/src/main.jsx`, `gemini-live-app/src/style.css`, `md/RECENT.md`, `md/PROBLEMS_AND_FIXES.md`, `md/UI_UX.md`.
 
 **Build:** Rebuilt successfully with `npm run build:app` to `release/win-unpacked/Gemini Live.exe`.
+
+## [2026-12-19] Gemini CLI proxy usage tracking & integrations doc
+**What We Accomplished:** Added thread-safe, atomic `record_proxy_model_usage()` inside `GeminiFailoverRouter` (`generate()` and `open_stream()`) so Pi AI agent requests via `--proxy` increment `model_usage_counts` in `model_prefs.json` alongside Gemini Live CLI mode. Documented how Gemini Live and Pi connect to `Gemini_CLI` and the impact of moving project folders in `C:\@delta\ms1\tools\Gemini_CLI\INTEGRATIONS.md`.
+
+**Files Modified:** `C:\@delta\ms1\tools\Gemini_CLI\gemini_cli.py`, `C:\@delta\ms1\tools\Gemini_CLI\INTEGRATIONS.md`, `C:\@delta\ms1\tools\Gemini_CLI\recent.md`, `C:\@delta\ms1\tools\Gemini_CLI\DOCUMENTATION_INDEX.md`, `md/RECENT.md`.
+
+**Notes:** Restart any running `gemini_cli.py --proxy` process to pick up proxy usage tracking. No `Gemini Live.exe` rebuild required.
