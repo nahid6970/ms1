@@ -8169,7 +8169,7 @@ export const send = mutation({
 
 @app.route('/api/project/<project>/init-android', methods=['POST'])
 def api_project_init_android(project):
-    proj = next((p for p in scan_projects() if p['name'].lower() == project.lower()), None)
+    proj = runtime_project_details(project)
     if not proj:
         return jsonify({'error': 'Project not found'}), 404
     data = request.get_json(silent=True) or {}
@@ -8209,7 +8209,7 @@ def api_project_init_android(project):
 
 @app.route('/api/project/<project>/init-official-framework', methods=['POST'])
 def api_project_init_official_framework(project):
-    proj = next((p for p in scan_projects() if p['name'].lower() == project.lower()), None)
+    proj = runtime_project_details(project)
     if not proj: return jsonify({'error':'Project not found'}), 404
     data = request.get_json(silent=True) or {}
     framework, output = str(data.get('framework') or ''), str(data.get('output') or '').strip()
