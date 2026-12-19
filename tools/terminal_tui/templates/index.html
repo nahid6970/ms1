@@ -6112,7 +6112,7 @@ npm run build:app</pre>
             }
 
             filtered.forEach((proj, index) => {
-                if (index > 0 && filtered[index - 1].is_active && !proj.is_active) {
+                if (index > 0 && (filtered[index - 1].is_active || filtered[index - 1].name === activeProject) && !proj.is_active && proj.name !== activeProject) {
                     container.appendChild(createInactiveWorkspacesSeparator('workspace-sidebar-inactive-workspaces-separator'));
                 }
                 const card = document.createElement('div');

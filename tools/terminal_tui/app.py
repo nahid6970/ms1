@@ -1614,8 +1614,12 @@ def api_quick_workspaces():
         return jsonify({'error': 'Enter an existing folder path.'}), 400
     token = uuid.uuid4().hex[:10]
     folder = os.path.basename(os.path.normpath(path)) or path
-    project = {'name': f'Quick: {folder} [{token}]', 'path': path, 'label': f'Quick: {folder}', 'temporary': True, 'theme': {}}
     with sessions_lock:
+        normalized_path = os.path.normcase(os.path.realpath(path))
+        existing = next((item for item in temporary_workspaces.values() if os.path.normcase(os.path.realpath(item.get('path', ''))) == normalized_path), None)
+        if existing:
+            return jsonify(existing), 200
+        project = {'name': f'Quick: {folder} [{token}]', 'path': path, 'label': f'Quick: {folder}', 'temporary': True, 'theme': {}}
         temporary_workspaces[project['name']] = project
     return jsonify(project), 201
 
