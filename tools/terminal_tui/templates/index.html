@@ -8940,9 +8940,9 @@ npm run build:app</pre>
             openT3Button.id = 'agent-session-open-t3code';
             openT3Button.className = 'agent-session-open-t3code';
             openT3Button.dataset.testid = 'open-project-in-t3code';
-            openT3Button.style.cssText = 'width:26px;height:28px;display:grid;place-items:center;padding:0;border:1px solid var(--accent-color);border-right:1px solid rgba(255,255,255,.22);border-radius:6px 0 0 6px;background:var(--accent-color);color:#fff;cursor:pointer;font-size:9px;font-weight:800;letter-spacing:-.4px;';
-            openT3Button.onmouseenter = () => { openT3Button.style.filter = 'brightness(1.16)'; };
-            openT3Button.onmouseleave = () => { openT3Button.style.filter = 'none'; };
+            openT3Button.style.cssText = 'width:26px;height:28px;display:grid;place-items:center;padding:0;border:1px solid #303030;border-right:1px solid rgba(255,255,255,.12);border-radius:6px 0 0 6px;background:#111;color:#ddd;cursor:pointer;font-size:9px;font-weight:800;letter-spacing:-.4px;';
+            openT3Button.onmouseenter = () => { openT3Button.style.borderColor = '#7c3aed'; openT3Button.style.background = '#191323'; openT3Button.style.color = '#fff'; };
+            openT3Button.onmouseleave = () => { openT3Button.style.borderColor = '#303030'; openT3Button.style.borderRightColor = 'rgba(255,255,255,.12)'; openT3Button.style.background = '#111'; openT3Button.style.color = '#ddd'; };
             openT3Button.onclick = () => openProjectInApp(activeProject, getSavedOpenApp());
 
             const renderSelectedOpenApp = () => {
@@ -8973,10 +8973,10 @@ npm run build:app</pre>
             openAppToggle.setAttribute('aria-haspopup', 'menu');
             openAppToggle.setAttribute('aria-expanded', 'false');
             openAppToggle.setAttribute('aria-controls', 'agent-session-open-app-menu');
-            openAppToggle.style.cssText = 'width:16px;height:28px;display:grid;place-items:center;padding:0;border:1px solid var(--accent-color);border-left:none;border-radius:0 6px 6px 0;background:var(--accent-color);color:#fff;cursor:pointer;font-size:9px;line-height:1;';
+            openAppToggle.style.cssText = 'width:16px;height:28px;display:grid;place-items:center;padding:0;border:1px solid #303030;border-left:none;border-radius:0 6px 6px 0;background:#111;color:#aaa;cursor:pointer;font-size:9px;line-height:1;';
             openAppToggle.textContent = '▾';
-            openAppToggle.onmouseenter = () => { openAppToggle.style.filter = 'brightness(1.16)'; };
-            openAppToggle.onmouseleave = () => { openAppToggle.style.filter = 'none'; };
+            openAppToggle.onmouseenter = () => { openAppToggle.style.borderColor = '#7c3aed'; openAppToggle.style.background = '#191323'; openAppToggle.style.color = '#fff'; };
+            openAppToggle.onmouseleave = () => { openAppToggle.style.borderColor = '#303030'; openAppToggle.style.background = '#111'; openAppToggle.style.color = '#aaa'; };
 
             const openAppMenu = document.createElement('div');
             openAppMenu.id = 'agent-session-open-app-menu';
