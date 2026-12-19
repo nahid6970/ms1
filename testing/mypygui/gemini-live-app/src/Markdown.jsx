@@ -27,6 +27,42 @@ function formatAssistantMath(text) {
   }).join('');
 }
 
+const BR_TAG_ONLY = /^\s*<br\s*\/?>\s*$/i;
+const BR_TAG_GLOBAL = /<br\s*\/?>/gi;
+
+function replaceBrInChildren(node) {
+  if (!node || !Array.isArray(node.children)) return;
+  const next = [];
+  for (const child of node.children) {
+    if (child.type === 'code') {
+      next.push(child);
+      continue;
+    }
+    if ((child.type === 'html' || child.type === 'inlineCode') && BR_TAG_ONLY.test(child.value || '')) {
+      next.push({ type: 'break' });
+      continue;
+    }
+    if (child.type === 'text' && BR_TAG_GLOBAL.test(child.value || '')) {
+      BR_TAG_GLOBAL.lastIndex = 0;
+      const parts = child.value.split(BR_TAG_GLOBAL);
+      parts.forEach((part, idx) => {
+        if (part) next.push({ type: 'text', value: part });
+        if (idx < parts.length - 1) next.push({ type: 'break' });
+      });
+      continue;
+    }
+    replaceBrInChildren(child);
+    next.push(child);
+  }
+  node.children = next;
+}
+
+function remarkBrTags() {
+  return tree => {
+    replaceBrInChildren(tree);
+  };
+}
+
 export default function Markdown({ text }) {
-  return <div className="markdown-content"><ReactMarkdown remarkPlugins={[remarkGfm, remarkMath, remarkBreaks]} rehypePlugins={[rehypeKatex]}>{formatAssistantMath(text)}</ReactMarkdown></div>;
+  return <div className="markdown-content"><ReactMarkdown remarkPlugins={[remarkGfm, remarkMath, remarkBreaks, remarkBrTags]} rehypePlugins={[rehypeKatex]}>{formatAssistantMath(text)}</ReactMarkdown></div>;
 }
