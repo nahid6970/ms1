@@ -273,3 +273,14 @@ The proxy prints safe diagnostics to its console, including `attempt`, `upstream
 with account names, model names, status codes, and mode. It never logs API keys or request contents.
 - `/test` is the model testing command; `/mm test` remains an alias.
 
+
+
+## Gemini Live app integration
+The Gemini Live desktop app runs this CLI with `-p` for each turn and resumes a transcript using `--load-transcript` / `--save-transcript`, keeping tool calls and conversation state between turns. It passes the selected model and configured project root.
+
+App integration options:
+- `--raw-output` emits `__APP_RESPONSE_BEGIN__` / `__APP_RESPONSE_END__` markers around raw Markdown so a chat renderer can format tables and lists.
+- `--no-notify` suppresses desktop notification hooks for the process.
+- `--no-memory` removes `save_memory`, `read_memory`, `list_memories`, and `delete_memory` from the tool catalog for that run.
+
+The app sets `PYTHONIOENCODING=utf-8` and `PYTHONUTF8=1` so Unicode responses can be captured on Windows.

@@ -66,3 +66,9 @@ Fixed in `render_markdown_text`:
 - **Numbered list items**: wrapped at `term_width - prefix_len` with matching indent for continuation lines.
 - Code blocks, tables, headings, and blockquotes are left unchanged.
 - `term_width` comes from `os.get_terminal_size()` already computed at the top of `render_markdown_text`, so it adapts to terminal resizes between responses.
+
+
+## Gemini Live desktop app support
+- Added `--raw-output` response markers for raw Markdown rendering in chat clients.
+- Added `--no-notify` to suppress notification hooks and `--no-memory` to disable the four memory tools for a run.
+- App sessions can resume and save the same JSON transcript between one-shot `-p` invocations. When loading a transcript, an explicitly selected `--model` remains active.
