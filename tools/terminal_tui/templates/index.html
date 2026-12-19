@@ -3320,11 +3320,11 @@
             </div>
             
             <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; margin-bottom: 20px; overflow-y: auto; padding: 4px;">
-                <div id="framework-electron-card" class="split-card" onclick="showOfficialFrameworkForm('electron')" style="padding:14px;border:1px solid var(--border-color);border-radius:10px;background:var(--bg-sidebar);cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:6px;transition:all .2s;" onmouseenter="this.style.borderColor='#9feaf9';this.style.backgroundColor='var(--bg-card-hover)'" onmouseleave="this.style.borderColor='var(--border-color)';this.style.backgroundColor='var(--bg-sidebar)'"><span style="font-size:1.5rem;color:#9feaf9;">◈</span><span style="font-size:.82rem;font-weight:600;color:var(--text-primary);">Vite + React + Electron</span><span style="font-size:.7rem;color:var(--text-secondary);text-align:center;">Scaffold a Windows desktop app starter</span><button type="button" id="framework-electron-guide-button" onclick="event.stopPropagation();openElectronGuide()" style="margin-top:3px;padding:4px 9px;border:1px solid var(--border-color);border-radius:6px;background:var(--bg-main);color:var(--text-secondary);font-size:.68rem;cursor:pointer;">Packaging guide</button></div>
+                <div id="framework-electron-card" class="split-card" onclick="showOfficialFrameworkForm('electron')" style="padding:14px;border:1px solid var(--border-color);border-radius:10px;background:var(--bg-sidebar);cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:6px;transition:all .2s;" onmouseenter="this.style.borderColor='#9feaf9';this.style.backgroundColor='var(--bg-card-hover)'" onmouseleave="this.style.borderColor='var(--border-color)';this.style.backgroundColor='var(--bg-sidebar)'"><span style="font-size:1.5rem;color:#9feaf9;">◈</span><span style="font-size:.82rem;font-weight:600;color:var(--text-primary);">Vite + React + Electron</span><span style="font-size:.7rem;color:var(--text-secondary);text-align:center;">Scaffold a Windows desktop app starter</span></div>
                 <div id="framework-android-card" class="split-card" onclick="showAndroidProjectForm()" style="padding:14px;border:1px solid var(--border-color);border-radius:10px;background:var(--bg-sidebar);cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:6px;transition:all .2s;" onmouseenter="this.style.borderColor='#3ddc84';this.style.backgroundColor='var(--bg-card-hover)'" onmouseleave="this.style.borderColor='var(--border-color)';this.style.backgroundColor='var(--bg-sidebar)'">
-                    <svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true" style="color:#3ddc84;"><path fill="currentColor" d="M7.1 2.7a.65.65 0 0 0-1.12.66l1.05 1.82A7.45 7.45 0 0 0 4.3 11h15.4a7.45 7.45 0 0 0-2.73-5.82l1.05-1.82a.65.65 0 1 0-1.12-.66l-1.04 1.8a8.9 8.9 0 0 0-7.72 0L7.1 2.7ZM8 8.3a.8.8 0 1 1 0-1.6.8.8 0 0 1 0 1.6Zm8 0a.8.8 0 1 1 0-1.6.8.8 0 0 1 0 1.6ZM4.3 12.3h15.4v6.1a1.3 1.3 0 0 1-1.3 1.3h-1.1v1.5a1.5 1.5 0 0 1-3 0v-1.5h-4.6v1.5a1.5 1.5 0 0 1-3 0v-1.5H5.6a1.3 1.3 0 0 1-1.3-1.3v-6.1Z"/></svg><span style="font-size:.82rem;font-weight:600;color:var(--text-primary);">Android</span><span style="font-size:.7rem;color:var(--text-secondary);text-align:center;">Generate a native Android starter project</span><button type="button" id="framework-android-guide-button" onclick="event.stopPropagation();openProjectCommandsGuide('android')" style="margin-top:3px;padding:4px 9px;border:1px solid var(--border-color);border-radius:6px;background:var(--bg-main);color:var(--text-secondary);font-size:.68rem;cursor:pointer;">Commands guide</button>
+                    <svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true" style="color:#3ddc84;"><path fill="currentColor" d="M7.1 2.7a.65.65 0 0 0-1.12.66l1.05 1.82A7.45 7.45 0 0 0 4.3 11h15.4a7.45 7.45 0 0 0-2.73-5.82l1.05-1.82a.65.65 0 1 0-1.12-.66l-1.04 1.8a8.9 8.9 0 0 0-7.72 0L7.1 2.7ZM8 8.3a.8.8 0 1 1 0-1.6.8.8 0 0 1 0 1.6Zm8 0a.8.8 0 1 1 0-1.6.8.8 0 0 1 0 1.6ZM4.3 12.3h15.4v6.1a1.3 1.3 0 0 1-1.3 1.3h-1.1v1.5a1.5 1.5 0 0 1-3 0v-1.5h-4.6v1.5a1.5 1.5 0 0 1-3 0v-1.5H5.6a1.3 1.3 0 0 1-1.3-1.3v-6.1Z"/></svg><span style="font-size:.82rem;font-weight:600;color:var(--text-primary);">Android</span><span style="font-size:.7rem;color:var(--text-secondary);text-align:center;">Generate a native Android starter project</span>
                 </div>
-                <div id="framework-astro-card" class="split-card" onclick="showOfficialFrameworkForm('astro')" style="padding:14px;border:1px solid var(--border-color);border-radius:10px;background:var(--bg-sidebar);cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:6px;transition:all .2s;" onmouseenter="this.style.borderColor='var(--accent-color)';this.style.backgroundColor='var(--bg-card-hover)'" onmouseleave="this.style.borderColor='var(--border-color)';this.style.backgroundColor='var(--bg-sidebar)'"><span style="font-size:1.5rem;color:#ff5d01;">✦</span><span style="font-size:.82rem;font-weight:600;color:var(--text-primary);">Astro</span><span style="font-size:.7rem;color:var(--text-secondary);text-align:center;">Content-focused sites with islands</span><button type="button" onclick="event.stopPropagation();openProjectCommandsGuide('astro')" class="btn btn-secondary" style="margin-top:3px;padding:4px 9px;font-size:.68rem;">Commands guide</button></div>
+                <div id="framework-astro-card" class="split-card" onclick="showOfficialFrameworkForm('astro')" style="padding:14px;border:1px solid var(--border-color);border-radius:10px;background:var(--bg-sidebar);cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:6px;transition:all .2s;" onmouseenter="this.style.borderColor='var(--accent-color)';this.style.backgroundColor='var(--bg-card-hover)'" onmouseleave="this.style.borderColor='var(--border-color)';this.style.backgroundColor='var(--bg-sidebar)'"><span style="font-size:1.5rem;color:#ff5d01;">✦</span><span style="font-size:.82rem;font-weight:600;color:var(--text-primary);">Astro</span><span style="font-size:.7rem;color:var(--text-secondary);text-align:center;">Content-focused sites with islands</span></div>
                 <div id="framework-nuxt-card" class="split-card" onclick="showOfficialFrameworkForm('nuxt')" style="padding:14px;border:1px solid var(--border-color);border-radius:10px;background:var(--bg-sidebar);cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:6px;transition:all .2s;" onmouseenter="this.style.borderColor='var(--accent-color)';this.style.backgroundColor='var(--bg-card-hover)'" onmouseleave="this.style.borderColor='var(--border-color)';this.style.backgroundColor='var(--bg-sidebar)'"><span style="font-size:1.5rem;color:#00dc82;">◉</span><span style="font-size:.82rem;font-weight:600;color:var(--text-primary);">Nuxt</span><span style="font-size:.7rem;color:var(--text-secondary);text-align:center;">Full-stack Vue framework</span></div>
                 <div id="framework-react-router-card" class="split-card" onclick="showOfficialFrameworkForm('react-router')" style="padding:14px;border:1px solid var(--border-color);border-radius:10px;background:var(--bg-sidebar);cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:6px;transition:all .2s;" onmouseenter="this.style.borderColor='var(--accent-color)';this.style.backgroundColor='var(--bg-card-hover)'" onmouseleave="this.style.borderColor='var(--border-color)';this.style.backgroundColor='var(--bg-sidebar)'"><span style="font-size:1.5rem;color:#f44250;">↗</span><span style="font-size:.82rem;font-weight:600;color:var(--text-primary);">React Router Framework</span><span style="font-size:.7rem;color:var(--text-secondary);text-align:center;">Full-stack React starter</span></div>
                 <!-- React Card -->
@@ -10151,23 +10151,39 @@ npm run build:app</pre>
         }
         function addFrameworkCardGuides() {
             const cardGuides = {
-                'framework-nuxt-card':'nuxt','framework-react-router-card':'react-router','framework-react-card':'react',
+                'framework-astro-card':'astro','framework-nuxt-card':'nuxt','framework-react-router-card':'react-router','framework-react-card':'react',
                 'framework-vue-card':'vue','framework-svelte-card':'svelte','framework-nextjs-card':'nextjs',
                 'framework-angular-card':'angular','framework-solidjs-card':'solidjs','framework-preact-card':'preact'
             };
             Object.entries(cardGuides).forEach(([id, framework]) => {
                 const card = document.getElementById(id);
                 if (!card || card.querySelector('.framework-card-guide')) return;
+                card.style.position = 'relative';
                 const button = document.createElement('button');
                 button.type = 'button';
-                button.className = 'framework-card-guide btn btn-secondary';
-                button.textContent = 'Commands guide';
-                button.style.cssText = 'margin-top:3px;padding:4px 9px;font-size:.68rem;';
+                button.className = 'framework-card-guide';
+                button.textContent = 'ⓘ';
+                button.setAttribute('aria-label', `${frameworkNamesForStatus(framework)} commands guide`);
+                button.title = 'Commands guide';
+                button.style.cssText = 'position:absolute;top:7px;right:7px;width:25px;height:25px;padding:0;border:1px solid var(--border-color);border-radius:50%;background:var(--bg-main);color:var(--text-secondary);font-size:15px;line-height:1;cursor:pointer;';
                 button.onclick = event => { event.stopPropagation(); openProjectCommandsGuide(framework); };
                 card.appendChild(button);
             });
         }
         addFrameworkCardGuides();
+        function addCardInfoIcon(cardId, label, openGuide) {
+            const card = document.getElementById(cardId);
+            if (!card || card.querySelector('.framework-card-guide')) return;
+            card.style.position = 'relative';
+            const button = document.createElement('button');
+            button.type = 'button'; button.className = 'framework-card-guide'; button.textContent = 'ⓘ';
+            button.setAttribute('aria-label', label); button.title = label;
+            button.style.cssText = 'position:absolute;top:7px;right:7px;width:25px;height:25px;padding:0;border:1px solid var(--border-color);border-radius:50%;background:var(--bg-main);color:var(--text-secondary);font-size:15px;line-height:1;cursor:pointer;';
+            button.onclick = event => { event.stopPropagation(); openGuide(); };
+            card.appendChild(button);
+        }
+        addCardInfoIcon('framework-electron-card', 'Electron packaging guide', openElectronGuide);
+        addCardInfoIcon('framework-android-card', 'Android commands guide', () => openProjectCommandsGuide('android'));
         function openElectronGuide() { document.getElementById('electron-guide-modal').classList.add('show'); }
         function closeElectronGuide() { document.getElementById('electron-guide-modal').classList.remove('show'); }
         function openProjectCommandsGuide(framework) {
