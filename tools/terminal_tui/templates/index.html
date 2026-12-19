@@ -8917,6 +8917,10 @@ npm run build:app</pre>
                 container.appendChild(button);
             });
 
+            const openAppGroup = document.createElement('div');
+            openAppGroup.id = 'agent-session-open-app-group';
+            openAppGroup.style.cssText = 'position:relative;display:inline-flex;align-items:stretch;';
+
             const openT3Button = document.createElement('button');
             openT3Button.type = 'button';
             openT3Button.id = 'agent-session-open-t3code';
@@ -8924,12 +8928,94 @@ npm run build:app</pre>
             openT3Button.dataset.testid = 'open-project-in-t3code';
             openT3Button.title = 'Open this workspace in T3 Code';
             openT3Button.setAttribute('aria-label', openT3Button.title);
-            openT3Button.style.cssText = 'width:28px;height:28px;display:grid;place-items:center;padding:0;border:1px solid var(--accent-color);border-radius:6px;background:var(--accent-color);color:#fff;cursor:pointer;font-size:9px;font-weight:800;letter-spacing:-.4px;';
+            openT3Button.style.cssText = 'width:26px;height:28px;display:grid;place-items:center;padding:0;border:1px solid var(--accent-color);border-right:1px solid rgba(255,255,255,.22);border-radius:6px 0 0 6px;background:var(--accent-color);color:#fff;cursor:pointer;font-size:9px;font-weight:800;letter-spacing:-.4px;';
             openT3Button.textContent = 'T3';
             openT3Button.onmouseenter = () => { openT3Button.style.filter = 'brightness(1.16)'; };
             openT3Button.onmouseleave = () => { openT3Button.style.filter = 'none'; };
-            openT3Button.onclick = () => openProjectInT3Code(activeProject);
-            container.prepend(openT3Button);
+            openT3Button.onclick = () => openProjectInApp(activeProject, 't3code');
+
+            const openAppToggle = document.createElement('button');
+            openAppToggle.type = 'button';
+            openAppToggle.id = 'agent-session-open-app-toggle';
+            openAppToggle.dataset.testid = 'open-project-in-app-toggle';
+            openAppToggle.title = 'Open this workspace in another app';
+            openAppToggle.setAttribute('aria-label', openAppToggle.title);
+            openAppToggle.setAttribute('aria-haspopup', 'menu');
+            openAppToggle.setAttribute('aria-expanded', 'false');
+            openAppToggle.setAttribute('aria-controls', 'agent-session-open-app-menu');
+            openAppToggle.style.cssText = 'width:16px;height:28px;display:grid;place-items:center;padding:0;border:1px solid var(--accent-color);border-left:none;border-radius:0 6px 6px 0;background:var(--accent-color);color:#fff;cursor:pointer;font-size:9px;line-height:1;';
+            openAppToggle.textContent = '▾';
+            openAppToggle.onmouseenter = () => { openAppToggle.style.filter = 'brightness(1.16)'; };
+            openAppToggle.onmouseleave = () => { openAppToggle.style.filter = 'none'; };
+
+            const openAppMenu = document.createElement('div');
+            openAppMenu.id = 'agent-session-open-app-menu';
+            openAppMenu.setAttribute('role', 'menu');
+            openAppMenu.style.cssText = 'display:none;position:absolute;top:calc(100% + 5px);left:0;min-width:155px;padding:4px;border:1px solid #303030;border-radius:8px;background:#111;box-shadow:0 10px 28px rgba(0,0,0,.55);z-index:2000;flex-direction:column;gap:2px;';
+
+            const closeOpenAppMenu = () => {
+                openAppMenu.style.display = 'none';
+                openAppToggle.setAttribute('aria-expanded', 'false');
+            };
+            const appOptions = [
+                { id: 't3code', label: 'T3 Code' },
+                { id: 'antigravity', label: 'Antigravity' },
+                { id: 'kiro', label: 'Kiro' },
+                { id: 'chatgpt', label: 'ChatGPT' },
+            ];
+            appOptions.forEach(opt => {
+                const item = document.createElement('button');
+                item.type = 'button';
+                item.id = `agent-session-open-app-${opt.id}`;
+                item.dataset.testid = 'open-in-app-option';
+                item.setAttribute('role', 'menuitem');
+                item.textContent = opt.label;
+                item.style.cssText = 'width:100%;text-align:left;padding:6px 10px;border:0;border-radius:5px;background:transparent;color:#e5e7eb;font-size:.76rem;cursor:pointer;white-space:nowrap;';
+                item.onmouseenter = () => { item.style.background = '#1f2937'; };
+                item.onmouseleave = () => { item.style.background = 'transparent'; };
+                item.onclick = (event) => {
+                    event.stopPropagation();
+                    closeOpenAppMenu();
+                    openProjectInApp(activeProject, opt.id);
+                };
+                openAppMenu.appendChild(item);
+            });
+
+            openAppToggle.onclick = (event) => {
+                event.stopPropagation();
+                const isOpen = openAppMenu.style.display === 'flex';
+                if (isOpen) {
+                    closeOpenAppMenu();
+                } else {
+                    openAppMenu.style.display = 'flex';
+                    openAppToggle.setAttribute('aria-expanded', 'true');
+                }
+            };
+            if (!window._openInAppMenuListenersBound) {
+                window._openInAppMenuListenersBound = true;
+                document.addEventListener('click', (event) => {
+                    const group = document.getElementById('agent-session-open-app-group');
+                    const menu = document.getElementById('agent-session-open-app-menu');
+                    const toggle = document.getElementById('agent-session-open-app-toggle');
+                    if (menu && menu.style.display === 'flex' && group && !group.contains(event.target)) {
+                        menu.style.display = 'none';
+                        if (toggle) toggle.setAttribute('aria-expanded', 'false');
+                    }
+                });
+                document.addEventListener('keydown', (event) => {
+                    if (event.key !== 'Escape') return;
+                    const menu = document.getElementById('agent-session-open-app-menu');
+                    const toggle = document.getElementById('agent-session-open-app-toggle');
+                    if (menu && menu.style.display === 'flex') {
+                        event.stopPropagation();
+                        menu.style.display = 'none';
+                        if (toggle) toggle.setAttribute('aria-expanded', 'false');
+                    }
+                }, true);
+            }
+
+            openAppGroup.append(openT3Button, openAppToggle, openAppMenu);
+            container.prepend(openAppGroup);
         }
 
         function agentSessionIconMarkup(agent, size, iconId) {
@@ -16056,18 +16142,29 @@ npm run build:app</pre>
             }
         }
 
-        async function openProjectInT3Code(projectName) {
+        async function openProjectInApp(projectName, appId = 't3code') {
+            const labels = {
+                t3code: 'T3 Code',
+                antigravity: 'Antigravity',
+                kiro: 'Kiro',
+                chatgpt: 'ChatGPT',
+            };
+            const appLabel = labels[appId] || appId;
             try {
-                const response = await fetch('/api/open-t3code', {
+                const response = await fetch('/api/open-in-app', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ project: projectName })
+                    body: JSON.stringify({ project: projectName, app: appId })
                 });
                 const result = await response.json();
-                if (!response.ok) throw new Error(result.error || 'Could not open the project in T3 Code.');
+                if (!response.ok) throw new Error(result.error || `Could not open the project in ${appLabel}.`);
             } catch (error) {
-                alert(error.message || 'Could not open the project in T3 Code.');
+                alert(error.message || `Could not open the project in ${appLabel}.`);
             }
+        }
+
+        async function openProjectInT3Code(projectName) {
+            return openProjectInApp(projectName, 't3code');
         }
 
         function showCardContextMenu(e, proj) {

@@ -8904,24 +8904,26 @@ def api_open_explorer():
     return jsonify({"status": "ok"})
 
 
-@app.route('/api/open-t3code', methods=['POST'])
-def api_open_t3code():
-    data = request.json or {}
-    project_name = data.get('project')
-    if not isinstance(project_name, str) or not project_name.strip():
-        return jsonify({"error": "A workspace name is required."}), 400
+def _lookup_registered_exe(protocol_name):
+    if os.name != 'nt':
+        return None
+    try:
+        import winreg
+    except ImportError:
+        return None
+    for hive in (winreg.HKEY_CURRENT_USER, winreg.HKEY_LOCAL_MACHINE):
+        try:
+            with winreg.OpenKey(hive, rf"Software\Classes\{protocol_name}\shell\open\command") as key:
+                registered_command, _ = winreg.QueryValueEx(key, "")
+            match = re.match(r'^\s*"([^"]+\.exe)"', registered_command, re.IGNORECASE)
+            if match and os.path.isfile(match.group(1)):
+                return match.group(1)
+        except (OSError, TypeError):
+            continue
+    return None
 
-    project = next(
-        (item for item in load_projects_config() if item.get('name') == project_name),
-        None,
-    )
-    if not project:
-        return jsonify({"error": "Workspace not found."}), 404
 
-    path = project.get('path')
-    if not isinstance(path, str) or not os.path.isdir(path):
-        return jsonify({"error": "The workspace folder does not exist."}), 400
-
+def _open_project_in_t3code(path):
     t3_command = shutil.which('t3')
     if not t3_command:
         return jsonify({
@@ -8932,25 +8934,11 @@ def api_open_t3code():
     # registered Windows app first. Launching it again is safe: Electron focuses
     # its existing single instance when one is already running.
     try:
-        import winreg
-
-        desktop_executable = None
-        for hive in (winreg.HKEY_CURRENT_USER, winreg.HKEY_LOCAL_MACHINE):
-            try:
-                with winreg.OpenKey(hive, r"Software\Classes\t3code\shell\open\command") as key:
-                    registered_command, _ = winreg.QueryValueEx(key, "")
-                match = re.match(r'^\s*"([^"]+\.exe)"', registered_command, re.IGNORECASE)
-                if match and os.path.isfile(match.group(1)):
-                    desktop_executable = match.group(1)
-                    break
-            except (OSError, TypeError):
-                continue
-
+        desktop_executable = _lookup_registered_exe('t3code')
         if not desktop_executable:
             return jsonify({
                 "error": "The T3 Code desktop app was not found. Install or open T3 Code once, then try again."
             }), 503
-
         os.startfile(desktop_executable)
     except OSError as exc:
         return jsonify({"error": f"Could not start T3 Code: {exc}"}), 500
@@ -8974,7 +8962,7 @@ def api_open_t3code():
                     check=False,
                 )
                 if result.returncode == 0:
-                    return jsonify({"status": "ok"})
+                    return jsonify({"status": "ok", "app": "t3code"})
                 last_error = (result.stderr or result.stdout or "T3 Code could not open the workspace.").strip()
             except subprocess.TimeoutExpired:
                 last_error = "T3 Code did not respond before the launch timed out."
@@ -8983,7 +8971,93 @@ def api_open_t3code():
                 return jsonify({"error": last_error}), 504
             time.sleep(1)
     except OSError as exc:
-        return jsonify({"error": f"Could not start T3 Code: {exc}"}), 500
+        return jsonify({"error": f"Could not run `t3 app`: {exc}"}), 500
+
+
+@app.route('/api/open-t3code', methods=['POST'])
+def api_open_t3code():
+    data = request.json or {}
+    project_name = data.get('project')
+    if not isinstance(project_name, str) or not project_name.strip():
+        return jsonify({"error": "A workspace name is required."}), 400
+
+    project = next(
+        (item for item in load_projects_config() if item.get('name') == project_name),
+        None,
+    )
+    if not project:
+        return jsonify({"error": "Workspace not found."}), 404
+
+    path = project.get('path')
+    if not isinstance(path, str) or not os.path.isdir(path):
+        return jsonify({"error": "The workspace folder does not exist."}), 400
+
+    return _open_project_in_t3code(path)
+
+
+@app.route('/api/open-in-app', methods=['POST'])
+def api_open_in_app():
+    data = request.json or {}
+    project_name = data.get('project')
+    app_id = str(data.get('app') or '').strip().lower()
+    if not isinstance(project_name, str) or not project_name.strip():
+        return jsonify({"error": "A workspace name is required."}), 400
+    if app_id not in {'t3code', 'antigravity', 'kiro', 'chatgpt'}:
+        return jsonify({"error": "Unsupported target app."}), 400
+
+    project = next(
+        (item for item in load_projects_config() if item.get('name') == project_name),
+        None,
+    )
+    if not project:
+        return jsonify({"error": "Workspace not found."}), 404
+
+    path = project.get('path')
+    if not isinstance(path, str) or not os.path.isdir(path):
+        return jsonify({"error": "The workspace folder does not exist."}), 400
+
+    if app_id == 't3code':
+        return _open_project_in_t3code(path)
+
+    local_app_data = os.environ.get('LOCALAPPDATA') or os.path.join(os.path.expanduser('~'), 'AppData', 'Local')
+    flags = getattr(subprocess, 'CREATE_NO_WINDOW', 0) if os.name == 'nt' else 0
+    try:
+        if app_id == 'antigravity':
+            exe = (
+                _lookup_registered_exe('antigravity')
+                or shutil.which('antigravity')
+                or os.path.join(local_app_data, 'Programs', 'antigravity', 'Antigravity.exe')
+            )
+            if not exe or not os.path.isfile(exe):
+                return jsonify({"error": "The Antigravity desktop app was not found on this machine."}), 503
+            subprocess.Popen([exe, path], cwd=path, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=flags)
+            return jsonify({"status": "ok", "app": "antigravity"})
+
+        if app_id == 'kiro':
+            kiro_cmd = shutil.which('kiro')
+            if kiro_cmd:
+                use_cmd_shim = os.path.splitext(kiro_cmd)[1].lower() in {'.cmd', '.bat'}
+                command = subprocess.list2cmdline([kiro_cmd, path]) if use_cmd_shim else [kiro_cmd, path]
+                subprocess.Popen(command, cwd=path, shell=use_cmd_shim, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=flags)
+                return jsonify({"status": "ok", "app": "kiro"})
+            exe = _lookup_registered_exe('kiro') or os.path.join(local_app_data, 'Programs', 'Kiro', 'Kiro.exe')
+            if not exe or not os.path.isfile(exe):
+                return jsonify({"error": "The Kiro desktop app was not found on this machine."}), 503
+            subprocess.Popen([exe, path], cwd=path, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=flags)
+            return jsonify({"status": "ok", "app": "kiro"})
+
+        if app_id == 'chatgpt':
+            alias = shutil.which('chatgpt-desktop') or os.path.join(local_app_data, 'Microsoft', 'WindowsApps', 'chatgpt-desktop.exe')
+            if alias and os.path.isfile(alias):
+                subprocess.Popen([alias, path], cwd=path, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=flags)
+                return jsonify({"status": "ok", "app": "chatgpt", "note": "Opened ChatGPT desktop app."})
+            if os.name == 'nt':
+                subprocess.Popen(['explorer.exe', r'shell:AppsFolder\OpenAI.Codex_2p2nqsd0c76g0!App'],
+                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=flags)
+                return jsonify({"status": "ok", "app": "chatgpt", "note": "Launched ChatGPT desktop app."})
+            return jsonify({"error": "The ChatGPT desktop app was not found on this machine."}), 503
+    except OSError as exc:
+        return jsonify({"error": f"Could not launch {app_id}: {exc}"}), 500
 
 @app.route('/api/select-ai-accounts-backup', methods=['POST'])
 def api_select_ai_accounts_backup():
