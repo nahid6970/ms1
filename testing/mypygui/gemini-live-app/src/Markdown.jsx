@@ -1,13 +1,31 @@
 import React from 'react';
-function inline(text,key='i') {
- const rx=/(\*\*[^*]+\*\*|__[^_]+__|\*[^*\n]+\*|_[^_\n]+_|`[^`]+`|\[[^\]]+\]\(https?:\/\/[^\s)]+\))/g;
- return text.split(rx).filter(Boolean).map((s,i)=>{const k=`${key}-${i}`;if((s.startsWith('**')&&s.endsWith('**'))||(s.startsWith('__')&&s.endsWith('__')))return <strong key={k}>{s.slice(2,-2)}</strong>;if((s.startsWith('*')&&s.endsWith('*'))||(s.startsWith('_')&&s.endsWith('_')))return <em key={k}>{s.slice(1,-1)}</em>;if(s.startsWith('`')&&s.endsWith('`'))return <code key={k}>{s.slice(1,-1)}</code>;const m=s.match(/^\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)$/);if(m)return <a key={k} href={m[2]} target="_blank" rel="noreferrer">{m[1]}</a>;return s;});
+import ReactMarkdown from 'react-markdown';
+import remarkMath from 'remark-math';
+import remarkBreaks from 'remark-breaks';
+import rehypeKatex from 'rehype-katex';
+import 'katex/dist/katex.min.css';
+
+function formatAssistantMath(text) {
+  let value = String(text || '').replace(/\$\$\$([\s\S]*?)\$\$\$/g, '$$$1$$');
+  // remark-math recognizes display math as a block. Models often put $$...$$
+  // inline after a list label or sentence, so isolate each display expression.
+  value = value.replace(/\$\$([\s\S]*?)\$\$/g, (_, formula) => `\n\n$$\n${formula.trim()}\n$$\n\n`);
+  const mathOrCode = /(\$\$[\s\S]*?\$\$|\$[^$\n]*\$|\\\([\s\S]*?\\\)|\\\[[\s\S]*?\\\]|`[^`]*`)/g;
+  const commands = /\\(?:sum|prod|int|lim|frac|dfrac|tfrac|sqrt|times|div|cdot)\b/g;
+  const fractions = /\\(?:dfrac|tfrac|frac)\s*\{[^{}\n]*\}\s*\{[^{}\n]*\}/g;
+  return value.split(mathOrCode).map((part, i) => {
+    if (i % 2) return part;
+    return part.split('\n').map(line => {
+      const match = commands.exec(line); commands.lastIndex = 0;
+      if (match && !line.includes('$')) {
+        const colon = line.lastIndexOf(':', match.index);
+        if (colon >= 0) return `${line.slice(0, colon + 1)} $${line.slice(colon + 1).trim()}$`;
+      }
+      return line.replace(fractions, formula => `$${formula}$`);
+    }).join('\n');
+  }).join('');
 }
-export default function Markdown({text}) {
- const lines=String(text||'').replace(/\r/g,'').split('\n'),out=[];let para=[],items=[],code=null;
- const fp=()=>{if(para.length){out.push(<p key={`p${out.length}`}>{inline(para.join(' '),`p${out.length}`)}</p>);para=[];}};
- const fl=()=>{if(items.length){out.push(<ul key={`u${out.length}`}>{items.map((x,i)=><li key={i}>{inline(x,`l${out.length}-${i}`)}</li>)}</ul>);items=[];}};
- const cells=line=>line.trim().replace(/^\|/,'').replace(/\|$/,'').split('|').map(x=>x.trim());
- for(let i=0;i<lines.length;i++){const line=lines[i];if(line.trim().startsWith('```')){fp();fl();if(code===null)code=[];else{out.push(<pre key={`c${out.length}`}><code>{code.join('\n')}</code></pre>);code=null;}continue;}if(code!==null){code.push(line);continue;}const h=line.match(/^\s{0,3}(#{1,6})\s+(.+)$/),b=line.match(/^\s*[-*+]\s+(.+)$/),n=line.match(/^\s*\d+[.)]\s+(.+)$/);if(line.includes('|')&&i+1<lines.length&&/^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?\s*$/.test(lines[i+1])){fp();fl();const heads=cells(line),align=cells(lines[i+1]);const rows=[];i+=2;while(i<lines.length&&lines[i].includes('|')&&lines[i].trim()){rows.push(cells(lines[i]));i++;}i--;out.push(<div className="md-table-wrap" key={`t${out.length}`}><table><thead><tr>{heads.map((c,j)=><th key={j} style={{textAlign:align[j]?.startsWith(':')?(align[j].endsWith(':')?'center':'left'):(align[j]?.endsWith(':')?'right':'left')}}>{inline(c)}</th>)}</tr></thead><tbody>{rows.map((row,r)=><tr key={r}>{heads.map((_,j)=><td key={j}>{inline(row[j]||'')}</td>)}</tr>)}</tbody></table></div>);continue;}if(/^\s{0,3}(?:---+|\*\s*\*\s*\*|___+)\s*$/.test(line)){fp();fl();out.push(<hr key={`hr${out.length}`}/>);}else if(h){fp();fl();const T=`h${h[1].length}`;out.push(<T key={`h${out.length}`}>{inline(h[2])}</T>);}else if(b||n){fp();items.push((b||n)[1]);}else if(!line.trim()){fp();fl();}else{fl();para.push(line.trim());}}
- fp();fl();if(code!==null)out.push(<pre key={`c${out.length}`}><code>{code.join('\n')}</code></pre>);return <div className="markdown-content">{out}</div>;
+
+export default function Markdown({ text }) {
+  return <div className="markdown-content"><ReactMarkdown remarkPlugins={[remarkMath, remarkBreaks]} rehypePlugins={[rehypeKatex]}>{formatAssistantMath(text)}</ReactMarkdown></div>;
 }
