@@ -4680,7 +4680,7 @@ def _estimate_agent_session_tokens(agent, session_path):
 
 _AGENT_SESSION_INDEX_LOCK = threading.Lock()
 _AGENT_SESSION_INDEX_CACHE = None
-_AGENT_SESSION_INDEX_FILE = os.path.join(BASE_DIR, 'agent_session_index_cache.json')
+_AGENT_SESSION_INDEX_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'agent_session_index_cache.json')
 
 
 def _get_agent_session_index_cache():
