@@ -7,6 +7,7 @@ import { GoogleGenAI } from '@google/genai';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const cfgPath = process.env.GEMINI_LIVE_CONFIG_PATH || path.resolve(process.cwd(), '..', 'gemini_live_config.json');
+const cliModelsPath = process.env.GEMINI_CLI_MODELS_PATH || 'C:/@delta/ms1/tools/Gemini_CLI/pi/models.json';
 const server = http.createServer((req, res) => {
   if (req.url === '/health') {
     res.writeHead(200, { 'Content-Type': 'application/json' });
@@ -43,6 +44,11 @@ wss.on('connection', async client => {
       }
     });
     send({ type: 'status', status: 'Connected · Ready' });
+    try {
+      const catalog = JSON.parse(fs.readFileSync(cliModelsPath, 'utf8'));
+      const models = catalog.providers?.['google-failover']?.models || [];
+      send({ type: 'cliModels', models: models.filter(model => typeof model.id === 'string').map(({ id, name }) => ({ id, name: name || id })) });
+    } catch { send({ type: 'cliModels', models: [] }); }
     client.on('message', async raw => {
       try {
         const message = JSON.parse(raw);
@@ -70,8 +76,9 @@ wss.on('connection', async client => {
             .filter(item => typeof item?.text === 'string' && ['user', 'assistant'].includes(item.role))
             .map(item => ({ role: item.role === 'assistant' ? 'model' : 'user', parts: [{ text: item.text }] }));
           if (!history.length || history.at(-1).role !== 'user') throw new Error('A user message is required.');
-          const model = ['gemini-3.5-flash-lite','gemini-3.5-flash','gemini-3.1-flash-lite','gemini-3.8-flash'].includes(message.model)
-            ? message.model : (cfg.text_model || 'gemini-3.5-flash-lite');
+          const catalog = JSON.parse(fs.readFileSync(cliModelsPath, 'utf8'));
+          const availableModels = catalog.providers?.['google-failover']?.models || [];
+          const model = availableModels.some(item => item.id === message.model) ? message.model : (availableModels[0]?.id || 'gemini-3.5-flash-lite');
           const response = await fetch(`${proxyUrl.replace(/\/$/, '')}/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'x-goog-api-key': proxyKey },
