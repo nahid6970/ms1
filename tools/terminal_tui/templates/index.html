@@ -5198,9 +5198,9 @@ kiro-cli whoami --format json</code></pre>
       </div>
     </div>
 
-    <div id="project-commands-guide-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="project-commands-guide-title" style="z-index:1430;">
+    <div id="project-commands-guide-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="project-commands-guide-title" onclick="if(event.target===this)closeProjectCommandsGuide()" style="z-index:1430;">
       <div id="project-commands-guide-panel" style="width:560px;max-width:94vw;max-height:85vh;overflow:auto;padding:18px;border:1px solid var(--border-color);border-radius:12px;background:var(--bg-card);color:var(--text-primary);">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;"><h2 id="project-commands-guide-title" style="margin:0;font-size:.98rem;">Project commands</h2><button id="project-commands-guide-close" type="button" class="btn btn-secondary" onclick="closeProjectCommandsGuide()" aria-label="Close commands guide">✕</button></div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;"><h2 id="project-commands-guide-title" style="margin:0;font-size:.98rem;">Project commands</h2><button id="project-commands-guide-close" type="button" onclick="closeProjectCommandsGuide()" aria-label="Close commands guide" style="width:26px;height:26px;padding:0;border:0;border-radius:5px;background:transparent;color:var(--text-secondary);font-size:1rem;line-height:1;cursor:pointer;">✕</button></div>
         <p id="project-commands-guide-description" style="font-size:.74rem;color:var(--text-secondary);line-height:1.55;"></p>
         <div id="project-commands-guide-list" style="display:grid;gap:7px;"></div>
       </div>
@@ -10191,7 +10191,7 @@ npm run build:app</pre>
             const electron = framework === 'electron';
             const angular = framework === 'angular';
             const commands = android
-                ? [['Build APK', 'android build .'], ['Build and run on a connected device', 'android run .']]
+                ? [['Build debug APK with Gradle', '.\\gradlew.bat :app:assembleDebug'], ['Build APK with Android CLI', 'android build .'], ['Build and run on a connected device', 'android run .']]
                 : electron
                     ? [['Install dependencies', 'npm install'], ['Run desktop app', 'npm run desktop'], ['Build Windows app', 'npm run build:app']]
                     : [['Install dependencies', 'npm install'], ['Start development server', angular ? 'npm start' : 'npm run dev'], ['Build production app', 'npm run build']];
