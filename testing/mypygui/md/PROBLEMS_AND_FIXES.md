@@ -11,3 +11,9 @@
 
 ## [2026-12-18] Borderless window
 **Problem:** Native titlebar/edges conflicted with design. **Fix:** Electron `frame:false`, draggable React header, custom close IPC control and edge-to-edge layout. **Files:** `electron/main.cjs`, `electron/preload.cjs`, `src/main.jsx`, `src/style.css`.
+
+## [2026-12-19] Markdown `<br>` text and vertical spacing
+**Problem:** Literal `<br>` / `` `<br>` `` appeared in table cells and list items, and headings/lists had large vertical gaps. **Cause:** Bare `<br>` tags parsed as `html` nodes (with raw HTML disabled) and backtick-wrapped `` `<br>` `` parsed as `inlineCode` nodes; `.bubble { white-space: pre-wrap; }` was inherited by `.markdown-content`, turning `remark-rehype` inter-element newlines into blank lines. **Fix:** Added a `remarkBrTags` plugin converting `html`/`inlineCode`/`text` `<br>` tags to `{ type: 'break' }` nodes (skipping fenced code blocks), reset `.markdown-content` to `white-space: normal; line-height: 1.45`, and tuned compact heading/list/table margins (`h1`–`h6`: `18px 0 6px`, tables: `10px 0`). **Files:** `gemini-live-app/src/Markdown.jsx`, `gemini-live-app/src/style.css`.
+
+## [2026-12-19] Corrupted UTF-8 icons and punctuation in UI
+**Problem:** Header spark icon (`âœ³`), input placeholder ellipsis (`â€¦`), status dots (`Â·`), font toggle minus (`âˆ’`), and checkmark (`âœ“`) rendered as mojibake. **Cause:** UTF-8 bytes in `src/main.jsx` had been saved as Windows-1252 mojibake. **Fix:** Replaced all 12 mojibake occurrences with proper UTF-8 characters (`✳`, `…`, `·`, `−`, `✓`) and rebuilt. **Files:** `gemini-live-app/src/main.jsx`.

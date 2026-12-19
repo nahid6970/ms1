@@ -31,3 +31,10 @@
 **Files Modified:** `gemini-live-app/src/`, `server.js`, `electron/main.cjs`, `electron/preload.cjs`, local ignored config, and `C:\@delta\ms1\tools\Gemini_CLI\gemini_cli.py`.
 
 **Build:** `npm run build:app` from `gemini-live-app/`; successful builds output `release/win-unpacked/`.
+
+## [2026-12-19] Markdown rendering, spacing, and UTF-8 UI fixes
+**What We Accomplished:** Resolved literal `<br>` / `` `<br>` `` rendering in tables and lists via a `remarkBrTags` AST plugin (keeping raw HTML disabled and fenced code blocks untouched). Fixed excessive Markdown vertical spacing by resetting `white-space: normal` on `.markdown-content` and tuning compact margins (`h1`–`h6` at `18px 0 6px`, tables at `10px 0`, `p`/`ul`/`ol` at `0 0 6px`, `li` at `2px 0`). Fixed 12 mojibake UTF-8 strings in `src/main.jsx` (`✳`, `…`, `·`, `−`, `✓`).
+
+**Files Modified:** `gemini-live-app/src/Markdown.jsx`, `gemini-live-app/src/style.css`, `gemini-live-app/src/main.jsx`, `md/gemini-live-markdown-rendering-issue.md`, `md/PROBLEMS_AND_FIXES.md`, `md/RECENT.md`.
+
+**Build:** Rebuilt successfully with `npm run build:app` to `release/win-unpacked/Gemini Live.exe`.
