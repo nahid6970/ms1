@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer, WebSocket } from 'ws';
 import { GoogleGenAI } from '@google/genai';
+import { spawn } from 'node:child_process';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const cfgPath = process.env.GEMINI_LIVE_CONFIG_PATH || path.resolve(process.cwd(), '..', 'gemini_live_config.json');
@@ -69,25 +70,24 @@ wss.on('connection', async client => {
         }
         else if (message.type === 'cliModel') {
           const cfg = JSON.parse(fs.readFileSync(cfgPath, 'utf8'));
-          const proxyUrl = cfg.cli_proxy_url || 'http://127.0.0.1:8765';
-          const proxyKey = cfg.cli_proxy_key || '';
-          if (!proxyKey) throw new Error('Gemini CLI proxy key is missing in local Gemini Live settings.');
-          const history = (Array.isArray(message.messages) ? message.messages : []).slice(-24)
-            .filter(item => typeof item?.text === 'string' && ['user', 'assistant'].includes(item.role))
-            .map(item => ({ role: item.role === 'assistant' ? 'model' : 'user', parts: [{ text: item.text }] }));
-          if (!history.length || history.at(-1).role !== 'user') throw new Error('A user message is required.');
           const catalog = JSON.parse(fs.readFileSync(cliModelsPath, 'utf8'));
           const availableModels = catalog.providers?.['google-failover']?.models || [];
           const model = availableModels.some(item => item.id === message.model) ? message.model : (availableModels[0]?.id || 'gemini-3.5-flash-lite');
-          const response = await fetch(`${proxyUrl.replace(/\/$/, '')}/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'x-goog-api-key': proxyKey },
-            body: JSON.stringify({ contents: history, systemInstruction: { parts: [{ text: 'Be a concise, helpful assistant. Understand English and Bangla and reply naturally in the language the user uses.' }] } })
+          const conversation = (Array.isArray(message.messages) ? message.messages : []).slice(-12).filter(item => ['user', 'assistant'].includes(item?.role) && typeof item.text === 'string').map(item => `${item.role === 'user' ? 'User' : 'Assistant'}: ${item.text}`).join('\n');
+          if (!conversation) throw new Error('A user message is required.');
+          if (!cfg.cli_api_password) throw new Error('Gemini CLI account password is missing from local settings.');
+          const script = process.env.GEMINI_CLI_SCRIPT || 'C:/@delta/ms1/tools/Gemini_CLI/gemini_cli.py';
+          const child = spawn(process.env.PYTHON_EXECUTABLE || 'python', [script, '--password', cfg.cli_api_password, '--model', model, '--project-root', cfg.cli_project_root || process.cwd(), '--max-tool-loops', '8', '-p', conversation], { windowsHide: true });
+          let output = '', errors = '';
+          child.stdout.on('data', chunk => { const text = chunk.toString(); output += text; for (const line of text.split(/\r?\n/)) if (/tool|running|searching|reading|writing|screenshot|command/i.test(line)) send({ type: 'toolStatus', status: 'running', name: line.replace(/\x1b\[[0-9;]*m/g, '').trim().slice(0, 100) || 'Gemini CLI is working…' }); });
+          child.stderr.on('data', chunk => { errors += chunk.toString(); });
+          child.on('error', error => send({ type: 'error', message: `Could not start Gemini CLI: ${error.message}` }));
+          child.on('close', code => {
+            send({ type: 'toolStatus', status: 'done', name: '' });
+            if (code !== 0) { send({ type: 'error', message: (errors || output).replace(/\x1b\[[0-9;]*m/g, '').trim().slice(-1200) || `Gemini CLI exited with code ${code}.` }); return; }
+            const clean = output.replace(/\x1b\[[0-9;]*m/g, '').trim();
+            send({ type: 'textReply', text: clean || 'Gemini CLI finished without a text response.' });
           });
-          const payload = await response.json();
-          if (!response.ok) throw new Error(payload?.error?.message || `Gemini CLI proxy returned HTTP ${response.status}.`);
-          const text = (payload.candidates?.[0]?.content?.parts || []).map(part => part.text || '').join('');
-          send({ type: 'textReply', text });
         }
       } catch (error) {
         send({ type: 'error', message: error.message || String(error) });
