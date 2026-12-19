@@ -8,8 +8,9 @@
 - Deduplicated nested session roots (avoiding a double scan of `.kiro/sessions/cli`), switched directory traversal to `os.scandir()`, and cached normalized `normCwd` values to avoid ~9k redundant `os.path.realpath()` calls on Windows.
 - Benchmark on `Terminal TUI`: dropped from **18.3s** to **~0.70s** (26× faster) with all 16 sessions returned.
 - Restyled the `#agent-session-open-app-group` split button to match neighboring dark `#111`/`#303030` header controls and removed auto-launch when picking an app from the dropdown.
+- Restyled `#agent-session-picker-btn` with a subtle violet→cyan gradient glow and replaced its chat bubble icon with a robot SVG (`fill="currentColor"`).
 
-**Files Modified:** `app.py`, `templates/index.html`, `.gitignore`, `md/RECENT.md`
+**Files Modified:** `app.py`, `templates/index.html`, `.gitignore`, `md/RECENT.md`, `md/ARCHITECTURE.md`, `md/FEATURES.md`, `md/UI_UX.md`
 
 ## [2026-12-19] - Add Open-in-App Split Dropdown to Agent Session Picker
 
