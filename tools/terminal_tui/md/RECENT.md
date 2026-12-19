@@ -1,5 +1,15 @@
 # Recent Development Log
 
+## [2026-12-19] - Add Vite + React + Electron Starter
+
+- Added an Electron starter card to the framework selector with a companion packaging guide.
+- Extended the official framework scaffolder to add Electron main/preload files, Vite relative asset paths, development scripts, and Windows packaging configuration without installing dependencies.
+- The guide lists `npm install`, `npm run desktop`, and `npm run build:app`.
+- Electron scaffolding now uses the active terminal's current directory, so `cd` controls where the starter is created. A blank output folder means that directory itself; non-empty folders remain protected.
+- Applied the same active-terminal directory handling to every framework initializer and clarified the relative output-folder label.
+
+**Files Modified:** `app.py`, `templates/index.html`, `md/RECENT.md`
+
 ## [2026-12-17] - Separate Runtime State from TUI Configuration
 
 - Moved agent handoff conversation links and AI quota reset warm-up snapshots/statuses to the ignored local `tui_runtime_state.json` file.

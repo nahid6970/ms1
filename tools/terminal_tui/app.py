@@ -591,6 +591,7 @@ class TerminalSession:
         self._killed = False
         self.name = name
         self.path = path
+        self.cwd = path
         self.pane_id = pane_id
         self.command_state_lock = threading.Lock()
         self.command_prompt_seen = False
@@ -684,8 +685,9 @@ function cd {{
 # Custom prompt showing project root and subdirectories
 function prompt {{
     # Signal that PowerShell has returned to a prompt (the previous command finished).
-    Write-Host -NoNewline "$([char]27)]9;ttui;prompt$([char]7)"
     $current = $pwd.Path.Replace("/", "\\")
+    $current64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($pwd.Path))
+    Write-Host -NoNewline "$([char]27)]9;ttui;prompt;$current64$([char]7)"
     $root = $global:PROJECT_ROOT_PATH.Replace("/", "\\")
     if ($current.StartsWith($root, [System.StringComparison]::OrdinalIgnoreCase)) {{
         $relative = $current.Substring($root.Length)
@@ -819,20 +821,34 @@ Write-Host "$([char]0x1b)[2J$([char]0x1b)[H" -NoNewline
             self.pty.write(data)
 
     def _track_command_completion(self, data):
-        marker = '\x1b]9;ttui;prompt\x07'
+        marker_prefix = '\x1b]9;ttui;prompt;'
+        marker_end = '\x07'
         completions = []
         with self.command_state_lock:
             combined = self.command_marker_carry + data
             self.command_marker_carry = ''
             offset = 0
             while True:
-                marker_index = combined.find(marker, offset)
+                marker_index = combined.find(marker_prefix, offset)
                 if marker_index < 0:
+                    break
+                marker_end_index = combined.find(marker_end, marker_index + len(marker_prefix))
+                if marker_end_index < 0:
+                    self.command_marker_carry = combined[marker_index:]
+                    offset = marker_index
                     break
                 segment = combined[offset:marker_index]
                 if self.command_started_at is not None and any(char not in '\x00\x1b\r\n\t ' for char in segment):
                     self.command_had_output = True
-                offset = marker_index + len(marker)
+                encoded_cwd = combined[marker_index + len(marker_prefix):marker_end_index]
+                try:
+                    import base64
+                    prompt_cwd = base64.b64decode(encoded_cwd, validate=True).decode('utf-8')
+                    if os.path.isdir(prompt_cwd):
+                        self.cwd = os.path.abspath(prompt_cwd)
+                except (ValueError, UnicodeDecodeError):
+                    pass
+                offset = marker_end_index + len(marker_end)
                 if self.command_prompt_seen:
                     if self.command_started_at is not None:
                         completions.append({
@@ -847,14 +863,19 @@ Write-Host "$([char]0x1b)[2J$([char]0x1b)[H" -NoNewline
                     self.command_prompt_seen = True
 
             remaining = combined[offset:]
-            carry_length = min(len(marker) - 1, len(remaining))
-            while carry_length > 0 and not marker.startswith(remaining[-carry_length:]):
-                carry_length -= 1
-            if carry_length:
-                visible = remaining[:-carry_length]
-                self.command_marker_carry = remaining[-carry_length:]
+            if remaining.startswith(marker_prefix):
+                visible = ''
+                self.command_marker_carry = remaining
             else:
-                visible = remaining
+                carry_length = min(len(marker_prefix) - 1, len(remaining))
+                while carry_length > 0 and not marker_prefix.startswith(remaining[-carry_length:]):
+                    carry_length -= 1
+                if carry_length:
+                    visible = remaining[:-carry_length]
+                    if not self.command_marker_carry:
+                        self.command_marker_carry = remaining[-carry_length:]
+                else:
+                    visible = remaining
             if self.command_started_at is not None and any(char not in '\x00\x1b\r\n\t ' for char in visible):
                 self.command_had_output = True
 
@@ -8160,18 +8181,25 @@ def api_project_init_official_framework(project):
     if not proj: return jsonify({'error':'Project not found'}), 404
     data = request.get_json(silent=True) or {}
     framework, output = str(data.get('framework') or ''), str(data.get('output') or '').strip()
-    official_frameworks = {'astro','nuxt','react-router','react','vue','svelte','nextjs','angular','solidjs','preact'}
+    official_frameworks = {'astro','nuxt','react-router','react','vue','svelte','nextjs','angular','solidjs','preact','electron'}
     if framework not in official_frameworks: return jsonify({'error':'Unknown framework'}), 400
+    location_label = 'current terminal directory'
     if output and (os.path.isabs(output) or output in {'.','..'} or '..' in output.replace('\\','/').split('/') or not re.fullmatch(r'[A-Za-z0-9._/\\ -]+', output)):
-        return jsonify({'error':'Output must be a relative folder inside the workspace.'}), 400
-    base = os.path.abspath(proj['path']); target = os.path.abspath(os.path.join(base, output or '.'))
-    if os.path.commonpath([base,target]) != base: return jsonify({'error':'Output must stay inside the workspace.'}), 400
+        return jsonify({'error':f'Output must be a relative folder inside the {location_label}.'}), 400
+    base = os.path.abspath(proj['path'])
+    pane_id = str(data.get('paneId') or 'main')
+    with sessions_lock:
+        terminal_session = active_sessions.get(get_session_key(project, pane_id))
+    if terminal_session and terminal_session.pty.isalive() and os.path.isdir(terminal_session.cwd):
+        base = os.path.abspath(terminal_session.cwd)
+    target = os.path.abspath(os.path.join(base, output or '.'))
+    if os.path.commonpath([base,target]) != base: return jsonify({'error':f'Output must stay inside the {location_label}.'}), 400
     if output and os.path.exists(target): return jsonify({'error':f'Output folder already exists: {output}'}), 409
     if not output:
         try:
             with os.scandir(target) as entries:
                 if next(entries, None) is not None:
-                    return jsonify({'error':'This framework needs an empty destination to scaffold safely. Choose a new Output folder; existing workspace files were left untouched.'}), 409
+                    return jsonify({'error':f'This framework needs an empty destination to scaffold safely. Choose a new Output folder; existing {location_label} files were left untouched.'}), 409
         except OSError as exc:
             return jsonify({'error':f'Could not inspect the workspace destination: {exc}'}), 500
     destination = output or '.'
@@ -8183,8 +8211,8 @@ def api_project_init_official_framework(project):
             # explicit, even when that directory is empty.
             command.append('--force')
     elif framework == 'react-router': command = ['npx','--yes','create-react-router@latest',destination,'--yes']
-    elif framework in {'react','vue','svelte','solidjs','preact'}:
-        vite_template = {'react':'react','vue':'vue','svelte':'svelte','solidjs':'solid','preact':'preact'}[framework]
+    elif framework in {'react','vue','svelte','solidjs','preact','electron'}:
+        vite_template = {'react':'react','vue':'vue','svelte':'svelte','solidjs':'solid','preact':'preact','electron':'react'}[framework]
         command = ['npm','create','vite@latest',destination,'--','--template',vite_template,'--no-interactive']
     elif framework == 'nextjs':
         command = ['npx','--yes','create-next-app@latest',destination,'--js','--skip-install','--disable-git','--yes']
@@ -8207,7 +8235,65 @@ def api_project_init_official_framework(project):
             if 'EBADF' in error_text or 'bad file descriptor' in error_text.lower():
                 error_text += '\nThe scaffolder tried to read interactive input. This setup runs non-interactively; use its documented --yes/default options.'
             return jsonify({'error':error_text[-5000:]}), 500
-        return jsonify({'status':'success','output':output or '.', 'message':(result.stdout or '').strip()})
+        if framework == 'electron':
+            try:
+                package_path = os.path.join(target, 'package.json')
+                with open(package_path, 'r', encoding='utf-8') as package_file:
+                    package_data = json.load(package_file)
+                package_data['main'] = 'electron/main.cjs'
+                package_data.setdefault('scripts', {}).update({
+                    'dev': 'vite --host 127.0.0.1',
+                    'electron': 'electron .',
+                    'electron:dev': 'wait-on http://127.0.0.1:5173 && electron .',
+                    'desktop': 'concurrently -k "npm:dev" "npm:electron:dev"',
+                    'build:web': 'vite build',
+                    'build:app': 'npm run build:web && electron-builder --win dir'
+                })
+                package_data.setdefault('devDependencies', {}).update({
+                    'electron': 'latest', 'electron-builder': 'latest', 'concurrently': 'latest', 'wait-on': 'latest'
+                })
+                package_data['build'] = {
+                    'appId': 'com.example.vitereactelectron', 'productName': package_data.get('name', 'Vite Electron App'),
+                    'asar': False, 'files': ['electron/**/*', 'dist/**/*', 'package.json', 'node_modules/**/*'],
+                    'directories': {'output': 'release'}, 'win': {'target': ['dir']}
+                }
+                with open(package_path, 'w', encoding='utf-8') as package_file:
+                    json.dump(package_data, package_file, indent=2, ensure_ascii=False)
+                    package_file.write('\n')
+                os.makedirs(os.path.join(target, 'electron'), exist_ok=True)
+                with open(os.path.join(target, 'electron', 'main.cjs'), 'w', encoding='utf-8') as main_file:
+                    main_file.write("""const { app, BrowserWindow } = require('electron');
+const path = require('node:path');
+
+let mainWindow;
+function createWindow() {
+  mainWindow = new BrowserWindow({
+    width: 1000, height: 720, minWidth: 640, minHeight: 480,
+    webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false }
+  });
+  if (app.isPackaged) mainWindow.loadFile(path.join(__dirname, '..', 'dist', 'index.html'));
+  else mainWindow.loadURL('http://127.0.0.1:5173');
+  mainWindow.on('closed', () => { mainWindow = null; });
+}
+app.whenReady().then(createWindow);
+app.on('activate', () => { if (!mainWindow) createWindow(); });
+app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
+""")
+                with open(os.path.join(target, 'electron', 'preload.cjs'), 'w', encoding='utf-8') as preload_file:
+                    preload_file.write("const { contextBridge } = require('electron');\ncontextBridge.exposeInMainWorld('electronAPI', Object.freeze({ isDesktop: true }));\n")
+                vite_config = os.path.join(target, 'vite.config.js')
+                if os.path.isfile(vite_config):
+                    with open(vite_config, 'r', encoding='utf-8') as config_file:
+                        config_text = config_file.read()
+                    if 'base:' not in config_text:
+                        config_text = config_text.replace('defineConfig({', "defineConfig({\n  base: './',")
+                        with open(vite_config, 'w', encoding='utf-8') as config_file:
+                            config_file.write(config_text)
+                with open(os.path.join(target, '.gitignore'), 'a', encoding='utf-8') as ignore_file:
+                    ignore_file.write('\n# Electron build output\nrelease/\n')
+            except (OSError, ValueError, TypeError) as exc:
+                return jsonify({'error':f'Vite project was created, but Electron setup could not be completed: {exc}'}), 500
+        return jsonify({'status':'success','output':output or '.', 'outputPath':target, 'message':(result.stdout or '').strip()})
     except subprocess.TimeoutExpired: return jsonify({'error':'Framework scaffolder timed out.'}), 504
     except OSError as exc: return jsonify({'error':str(exc)}), 500
 

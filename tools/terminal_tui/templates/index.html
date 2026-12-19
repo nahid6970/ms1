@@ -3320,6 +3320,7 @@
             </div>
             
             <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; margin-bottom: 20px; overflow-y: auto; padding: 4px;">
+                <div id="framework-electron-card" class="split-card" onclick="showOfficialFrameworkForm('electron')" style="padding:14px;border:1px solid var(--border-color);border-radius:10px;background:var(--bg-sidebar);cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:6px;transition:all .2s;" onmouseenter="this.style.borderColor='#9feaf9';this.style.backgroundColor='var(--bg-card-hover)'" onmouseleave="this.style.borderColor='var(--border-color)';this.style.backgroundColor='var(--bg-sidebar)'"><span style="font-size:1.5rem;color:#9feaf9;">◈</span><span style="font-size:.82rem;font-weight:600;color:var(--text-primary);">Vite + React + Electron</span><span style="font-size:.7rem;color:var(--text-secondary);text-align:center;">Scaffold a Windows desktop app starter</span><button type="button" id="framework-electron-guide-button" onclick="event.stopPropagation();openElectronGuide()" style="margin-top:3px;padding:4px 9px;border:1px solid var(--border-color);border-radius:6px;background:var(--bg-main);color:var(--text-secondary);font-size:.68rem;cursor:pointer;">Packaging guide</button></div>
                 <div id="framework-android-card" class="split-card" onclick="showAndroidProjectForm()" style="padding:14px;border:1px solid var(--border-color);border-radius:10px;background:var(--bg-sidebar);cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:6px;transition:all .2s;" onmouseenter="this.style.borderColor='#3ddc84';this.style.backgroundColor='var(--bg-card-hover)'" onmouseleave="this.style.borderColor='var(--border-color)';this.style.backgroundColor='var(--bg-sidebar)'">
                     <svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true" style="color:#3ddc84;"><path fill="currentColor" d="M7.1 2.7a.65.65 0 0 0-1.12.66l1.05 1.82A7.45 7.45 0 0 0 4.3 11h15.4a7.45 7.45 0 0 0-2.73-5.82l1.05-1.82a.65.65 0 1 0-1.12-.66l-1.04 1.8a8.9 8.9 0 0 0-7.72 0L7.1 2.7ZM8 8.3a.8.8 0 1 1 0-1.6.8.8 0 0 1 0 1.6Zm8 0a.8.8 0 1 1 0-1.6.8.8 0 0 1 0 1.6ZM4.3 12.3h15.4v6.1a1.3 1.3 0 0 1-1.3 1.3h-1.1v1.5a1.5 1.5 0 0 1-3 0v-1.5h-4.6v1.5a1.5 1.5 0 0 1-3 0v-1.5H5.6a1.3 1.3 0 0 1-1.3-1.3v-6.1Z"/></svg><span style="font-size:.82rem;font-weight:600;color:var(--text-primary);">Android</span><span style="font-size:.7rem;color:var(--text-secondary);text-align:center;">Generate a native Android starter project</span>
                 </div>
@@ -5189,11 +5190,22 @@ kiro-cli whoami --format json</code></pre>
     <div id="official-framework-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="official-framework-title" style="z-index:1410;">
       <div style="width:500px;max-width:94vw;padding:18px;border:1px solid var(--border-color);border-radius:12px;background:var(--bg-card);">
         <h2 id="official-framework-title" style="margin:0 0 12px;font-size:.95rem;">Framework setup</h2>
-        <label style="font-size:.7rem;color:var(--text-secondary);">Output folder (optional)<input id="official-framework-output" placeholder="Leave empty for workspace root" oninput="updateOfficialFrameworkCommand()" style="display:block;width:100%;box-sizing:border-box;margin-top:5px;padding:8px;border:1px solid var(--border-color);border-radius:6px;background:var(--bg-main);color:var(--text-primary);"></label>
+        <label id="official-framework-output-label" style="font-size:.7rem;color:var(--text-secondary);">Output folder (optional)<input id="official-framework-output" placeholder="Leave empty for workspace root" oninput="updateOfficialFrameworkCommand()" style="display:block;width:100%;box-sizing:border-box;margin-top:5px;padding:8px;border:1px solid var(--border-color);border-radius:6px;background:var(--bg-main);color:var(--text-primary);"></label>
         <div id="official-framework-command" style="margin-top:9px;padding:8px;background:var(--bg-main);border-radius:6px;color:var(--text-muted);font:.65rem 'Fira Code',monospace;overflow-wrap:anywhere;"></div>
         <div id="framework-cli-install-panel" style="display:none;margin-top:8px;padding:9px;border:1px solid rgba(251,191,36,.35);border-radius:7px;background:rgba(245,158,11,.08);font-size:.72rem;color:#fbbf24;">Node.js/npm is not installed. <button type="button" onclick="installProjectTool('node')" style="margin-left:6px;padding:4px 8px;border:1px solid rgba(251,191,36,.45);border-radius:5px;background:rgba(245,158,11,.12);color:#fbbf24;cursor:pointer;">Install Node.js with winget</button></div>
         <div id="official-framework-status" role="status" aria-live="polite" style="display:none;margin-top:9px;padding:8px;border-radius:6px;font-size:.75rem;white-space:pre-wrap;overflow-wrap:anywhere;max-height:40vh;overflow:auto;"></div>
         <div style="display:flex;justify-content:flex-end;gap:7px;margin-top:12px;"><button type="button" onclick="document.getElementById('official-framework-modal').classList.remove('show')" class="btn btn-secondary" style="padding:6px 10px;font-size:.72rem;">Cancel</button><button id="official-framework-create" type="button" onclick="createOfficialFrameworkProject()" style="padding:6px 11px;border:1px solid rgba(96,165,250,.5);border-radius:6px;background:rgba(96,165,250,.12);color:#93c5fd;font-weight:600;cursor:pointer;">Create project</button></div>
+      </div>
+    </div>
+
+    <div id="electron-guide-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="electron-guide-title" style="z-index:1420;">
+      <div id="electron-guide-panel" style="width:620px;max-width:94vw;max-height:88vh;overflow:auto;padding:20px;border:1px solid var(--border-color);border-radius:12px;background:var(--bg-card);color:var(--text-primary);">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;"><h2 id="electron-guide-title" style="margin:0;font-size:1rem;">Package Vite + React as a Windows app</h2><button type="button" id="electron-guide-close" class="btn btn-secondary" onclick="closeElectronGuide()" aria-label="Close packaging guide">✕</button></div>
+        <p style="font-size:.78rem;color:var(--text-secondary);line-height:1.55;">The starter includes a secure Electron main process and preload bridge. Install its dependencies from the project folder, then use these scripts.</p>
+        <pre id="electron-guide-install" style="white-space:pre-wrap;overflow-wrap:anywhere;padding:10px;border-radius:7px;background:var(--bg-main);font-size:.72rem;">npm install</pre>
+        <pre id="electron-guide-commands" style="white-space:pre-wrap;overflow-wrap:anywhere;padding:10px;border-radius:7px;background:var(--bg-main);font-size:.72rem;">npm run desktop
+npm run build:app</pre>
+        <p style="font-size:.72rem;color:var(--text-secondary);line-height:1.5;">The unpacked Windows app is written to <code>release/win-unpacked</code>. Keep that folder together when distributing the app.</p>
       </div>
     </div>
 
@@ -10126,6 +10138,8 @@ kiro-cli whoami --format json</code></pre>
         function closeFrameworkSelectModal() {
             document.getElementById('framework-select-modal').classList.remove('show');
         }
+        function openElectronGuide() { document.getElementById('electron-guide-modal').classList.add('show'); }
+        function closeElectronGuide() { document.getElementById('electron-guide-modal').classList.remove('show'); }
 
         function showAndroidProjectForm() {
             const form = document.getElementById('framework-android-form');
@@ -10140,8 +10154,10 @@ kiro-cli whoami --format json</code></pre>
         let officialFrameworkChoice = '';
         function showOfficialFrameworkForm(framework) {
             officialFrameworkChoice = framework;
-            const frameworkNames = {astro:'Astro',nuxt:'Nuxt','react-router':'React Router Framework',react:'React + Vite',vue:'Vue 3 + Vite',svelte:'Svelte + Vite',nextjs:'Next.js',angular:'Angular',solidjs:'SolidJS + Vite',preact:'Preact + Vite'};
+            const frameworkNames = {astro:'Astro',nuxt:'Nuxt','react-router':'React Router Framework',react:'React + Vite',vue:'Vue 3 + Vite',svelte:'Svelte + Vite',nextjs:'Next.js',angular:'Angular',solidjs:'SolidJS + Vite',preact:'Preact + Vite',electron:'Vite + React + Electron'};
             document.getElementById('official-framework-title').textContent = `Create ${frameworkNames[framework] || framework} project`;
+            document.getElementById('official-framework-output-label').firstChild.textContent = 'Output folder relative to current terminal directory (optional)';
+            document.getElementById('official-framework-output').placeholder = 'Leave empty for current terminal directory';
             document.getElementById('official-framework-output').value = '';
             document.getElementById('official-framework-status').style.display = 'none';
             updateOfficialFrameworkCommand();
@@ -10177,6 +10193,7 @@ kiro-cli whoami --format json</code></pre>
                 nuxt:`npm create nuxt@latest ${output} -- --template=minimal --no-gitInit --no-install --packageManager=npm${output === '.' ? ' --force' : ''}`,
                 'react-router':`npx --yes create-react-router@latest ${output} --yes`,
                 react:`npm create vite@latest ${output} -- --template ${viteTemplates.react} --no-interactive`,
+                electron:`npm create vite@latest ${output} -- --template react --no-interactive`,
                 vue:`npm create vite@latest ${output} -- --template ${viteTemplates.vue} --no-interactive`,
                 svelte:`npm create vite@latest ${output} -- --template ${viteTemplates.svelte} --no-interactive`,
                 solidjs:`npm create vite@latest ${output} -- --template ${viteTemplates.solidjs} --no-interactive`,
@@ -10191,15 +10208,16 @@ kiro-cli whoami --format json</code></pre>
             const status = document.getElementById('official-framework-status'), button = document.getElementById('official-framework-create');
             button.disabled = true; status.style.display = 'block'; status.style.color = '#93c5fd'; status.textContent = '⏳ Running official scaffolder…';
             try {
-                const response = await fetch(`/api/project/${encodeURIComponent(activeProject)}/init-official-framework`, {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({framework:officialFrameworkChoice,output:document.getElementById('official-framework-output').value.trim()})});
+                const terminalPane = terminalPanes?.find(pane => pane.element?.classList.contains('active-pane')) || terminalPanes?.[0];
+                const response = await fetch(`/api/project/${encodeURIComponent(activeProject)}/init-official-framework`, {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({framework:officialFrameworkChoice,output:document.getElementById('official-framework-output').value.trim(),paneId:terminalPane?.paneId || 'main'})});
                 const data = await response.json(); if (!response.ok) throw new Error(data.error || 'Scaffolder failed.');
-                status.style.color = '#34d399'; status.textContent = `✓ ${frameworkNamesForStatus(officialFrameworkChoice)} scaffolded in ${data.output}. Install dependencies in that folder to start.`;
+                status.style.color = '#34d399'; status.textContent = `✓ ${frameworkNamesForStatus(officialFrameworkChoice)} scaffolded in ${data.outputPath || data.output}. Install dependencies in that folder to start.`;
                 if (typeof loadExplorerRoot === 'function') loadExplorerRoot();
             } catch(error) { status.style.color = '#f87171'; status.textContent = `⚠ ${error.message}`; }
             finally { button.disabled = false; }
         }
         function frameworkNamesForStatus(framework) {
-            return ({astro:'Astro',nuxt:'Nuxt','react-router':'React Router',react:'React + Vite',vue:'Vue + Vite',svelte:'Svelte + Vite',nextjs:'Next.js',angular:'Angular',solidjs:'SolidJS + Vite',preact:'Preact + Vite'})[framework] || 'Project';
+            return ({astro:'Astro',nuxt:'Nuxt','react-router':'React Router',react:'React + Vite',vue:'Vue + Vite',svelte:'Svelte + Vite',nextjs:'Next.js',angular:'Angular',solidjs:'SolidJS + Vite',preact:'Preact + Vite',electron:'Vite + React + Electron'})[framework] || 'Project';
         }
         function updateAndroidProjectCommand() {
             const value = id => document.getElementById(id).value.trim();

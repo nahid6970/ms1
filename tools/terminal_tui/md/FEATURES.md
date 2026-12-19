@@ -1,5 +1,12 @@
 # Feature Specifications
 
+## Vite + React + Electron Starter
+**Status:** ✅ Complete
+**Description:** The framework selector scaffolds projects relative to the active terminal's current directory. It also offers a Vite + React desktop app for Windows using Electron, with a companion packaging guide.
+**Implementation:** The terminal reports its current directory at each PowerShell prompt. The scaffold endpoint uses that directory as its base for all supported frameworks. For Electron, the backend adds a secure main process and preload bridge, relative Vite asset paths, Electron scripts, and electron-builder configuration. Dependencies are recorded in `package.json` and installed by the user afterward.
+**Usage:** Change directory in the active terminal, open Initialize Frontend Framework, then select a starter. Leave Output folder blank to use that directory itself, or enter a relative subfolder. For Electron, use **Packaging guide** for `npm install`, `npm run desktop`, and `npm run build:app`.
+**Files Involved:** `app.py` (`/api/project/<project>/init-official-framework`), `templates/index.html` (framework selector and guide modal)
+
 ## Restart and Refresh Requirements
 
 When reporting completed work, end the response with the required next action:
