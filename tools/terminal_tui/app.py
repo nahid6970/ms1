@@ -2457,6 +2457,123 @@ def _ai_reset_warmup_agy_cli(families=('gemini',), profile_home=None):
     return warmed_models
 
 
+def _ai_reset_warmup_acp_model_options(session_result, families=('gemini',)):
+    options = session_result.get('configOptions') or []
+    for config_option in options:
+        if not isinstance(config_option, dict):
+            continue
+        if (str(config_option.get('category') or '').casefold() == 'model'
+                or str(config_option.get('id') or '').casefold() == 'model'
+                or str(config_option.get('name') or '').casefold() == 'model'):
+            flattened = []
+            def collect(values):
+                for value in values or []:
+                    if not isinstance(value, dict):
+                        continue
+                    if isinstance(value.get('options'), list):
+                        collect(value['options'])
+                    elif value.get('value') is not None:
+                        flattened.append(value)
+            collect(config_option.get('options'))
+            selected = {}
+            for family in families:
+                candidates = [
+                    (idx, item) for idx, item in enumerate(flattened)
+                    if family in ' '.join(str(item.get(field) or '') for field in ('value', 'name', 'description')).casefold()
+                ]
+                if candidates:
+                    def _rank(pair):
+                        idx, item = pair
+                        text = ' '.join(str(item.get(field) or '') for field in ('value', 'name')).casefold()
+                        if 'low' in text:
+                            tier = 0
+                        elif 'flash' in text:
+                            tier = 1
+                        elif 'medium' in text:
+                            tier = 2
+                        else:
+                            tier = 3
+                        # Preserve ACP order so the newest model listed first is preferred.
+                        return (tier, idx)
+                    candidates.sort(key=_rank)
+                    selected[family] = {'configId': config_option.get('id'), 'value': candidates[0][1]['value']}
+            if selected:
+                return selected
+            break
+    missing = ', '.join(families)
+    raise RuntimeError(f'Antigravity ACP did not offer a usable {missing} model for this profile.')
+
+
+def _ai_reset_warmup_antigravity_acp(account_id, families=('gemini',)):
+    paths = _antigravity_acp_runtime_paths()
+    if not os.path.isfile(paths['server']):
+        raise RuntimeError('The Antigravity ACP runtime is not installed.')
+    profile_home = _antigravity_acp_profile_home(account_id)
+    token_path = _antigravity_acp_token_path(account_id)
+    if not os.path.isfile(token_path):
+        raise RuntimeError('This Antigravity ACP profile is not signed in.')
+    process_env = os.environ.copy()
+    local_app_data = os.environ.get('LOCALAPPDATA') or os.path.join(os.path.expanduser('~'), 'AppData', 'Local')
+    agy_bin = os.path.join(local_app_data, 'agy', 'bin')
+    process_env['PATH'] = os.pathsep.join(part for part in (paths['directory'], agy_bin, process_env.get('PATH', '')) if part)
+    process_env['ANTIGRAVITY_HARNESS_PATH'] = paths['helper']
+    process_env['GEMINI_HOME'] = profile_home
+    process_env['AGY_ACP_FORCE_FILE_STORAGE'] = '1'
+    request_id = 1
+    warmed_models = []
+    for family in families:
+        process = subprocess.Popen(
+            [paths['server']], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+            text=True, encoding='utf-8', errors='replace', bufsize=1, cwd=profile_home, env=process_env,
+            creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0),
+        )
+        try:
+            _antigravity_acp_rpc_request(process, request_id, 'initialize', {
+                'protocolVersion': 1,
+                'clientInfo': {'name': 'Terminal TUI', 'version': '1.0'},
+                'clientCapabilities': {},
+            }, timeout=90)
+            request_id += 1
+            process.stdin.write(json.dumps({'jsonrpc': '2.0', 'method': 'initialized', 'params': {}}, separators=(',', ':')) + '\n')
+            process.stdin.flush()
+            session = _antigravity_acp_rpc_request(process, request_id, 'session/new', {
+                'cwd': profile_home,
+                'mcpServers': [],
+            }, timeout=90)
+            request_id += 1
+            session_id = session.get('sessionId')
+            if not session_id:
+                raise RuntimeError('Antigravity ACP did not return a session ID.')
+            model = _ai_reset_warmup_acp_model_options(session, families).get(family)
+            if not model:
+                raise RuntimeError(f'Antigravity ACP did not offer a {family} model for this profile.')
+            _antigravity_acp_rpc_request(process, request_id, 'session/set_config_option', {
+                'sessionId': session_id, 'configId': model['configId'], 'value': model['value'],
+            }, timeout=90)
+            request_id += 1
+            _antigravity_acp_rpc_request(process, request_id, 'session/prompt', {
+                'sessionId': session_id,
+                'prompt': [{'type': 'text', 'text': 'Reply with only: OK. Do not use tools or access files.'}],
+            }, timeout=90)
+            request_id += 1
+            warmed_models.append(str(model['value']))
+        finally:
+            try:
+                process.stdin.close()
+            except (OSError, ValueError):
+                pass
+            if process.poll() is None:
+                try:
+                    process.terminate()
+                    process.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    process.kill()
+                    process.wait(timeout=5)
+                except OSError:
+                    pass
+    return warmed_models
+
+
 def _ai_reset_warmup_accounts():
     profile_home = os.path.abspath(os.environ.get('CODEX_HOME') or os.path.join(os.path.expanduser('~'), '.codex'))
     codex_accounts = ([{'id': 'default', 'name': 'Default', 'codexHome': profile_home}]
@@ -2493,7 +2610,7 @@ def _ai_reset_warmup_run(account, families=None):
         return _ai_reset_warmup_agy_cli(selected)
     else:
         selected = tuple(families or ('gemini',))
-        return _ai_reset_warmup_agy_cli(selected, _antigravity_acp_profile_home(account['id']))
+        return _ai_reset_warmup_antigravity_acp(account['id'], selected)
 
 
 def _ai_reset_warmup_poll_once():

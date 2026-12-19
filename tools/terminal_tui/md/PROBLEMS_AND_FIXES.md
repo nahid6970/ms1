@@ -3,9 +3,9 @@
 ---
 
 ## [2026-12-19] - Antigravity Warm-Up Failed Missing Unavailable Claude Models
-**Problem:** Antigravity quota reset warm-up failed for accounts `01` and `02` with `agy did not list a usable claude model for this account.`, preventing Gemini from being warmed.
-**Root Cause:** `agy models` now only lists Gemini models (no Claude models), while `_ai_reset_warmup_agy_models()` required every requested family (`gemini` and `claude`) to be present. The selector also sorted by `flash` → `medium` instead of preferring `low` and preserving `agy models` order for recent models.
-**Solution:** Removed Claude from Antigravity warm-up logic and from the `#antigravity-usage-comparison-modal` table, changed model selection to prefer `low` (then `flash`, `medium`, other) while preserving `agy models` output order so future newest models listed first are picked automatically, added `--disable-slash-commands`, surfaced `stderr`/exit code details on failures, returned the exact warmed model IDs, and increased the frontend poll timeout from 60s to 90s.
+**Problem:** Antigravity quota reset warm-up failed for accounts `01` and `02` with `agy did not list a usable claude model for this account.`, and even after removing Claude, manual warm-up on named account `01` reported `completed` without moving `01` off `100.0%`.
+**Root Cause:** (1) `agy models` no longer lists Claude models, while `_ai_reset_warmup_agy_models()` required every requested family. (2) Commit `6a9bd4bef` switched named Google profiles from `agy_acp_server.exe` to `agy.exe --print`; `agy.exe` ignores `GEMINI_HOME` + `AGY_ACP_FORCE_FILE_STORAGE=1` and always hits the system keyring login (`00`), never warming `01`/`02`.
+**Solution:** Removed Claude from Antigravity warm-up logic and from `#antigravity-usage-comparison-modal`. Restored `_ai_reset_warmup_acp_model_options()` and `_ai_reset_warmup_antigravity_acp()` for named Google profiles (Gemini-only, preserving ACP order to pick the newest model, ranking `low` → `flash` → `medium` → other) while keeping `agy.exe` only for `default`. Also wired `manuallyWarmUsageAccount()` to show live warm-up status/results/errors in `#antigravity-usage-comparison-status` and bumped the poll timeout from 60s to 90s. Verified live on `01` (`nahid69701@gmail.com`): `gemini-helium` warmed and quota moved from `100.0%` to `99.2%`.
 **Files Modified:** `app.py`, `templates/index.html`, `md/PROBLEMS_AND_FIXES.md`, `md/RECENT.md`
 
 ## [2026-12-09] - Git Rescue Inaccessible When Repository Config Is Corrupt

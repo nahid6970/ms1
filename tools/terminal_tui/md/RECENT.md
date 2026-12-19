@@ -3,8 +3,10 @@
 ## [2026-12-19] - Fix Antigravity Warm-Up Model Selection and Remove Claude
 
 - Removed Claude from Antigravity warm-up logic and from the `#antigravity-usage-comparison-modal` comparison table since `agy models` no longer lists Claude models.
-- Updated `_ai_reset_warmup_agy_models()` to preserve `agy models` output order (picking the most recent model family listed first) and prefer the `low` tier (falling back to `flash`, `medium`, then other).
-- Added `--disable-slash-commands` to `agy --print`, included `stderr`/exit code in warm-up errors, returned exact warmed model IDs, and increased the manual warm-up poll timeout to 90s.
+- Restored ACP warm-up (`_ai_reset_warmup_antigravity_acp` + `_ai_reset_warmup_acp_model_options`) for named Google profiles because `agy.exe --print` ignores `GEMINI_HOME`/`AGY_ACP_FORCE_FILE_STORAGE=1` and always hits the system keyring account instead of the profile's `acp_token.json`.
+- Updated model selection (both ACP and `agy` CLI) to preserve output order (picking the newest model listed first) and prefer `low` (falling back to `flash`, `medium`, then other).
+- Added `--disable-slash-commands` to `agy --print`, included `stderr`/exit code in warm-up errors, returned exact warmed model IDs, showed live warm-up progress/results/errors in `#antigravity-usage-comparison-status`, and increased the manual warm-up poll timeout to 90s.
+- Verified live on account `01` (`nahid69701@gmail.com`): warmed `gemini-helium` via ACP and quota moved from `100.0%` to `99.2%`.
 
 **Files Modified:** `app.py`, `templates/index.html`, `md/PROBLEMS_AND_FIXES.md`, `md/RECENT.md`
 

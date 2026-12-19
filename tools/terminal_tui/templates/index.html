@@ -7545,6 +7545,12 @@ npm run build:app</pre>
 
         async function manuallyWarmUsageAccount(button, provider, accountId, family = '') {
             if (!button || button.disabled) return;
+            const modalStatus = provider === 'antigravity' ? document.getElementById('antigravity-usage-comparison-status') : null;
+            const setModalStatus = (text, color = '') => {
+                if (!modalStatus) return;
+                modalStatus.textContent = text;
+                modalStatus.style.color = color || 'var(--text-muted)';
+            };
             const warmStartedAt = Date.now();
             button.disabled = true;
             button.setAttribute('aria-busy', 'true');
@@ -7554,6 +7560,7 @@ npm run build:app</pre>
             button.style.color = '#fbbf24';
             button.style.borderColor = 'rgba(251,191,36,.55)';
             button.style.background = 'rgba(245,158,11,.1)';
+            setModalStatus(`Warming ${button.dataset.warmLabel || 'account'}…`, '#fbbf24');
             const icon = button.querySelector('svg');
             if (icon) icon.style.animation = 'quota-warm-spin .8s linear infinite';
             try {
@@ -7572,8 +7579,10 @@ npm run build:app</pre>
                     const warmStatus = statusData.state?.statuses?.[statusKey];
                     if (warmStatus?.state === 'completed') {
                         button.dataset.warmState = 'passed';
-                        button.title = `Warm-up complete${warmStatus.modelsWarmed?.length ? `: ${warmStatus.modelsWarmed.join(', ')}` : ''}`;
+                        const summary = `Warm-up complete${warmStatus.modelsWarmed?.length ? `: ${warmStatus.modelsWarmed.join(', ')}` : ''}`;
+                        button.title = summary;
                         button.setAttribute('aria-label', `Warm-up complete for ${button.dataset.warmLabel || 'account'}`);
+                        setModalStatus(`${button.dataset.warmLabel || 'Account'} — ${summary}`, '#6ee7b7');
                         return;
                     }
                     if (warmStatus?.state === 'failed') {
@@ -7583,7 +7592,9 @@ npm run build:app</pre>
                 }
                 throw new Error('Warm-up is still running. Check the settings status shortly.');
             } catch (error) {
-                button.title = String(error.message || error);
+                const message = String(error.message || error);
+                button.title = message;
+                setModalStatus(`${button.dataset.warmLabel || 'Account'} — ${message}`, '#fda4af');
                 if (button.dataset.warmState !== 'passed') {
                     button.dataset.warmState = 'failed';
                     button.setAttribute('aria-label', `Warm-up failed for ${button.dataset.warmLabel || 'account'}`);
