@@ -61,6 +61,27 @@ wss.on('connection', async client => {
           });
           send({ type: 'textReply', text: result.text || '' });
         }
+        else if (message.type === 'cliModel') {
+          const cfg = JSON.parse(fs.readFileSync(cfgPath, 'utf8'));
+          const proxyUrl = cfg.cli_proxy_url || 'http://127.0.0.1:8765';
+          const proxyKey = cfg.cli_proxy_key || '';
+          if (!proxyKey) throw new Error('Gemini CLI proxy key is missing in local Gemini Live settings.');
+          const history = (Array.isArray(message.messages) ? message.messages : []).slice(-24)
+            .filter(item => typeof item?.text === 'string' && ['user', 'assistant'].includes(item.role))
+            .map(item => ({ role: item.role === 'assistant' ? 'model' : 'user', parts: [{ text: item.text }] }));
+          if (!history.length || history.at(-1).role !== 'user') throw new Error('A user message is required.');
+          const model = ['gemini-3.5-flash-lite','gemini-3.5-flash','gemini-3.1-flash-lite','gemini-3.8-flash'].includes(message.model)
+            ? message.model : (cfg.text_model || 'gemini-3.5-flash-lite');
+          const response = await fetch(`${proxyUrl.replace(/\/$/, '')}/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'x-goog-api-key': proxyKey },
+            body: JSON.stringify({ contents: history, systemInstruction: { parts: [{ text: 'Be a concise, helpful assistant. Understand English and Bangla and reply naturally in the language the user uses.' }] } })
+          });
+          const payload = await response.json();
+          if (!response.ok) throw new Error(payload?.error?.message || `Gemini CLI proxy returned HTTP ${response.status}.`);
+          const text = (payload.candidates?.[0]?.content?.parts || []).map(part => part.text || '').join('');
+          send({ type: 'textReply', text });
+        }
       } catch (error) {
         send({ type: 'error', message: error.message || String(error) });
       }

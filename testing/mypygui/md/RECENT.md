@@ -15,3 +15,11 @@
 **Files Modified:** `gemini-live-app/src/main.jsx`, `src/Markdown.jsx`, `src/style.css`, `server.js`, local config, and `md/FEATURES.md` / `md/AI_CONTEXT.md`.
 
 **Build:** Run `npm run build:app` from `gemini-live-app/`; output is under `release/win-unpacked/`.
+
+
+## [2026-12-19] Gemini CLI mode
+**What We Accomplished:** Added a CLI mode that sends typed messages and Gemini Live transcripts through the local Gemini CLI failover proxy. Proxy settings are stored in the ignored local config.
+
+**Files Modified:** `gemini-live-app/src/main.jsx`, `server.js`, `gemini_live_config.json`, and feature/context/UI docs.
+
+**Build:** From `gemini-live-app/`, run `npm run build:app` after closing the packaged app.

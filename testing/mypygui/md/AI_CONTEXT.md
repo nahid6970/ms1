@@ -21,5 +21,6 @@ Windows PyQt6 status-bar utility (`mypygui_qt.py`) plus a separate Gemini Live c
 ## Conversation behavior
 - Voice mode uses Gemini Live for speech input and Live responses.
 - Text mode still sends microphone audio to Gemini Live for transcription; transcripts and typed messages go to the selected text model, whose response is shown as text.
+- CLI mode uses the same transcription and response model selection, but routes typed and recognized user messages through the local Gemini CLI failover proxy using `cli_proxy_url` / `cli_proxy_key` from the ignored local config.
 - The text-model setting is saved in localStorage. Supported model IDs are listed in `md/FEATURES.md`; the bridge validates model IDs and reads the API key from local config.
 - Markdown is rendered by `gemini-live-app/src/Markdown.jsx`; tables scroll horizontally in message bubbles and `---` becomes a horizontal rule. Keep model output escaped as React text/elements.
