@@ -23,9 +23,13 @@
 - `src/Markdown.jsx` renders headings, emphasis, lists, code, links, tables, and horizontal rules. Keep output as React elements; do not use `dangerouslySetInnerHTML`.
 
 
-## Gemini CLI conversation mode
-**Status:** Implemented; requires the local Gemini CLI failover proxy at `http://127.0.0.1:8765`.
+## Conversation modes, models, and microphone behavior
+- **Voice** uses the selected voice-capable Gemini Live model. **Text** uses the selected Gemini text model. **CLI** runs the local Gemini CLI with its tool loop and persistent conversation transcript. The last selected mode is restored on startup.
+- Voice, Text, and CLI model selectors are independent. Text models use the app catalog; CLI models are read from `Gemini_CLI/pi/models.json`; Live voice models include Gemini 4 Live, Gemini 3.8 Live, and Gemini 2.5 Flash Native Audio.
+- CLI mode stores its transcript in `%APPDATA%/Gemini Live/cli-session.json`, passes only the latest user turn into the resumed CLI session, and preserves tool exchanges. Its project folder is configurable from Settings.
+- CLI Settings can suppress CLI desktop notifications and memory tools. The CLI also supports app integration flags `--raw-output`, `--no-notify`, and `--no-memory`.
+- The CLI bridge sends tool activity and process failures to the UI. App-managed CLI tools handle basic system status and local time; other tasks run through the full CLI tool loop.
+- Microphone modes: **Continuous**, **Pause after reply**, and **Wake with “Gemini.”** The chosen mode persists across launches.
 
-**Description:** The header has Voice, Text, and CLI modes. CLI mode sends typed messages and Gemini Live speech transcripts through the local CLI proxy, so its encrypted account rotation and quota/rate-limit failover are used. Audio capture/transcription remains on the existing Gemini Live bridge.
-
-**Configuration:** `gemini_live_config.json` may contain `cli_proxy_url` and `cli_proxy_key`; this file is ignored by Git. Keep the local proxy bound to loopback. CLI mode shares the saved response model selection with Text mode.
+## Markdown rendering
+`src/Markdown.jsx` renders headings, emphasis, lists, code, links, pipe tables, and horizontal rules as React elements. CLI app integration requests raw Markdown so terminal table formatting does not reach the renderer. Keep output escaped; do not use `dangerouslySetInnerHTML`.

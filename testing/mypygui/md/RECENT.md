@@ -23,3 +23,11 @@
 **Files Modified:** `gemini-live-app/src/main.jsx`, `server.js`, `gemini_live_config.json`, and feature/context/UI docs.
 
 **Build:** From `gemini-live-app/`, run `npm run build:app` after closing the packaged app.
+
+
+## [2026-12-19] CLI continuity, tools, controls, and Live model selection
+**What We Accomplished:** Added full CLI tool-loop execution from CLI mode, persistent CLI transcript continuation, separate Text/CLI/Live model selectors, project-folder selection, CLI notification and memory flags, visible CLI activity/errors, app-managed system-status/time tools, raw Markdown responses, mode persistence, and three microphone modes. Added UTF-8 output for Unicode CLI responses.
+
+**Files Modified:** `gemini-live-app/src/`, `server.js`, `electron/main.cjs`, `electron/preload.cjs`, local ignored config, and `C:\@delta\ms1\tools\Gemini_CLI\gemini_cli.py`.
+
+**Build:** `npm run build:app` from `gemini-live-app/`; successful builds output `release/win-unpacked/`.

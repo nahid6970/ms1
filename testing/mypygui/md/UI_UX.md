@@ -5,6 +5,9 @@
 
 **Theme:** Near-black green tint, dark green chat bubbles, green send/idle mic, red recording state. Segoe UI/system sans-serif with Bengali fallback.
 
-**Interactions:** Header mode switch offers Voice, Text, and CLI. CLI sends typed messages and recognized speech through the local CLI failover proxy. Shared conversation; input language is handled naturally. Mic starts after Live connection. Frequency bars reflect live microphone spectrum. Typed messages send with Enter or icon. Streaming assistant text is merged into a bubble.
+**Interactions:** Header mode switch offers Voice, Text, and CLI, remembers the last mode, and uses separate mode-specific model selectors. CLI uses a persistent CLI transcript and displays activity/errors. Settings expose the CLI project folder, notification and memory flags, and three microphone modes: Continuous, Pause after reply, and Wake with “Gemini.” Mic starts after bridge connection. Frequency bars reflect live microphone spectrum. Typed messages send with Enter or icon.
 
 **Accessibility:** Labeled icon buttons and keyboard send. Keep controls outside the draggable region. Custom close uses Electron preload/IPC.
+
+
+**CLI project folder control:** Settings shows the current folder with a compact folder icon button that opens the native directory picker.
