@@ -296,6 +296,7 @@ Global bookmarks remain owned by a workspace until that workspace entry is delet
 - `GET /api/fonts` - List system fonts
 - `POST /api/open-explorer` - Open path in Windows Explorer
 - `POST /api/open-t3code` - Launch or focus T3 Code and open a registered workspace with its CLI
+- `POST /api/open-in-app` - Open a registered workspace in **T3 Code**, **Antigravity**, **Kiro**, or **Codex** (`t3code`, `antigravity`, `kiro`, `codex`; `chatgpt` accepted as an alias for `codex`)
 - `POST /shutdown` - Shutdown server
 
 ---

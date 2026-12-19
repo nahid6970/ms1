@@ -8917,6 +8917,20 @@ npm run build:app</pre>
                 container.appendChild(button);
             });
 
+            const appOptions = [
+                { id: 't3code', label: 'T3 Code' },
+                { id: 'antigravity', label: 'Antigravity' },
+                { id: 'kiro', label: 'Kiro' },
+                { id: 'codex', label: 'Codex' },
+            ];
+            const validAppIds = new Set(appOptions.map(opt => opt.id));
+            const getSavedOpenApp = () => {
+                const raw = localStorage.getItem('agent-session-open-default-app') || 't3code';
+                const normalized = raw === 'chatgpt' ? 'codex' : raw;
+                return validAppIds.has(normalized) ? normalized : 't3code';
+            };
+            const appLabelFor = (id) => appOptions.find(opt => opt.id === id)?.label || 'T3 Code';
+
             const openAppGroup = document.createElement('div');
             openAppGroup.id = 'agent-session-open-app-group';
             openAppGroup.style.cssText = 'position:relative;display:inline-flex;align-items:stretch;';
@@ -8926,19 +8940,35 @@ npm run build:app</pre>
             openT3Button.id = 'agent-session-open-t3code';
             openT3Button.className = 'agent-session-open-t3code';
             openT3Button.dataset.testid = 'open-project-in-t3code';
-            openT3Button.title = 'Open this workspace in T3 Code';
-            openT3Button.setAttribute('aria-label', openT3Button.title);
             openT3Button.style.cssText = 'width:26px;height:28px;display:grid;place-items:center;padding:0;border:1px solid var(--accent-color);border-right:1px solid rgba(255,255,255,.22);border-radius:6px 0 0 6px;background:var(--accent-color);color:#fff;cursor:pointer;font-size:9px;font-weight:800;letter-spacing:-.4px;';
-            openT3Button.textContent = 'T3';
             openT3Button.onmouseenter = () => { openT3Button.style.filter = 'brightness(1.16)'; };
             openT3Button.onmouseleave = () => { openT3Button.style.filter = 'none'; };
-            openT3Button.onclick = () => openProjectInApp(activeProject, 't3code');
+            openT3Button.onclick = () => openProjectInApp(activeProject, getSavedOpenApp());
+
+            const renderSelectedOpenApp = () => {
+                const selectedId = getSavedOpenApp();
+                const label = appLabelFor(selectedId);
+                openT3Button.title = `Open this workspace in ${label}`;
+                openT3Button.setAttribute('aria-label', openT3Button.title);
+                if (selectedId === 't3code') {
+                    openT3Button.textContent = 'T3';
+                } else {
+                    openT3Button.innerHTML = agentSessionIconMarkup(selectedId, 14, `open-app-main-${selectedId}`);
+                }
+                openAppMenu.querySelectorAll('[data-open-app-id]').forEach(el => {
+                    const isCurrent = el.dataset.openAppId === selectedId;
+                    el.setAttribute('aria-checked', isCurrent ? 'true' : 'false');
+                    const check = el.querySelector('.open-app-check');
+                    if (check) check.textContent = isCurrent ? '✓' : '';
+                    el.style.color = isCurrent ? '#fff' : '#e5e7eb';
+                });
+            };
 
             const openAppToggle = document.createElement('button');
             openAppToggle.type = 'button';
             openAppToggle.id = 'agent-session-open-app-toggle';
             openAppToggle.dataset.testid = 'open-project-in-app-toggle';
-            openAppToggle.title = 'Open this workspace in another app';
+            openAppToggle.title = 'Choose app to open this workspace';
             openAppToggle.setAttribute('aria-label', openAppToggle.title);
             openAppToggle.setAttribute('aria-haspopup', 'menu');
             openAppToggle.setAttribute('aria-expanded', 'false');
@@ -8957,29 +8987,40 @@ npm run build:app</pre>
                 openAppMenu.style.display = 'none';
                 openAppToggle.setAttribute('aria-expanded', 'false');
             };
-            const appOptions = [
-                { id: 't3code', label: 'T3 Code' },
-                { id: 'antigravity', label: 'Antigravity' },
-                { id: 'kiro', label: 'Kiro' },
-                { id: 'chatgpt', label: 'ChatGPT' },
-            ];
             appOptions.forEach(opt => {
                 const item = document.createElement('button');
                 item.type = 'button';
                 item.id = `agent-session-open-app-${opt.id}`;
                 item.dataset.testid = 'open-in-app-option';
-                item.setAttribute('role', 'menuitem');
-                item.textContent = opt.label;
-                item.style.cssText = 'width:100%;text-align:left;padding:6px 10px;border:0;border-radius:5px;background:transparent;color:#e5e7eb;font-size:.76rem;cursor:pointer;white-space:nowrap;';
+                item.dataset.openAppId = opt.id;
+                item.setAttribute('role', 'menuitemradio');
+                item.style.cssText = 'width:100%;display:flex;align-items:center;gap:8px;text-align:left;padding:6px 10px;border:0;border-radius:5px;background:transparent;color:#e5e7eb;font-size:.76rem;cursor:pointer;white-space:nowrap;';
+                const iconSpan = document.createElement('span');
+                iconSpan.style.cssText = 'width:14px;display:inline-flex;align-items:center;justify-content:center;flex:none;font-size:9px;font-weight:800;';
+                if (opt.id === 't3code') {
+                    iconSpan.textContent = 'T3';
+                } else {
+                    iconSpan.innerHTML = agentSessionIconMarkup(opt.id, 13, `open-app-menu-${opt.id}`);
+                }
+                const labelSpan = document.createElement('span');
+                labelSpan.textContent = opt.label;
+                labelSpan.style.flex = '1';
+                const checkSpan = document.createElement('span');
+                checkSpan.className = 'open-app-check';
+                checkSpan.style.cssText = 'color:#67e8f9;font-size:.75rem;flex:none;';
+                item.append(iconSpan, labelSpan, checkSpan);
                 item.onmouseenter = () => { item.style.background = '#1f2937'; };
                 item.onmouseleave = () => { item.style.background = 'transparent'; };
                 item.onclick = (event) => {
                     event.stopPropagation();
+                    localStorage.setItem('agent-session-open-default-app', opt.id);
+                    renderSelectedOpenApp();
                     closeOpenAppMenu();
                     openProjectInApp(activeProject, opt.id);
                 };
                 openAppMenu.appendChild(item);
             });
+            renderSelectedOpenApp();
 
             openAppToggle.onclick = (event) => {
                 event.stopPropagation();
@@ -16147,7 +16188,7 @@ npm run build:app</pre>
                 t3code: 'T3 Code',
                 antigravity: 'Antigravity',
                 kiro: 'Kiro',
-                chatgpt: 'ChatGPT',
+                codex: 'Codex',
             };
             const appLabel = labels[appId] || appId;
             try {

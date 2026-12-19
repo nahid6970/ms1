@@ -9002,7 +9002,9 @@ def api_open_in_app():
     app_id = str(data.get('app') or '').strip().lower()
     if not isinstance(project_name, str) or not project_name.strip():
         return jsonify({"error": "A workspace name is required."}), 400
-    if app_id not in {'t3code', 'antigravity', 'kiro', 'chatgpt'}:
+    if app_id == 'chatgpt':
+        app_id = 'codex'
+    if app_id not in {'t3code', 'antigravity', 'kiro', 'codex'}:
         return jsonify({"error": "Unsupported target app."}), 400
 
     project = next(
@@ -9046,16 +9048,16 @@ def api_open_in_app():
             subprocess.Popen([exe, path], cwd=path, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=flags)
             return jsonify({"status": "ok", "app": "kiro"})
 
-        if app_id == 'chatgpt':
+        if app_id == 'codex':
             alias = shutil.which('chatgpt-desktop') or os.path.join(local_app_data, 'Microsoft', 'WindowsApps', 'chatgpt-desktop.exe')
             if alias and os.path.isfile(alias):
                 subprocess.Popen([alias, path], cwd=path, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=flags)
-                return jsonify({"status": "ok", "app": "chatgpt", "note": "Opened ChatGPT desktop app."})
+                return jsonify({"status": "ok", "app": "codex", "note": "Opened Codex desktop app."})
             if os.name == 'nt':
                 subprocess.Popen(['explorer.exe', r'shell:AppsFolder\OpenAI.Codex_2p2nqsd0c76g0!App'],
                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=flags)
-                return jsonify({"status": "ok", "app": "chatgpt", "note": "Launched ChatGPT desktop app."})
-            return jsonify({"error": "The ChatGPT desktop app was not found on this machine."}), 503
+                return jsonify({"status": "ok", "app": "codex", "note": "Launched Codex desktop app."})
+            return jsonify({"error": "The Codex desktop app was not found on this machine."}), 503
     except OSError as exc:
         return jsonify({"error": f"Could not launch {app_id}: {exc}"}), 500
 

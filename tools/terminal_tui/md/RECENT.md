@@ -2,9 +2,10 @@
 
 ## [2026-12-19] - Add Open-in-App Split Dropdown to Agent Session Picker
 
-- Turned `#agent-session-open-t3code` into a split button (`#agent-session-open-app-group`) with a caret menu (`#agent-session-open-app-menu`) offering **T3 Code**, **Antigravity**, **Kiro**, and **ChatGPT**.
+- Turned `#agent-session-open-t3code` into a split button (`#agent-session-open-app-group`) with a caret menu (`#agent-session-open-app-menu`) offering **T3 Code**, **Antigravity**, **Kiro**, and **Codex**.
+- Persists the last selected app in `localStorage` (`agent-session-open-default-app`), displays its icon/label and tooltip on the main button, and marks the active choice with a checkmark in the menu.
 - Added `POST /api/open-in-app` in `app.py` while keeping `POST /api/open-t3code` intact via the shared `_open_project_in_t3code()` helper.
-- Uses registry/PATH lookup for `Antigravity.exe` and `kiro`/`Kiro.exe`, and `chatgpt-desktop.exe` (with `shell:AppsFolder\OpenAI.Codex_2p2nqsd0c76g0!App` fallback) for ChatGPT Desktop.
+- Uses registry/PATH lookup for `Antigravity.exe` and `kiro`/`Kiro.exe`, and `chatgpt-desktop.exe` (with `shell:AppsFolder\OpenAI.Codex_2p2nqsd0c76g0!App` fallback) for Codex Desktop (`codex`, with `chatgpt` accepted as an alias).
 
 **Files Modified:** `app.py`, `templates/index.html`, `md/RECENT.md`
 
