@@ -2110,28 +2110,36 @@
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            border: 1px solid rgba(148,163,184,0.35);
+            position: relative;
+            border: 1px solid rgba(167,139,250,0.45);
             border-radius: 8px;
-            background: var(--bg-sidebar);
-            color: var(--text-primary);
+            background: linear-gradient(135deg, rgba(124,58,237,0.20), rgba(34,211,238,0.12));
+            color: #c4b5fd;
+            box-shadow: inset 0 1px 0 rgba(255,255,255,0.08), 0 0 12px rgba(124,58,237,0.16);
             cursor: pointer;
             font-family: inherit;
             line-height: 1;
-            transition: all .2s;
+            transition: transform .18s ease, box-shadow .2s ease, border-color .2s ease, background .2s ease, color .2s ease;
         }
         .agent-session-picker-trigger:hover {
-            background: var(--bg-main);
-            border-color: var(--accent-color);
-            color: var(--accent-color);
+            background: linear-gradient(135deg, rgba(124,58,237,0.32), rgba(34,211,238,0.20));
+            border-color: rgba(167,139,250,0.85);
+            color: #f5f3ff;
+            box-shadow: inset 0 1px 0 rgba(255,255,255,0.14), 0 0 16px rgba(124,58,237,0.36), 0 0 6px rgba(34,211,238,0.22);
+            transform: translateY(-1px);
+        }
+        .agent-session-picker-trigger:active {
+            transform: translateY(0);
         }
         .agent-session-picker-trigger:focus-visible {
-            outline: 2px solid #aaaaff;
+            outline: 2px solid #a78bfa;
             outline-offset: 2px;
         }
         .agent-session-picker-trigger[aria-expanded="true"] {
-            background: rgba(37,99,235,0.1);
-            border-color: var(--accent-color);
-            color: var(--accent-color);
+            background: linear-gradient(135deg, rgba(124,58,237,0.36), rgba(34,211,238,0.22));
+            border-color: #a78bfa;
+            color: #ffffff;
+            box-shadow: inset 0 1px 0 rgba(255,255,255,0.16), 0 0 16px rgba(124,58,237,0.38);
         }
         .agent-session-token-estimate {
             --token-foreground: #bfdbfe;
@@ -2371,7 +2379,7 @@
                         <div id="workspace-selector-options-list" style="overflow-y: auto; flex: 1; padding: 4px 0; max-height: 240px;"></div>
                     </div>
                 </div>
-                <button class="action-btn agent-session-picker-trigger" id="agent-session-picker-btn" onclick="openAgentSessionPicker()" title="Browse saved chats or start a new agent session" aria-label="Browse saved agent chats" aria-haspopup="dialog" aria-expanded="false"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 10h8M8 14h5"/><path d="M5 19l1.5-3H6a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3h-7z"/></svg></button>
+                <button class="action-btn agent-session-picker-trigger" id="agent-session-picker-btn" onclick="openAgentSessionPicker()" title="Browse saved chats or start a new agent session" aria-label="Browse saved agent chats" aria-haspopup="dialog" aria-expanded="false"><svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M21.928 11.607c-.202-.488-.635-.605-.928-.633V8c0-1.103-.897-2-2-2h-6V4.61c.305-.274.5-.668.5-1.11a1.5 1.5 0 0 0-3 0c0 .442.195.836.5 1.11V6H5c-1.103 0-2 .897-2 2v2.997l-.082.006A1 1 0 0 0 1.99 12v2a1 1 0 0 0 1 1H3v5c0 1.103.897 2 2 2h14c1.103 0 2-.897 2-2v-5a1 1 0 0 0 1-1v-1.938a1.006 1.006 0 0 0-.072-.455zM5 20V8h14l.001 3.996L19 12v2l.001.005.001 5.995H5z"></path><ellipse cx="8.5" cy="12" rx="1.5" ry="2"></ellipse><ellipse cx="15.5" cy="12" rx="1.5" ry="2"></ellipse><path d="M8 16h8v2H8z"></path></svg></button>
                 <div id="workspace-header-reorderable-actions" role="group" aria-label="Draggable workspace actions" title="Drag buttons to change their order"><button class="action-btn workspace-header-reorderable-action" draggable="true" id="rclone-btn" onclick="toggleRclonePopover(event)" title="Rclone — sync workspace to/from remote" aria-label="Rclone sync" style="height:34px; width:34px; padding:0; display:flex; align-items:center; justify-content:center; background-color:var(--bg-sidebar); border:1px solid rgba(148,163,184,0.35); border-radius:8px; cursor:pointer; color:#94a3b8; transition:all 0.2s;">
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"/><polyline points="23 20 23 14 17 14"/><path d="M20.49 9A9 9 0 0 0 5.64 5.64L1 10m22 4-4.64 4.36A9 9 0 0 1 3.51 15"/></svg>
                 </button>
