@@ -385,6 +385,15 @@ def save_extension_icons(icons):
 
 active_sessions = {}
 sessions_lock = threading.Lock()
+temporary_workspaces = {}
+
+def runtime_project_details(project_name):
+    project = next((item for item in scan_projects() if item['name'].casefold() == project_name.casefold()), None)
+    if project:
+        return project
+    with sessions_lock:
+        temporary = temporary_workspaces.get(project_name)
+        return dict(temporary) if temporary else None
 _git_status_cache = {}
 _git_status_cache_locks = {}
 _git_status_cache_lock = threading.Lock()
@@ -1584,12 +1593,31 @@ def api_project_delete_full(project):
 @app.route('/api/project/<project>/path-check', methods=['GET'])
 def api_project_path_check(project):
     """Return whether the workspace folder exists on disk."""
+    temporary = runtime_project_details(project)
+    if temporary and temporary.get('temporary'):
+        return jsonify({"exists": os.path.isdir(temporary['path']), "path": temporary['path']})
     projects = load_projects_config()
     proj = next((p for p in projects if p["name"].lower() == project.lower()), None)
     if not proj:
         return jsonify({"error": "Project not found"}), 404
     path = proj["path"]
     return jsonify({"exists": os.path.exists(path), "path": path})
+
+@app.route('/api/quick-workspaces', methods=['GET', 'POST'])
+def api_quick_workspaces():
+    if request.method == 'GET':
+        with sessions_lock:
+            return jsonify(list(temporary_workspaces.values()))
+    data = request.get_json(silent=True) or {}
+    path = os.path.abspath(os.path.expanduser(str(data.get('path') or '').strip().strip('"')))
+    if not path or not os.path.isdir(path):
+        return jsonify({'error': 'Enter an existing folder path.'}), 400
+    token = uuid.uuid4().hex[:10]
+    folder = os.path.basename(os.path.normpath(path)) or path
+    project = {'name': f'Quick: {folder} [{token}]', 'path': path, 'label': f'Quick: {folder}', 'temporary': True, 'theme': {}}
+    with sessions_lock:
+        temporary_workspaces[project['name']] = project
+    return jsonify(project), 201
 
 @app.route('/api/project/<project>/recreate-path', methods=['POST'])
 def api_project_recreate_path(project):
@@ -2148,6 +2176,11 @@ def api_sessions_reset():
 
 @app.route('/api/session/<project>/stop', methods=['POST'])
 def api_session_stop(project):
+    with sessions_lock:
+        temporary = temporary_workspaces.pop(project, None)
+    if temporary:
+        kill_sessions(detach_project_sessions(project), wait=False)
+        return jsonify({'success': True, 'temporary': True})
     projects = scan_projects()
     # Case-insensitive lookup
     proj_details = next((p for p in projects if p["name"].lower() == project.lower()), None)
@@ -5393,8 +5426,7 @@ def api_session(project):
     kiro_home = _kiro_home_for_account_id(data.get("kiroAccountId"))
     if data.get("kiroAccountId") and not kiro_home:
         return jsonify({"error": "Selected Kiro profile was not found."}), 404
-    projects = scan_projects()
-    proj_details = next((p for p in projects if p["name"] == project), None)
+    proj_details = runtime_project_details(project)
     if not proj_details:
         return jsonify({"error": "Project not found"}), 404
 
@@ -9297,8 +9329,7 @@ def ws_join_session(data):
         emit('error', {'msg': 'Project name required'})
         return
         
-    projects = scan_projects()
-    proj_details = next((p for p in projects if p["name"] == project), None)
+    proj_details = runtime_project_details(project)
     if not proj_details:
         emit('error', {'msg': 'Project not found'})
         return

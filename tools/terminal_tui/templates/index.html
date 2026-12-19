@@ -5915,7 +5915,10 @@ npm run build:app</pre>
             try {
                 const url = refresh ? '/api/projects?refresh=true' : '/api/projects';
                 const response = await fetch(url);
-                projects = await response.json();
+                const savedProjects = await response.json();
+                const quickResponse = await fetch('/api/quick-workspaces');
+                const quickProjects = quickResponse.ok ? await quickResponse.json() : [];
+                projects = [...savedProjects, ...quickProjects];
                 
                 // Track original server-side index order
                 projects.forEach((proj, index) => {
@@ -15466,12 +15469,19 @@ npm run build:app</pre>
         }
 
         async function quickPathNavigateTo(path) {
-            if (!path || !activeProject) return;
+            if (!path) return;
             closeQuickPathDropdown();
             document.getElementById('quick-path-input').value = path;
             quickPathAddEntry(path);
-            // Open a new tab and cd into the path
-            splitTerminal('tabs', `cd "${path}"`);
+            try {
+                const response = await fetch('/api/quick-workspaces', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({path})});
+                const data = await response.json();
+                if (!response.ok) throw new Error(data.error || 'Could not open this folder.');
+                projects = [...projects.filter(project => project.name !== data.name), data];
+                await selectProject(data.name);
+            } catch (error) {
+                alert(error.message || 'Could not open this folder.');
+            }
         }
 
         // Close quick path dropdown on outside click
@@ -16618,7 +16628,7 @@ npm run build:app</pre>
                 document.getElementById('terminal-wrapper').style.display = 'flex';
                 
                 activeCustomHeaderName = 'Default';
-                document.getElementById('active-project-name-text').innerText = currentProjDetails.name || projectName;
+                document.getElementById('active-project-name-text').innerText = currentProjDetails.label || currentProjDetails.name || projectName;
                 
                 // Update workspace selector button to show active workspace name + theme
                 updateWorkspaceSelectorBtn(currentProjDetails);
