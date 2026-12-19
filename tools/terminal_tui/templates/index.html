@@ -3425,7 +3425,7 @@
                 <div id="android-project-command" style="margin-top:8px;padding:7px;background:var(--bg-main);border-radius:5px;color:var(--text-muted);font: .65rem 'Fira Code',monospace;overflow-wrap:anywhere;"></div>
                 <div id="android-cli-install-panel" style="display:none;margin-top:8px;padding:9px;border:1px solid rgba(251,191,36,.35);border-radius:7px;background:rgba(245,158,11,.08);font-size:.72rem;color:#fbbf24;">Android CLI is not installed. <button type="button" onclick="installProjectTool('android')" style="margin-left:6px;padding:4px 8px;border:1px solid rgba(251,191,36,.45);border-radius:5px;background:rgba(245,158,11,.12);color:#fbbf24;cursor:pointer;">Install with winget</button></div>
                 <div id="android-project-status" role="status" aria-live="polite" style="display:none;margin-top:10px;padding:9px 11px;border:1px solid rgba(52,211,153,.35);border-radius:7px;background:rgba(16,185,129,.1);font-size:.78rem;font-weight:600;color:#34d399;"></div>
-                <div style="display:flex;justify-content:flex-end;gap:7px;margin-top:9px;"><button id="android-project-cancel" type="button" onclick="hideAndroidProjectForm()" class="btn btn-secondary" style="padding:6px 10px;font-size:.72rem;">Cancel</button><button id="android-project-create" type="button" onclick="createAndroidProject()" style="padding:6px 11px;border:1px solid rgba(61,220,132,.5);border-radius:6px;background:rgba(61,220,132,.12);color:#3ddc84;font-weight:600;cursor:pointer;">Create project</button></div>
+                <div style="display:flex;justify-content:flex-end;gap:7px;margin-top:9px;"><button id="android-project-guide" type="button" onclick="openProjectCommandsGuide('android')" class="btn btn-secondary" style="padding:6px 10px;font-size:.72rem;">Commands guide</button><button id="android-project-cancel" type="button" onclick="hideAndroidProjectForm()" class="btn btn-secondary" style="padding:6px 10px;font-size:.72rem;">Cancel</button><button id="android-project-create" type="button" onclick="createAndroidProject()" style="padding:6px 11px;border:1px solid rgba(61,220,132,.5);border-radius:6px;background:rgba(61,220,132,.12);color:#3ddc84;font-weight:600;cursor:pointer;">Create project</button></div>
               </div>
             </div>
             
@@ -5194,7 +5194,15 @@ kiro-cli whoami --format json</code></pre>
         <div id="official-framework-command" style="margin-top:9px;padding:8px;background:var(--bg-main);border-radius:6px;color:var(--text-muted);font:.65rem 'Fira Code',monospace;overflow-wrap:anywhere;"></div>
         <div id="framework-cli-install-panel" style="display:none;margin-top:8px;padding:9px;border:1px solid rgba(251,191,36,.35);border-radius:7px;background:rgba(245,158,11,.08);font-size:.72rem;color:#fbbf24;">Node.js/npm is not installed. <button type="button" onclick="installProjectTool('node')" style="margin-left:6px;padding:4px 8px;border:1px solid rgba(251,191,36,.45);border-radius:5px;background:rgba(245,158,11,.12);color:#fbbf24;cursor:pointer;">Install Node.js with winget</button></div>
         <div id="official-framework-status" role="status" aria-live="polite" style="display:none;margin-top:9px;padding:8px;border-radius:6px;font-size:.75rem;white-space:pre-wrap;overflow-wrap:anywhere;max-height:40vh;overflow:auto;"></div>
-        <div style="display:flex;justify-content:flex-end;gap:7px;margin-top:12px;"><button type="button" onclick="document.getElementById('official-framework-modal').classList.remove('show')" class="btn btn-secondary" style="padding:6px 10px;font-size:.72rem;">Cancel</button><button id="official-framework-create" type="button" onclick="createOfficialFrameworkProject()" style="padding:6px 11px;border:1px solid rgba(96,165,250,.5);border-radius:6px;background:rgba(96,165,250,.12);color:#93c5fd;font-weight:600;cursor:pointer;">Create project</button></div>
+        <div style="display:flex;justify-content:flex-end;gap:7px;margin-top:12px;"><button id="official-framework-guide" type="button" onclick="openProjectCommandsGuide(officialFrameworkChoice)" class="btn btn-secondary" style="padding:6px 10px;font-size:.72rem;">Commands guide</button><button type="button" onclick="document.getElementById('official-framework-modal').classList.remove('show')" class="btn btn-secondary" style="padding:6px 10px;font-size:.72rem;">Cancel</button><button id="official-framework-create" type="button" onclick="createOfficialFrameworkProject()" style="padding:6px 11px;border:1px solid rgba(96,165,250,.5);border-radius:6px;background:rgba(96,165,250,.12);color:#93c5fd;font-weight:600;cursor:pointer;">Create project</button></div>
+      </div>
+    </div>
+
+    <div id="project-commands-guide-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="project-commands-guide-title" style="z-index:1430;">
+      <div id="project-commands-guide-panel" style="width:560px;max-width:94vw;max-height:85vh;overflow:auto;padding:18px;border:1px solid var(--border-color);border-radius:12px;background:var(--bg-card);color:var(--text-primary);">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;"><h2 id="project-commands-guide-title" style="margin:0;font-size:.98rem;">Project commands</h2><button id="project-commands-guide-close" type="button" class="btn btn-secondary" onclick="closeProjectCommandsGuide()" aria-label="Close commands guide">✕</button></div>
+        <p id="project-commands-guide-description" style="font-size:.74rem;color:var(--text-secondary);line-height:1.55;"></p>
+        <div id="project-commands-guide-list" style="display:grid;gap:7px;"></div>
       </div>
     </div>
 
@@ -10143,6 +10151,24 @@ npm run build:app</pre>
         }
         function openElectronGuide() { document.getElementById('electron-guide-modal').classList.add('show'); }
         function closeElectronGuide() { document.getElementById('electron-guide-modal').classList.remove('show'); }
+        function openProjectCommandsGuide(framework) {
+            const android = framework === 'android';
+            const electron = framework === 'electron';
+            const angular = framework === 'angular';
+            const commands = android
+                ? [['Build APK', 'android build .'], ['Build and run on a connected device', 'android run .']]
+                : electron
+                    ? [['Install dependencies', 'npm install'], ['Run desktop app', 'npm run desktop'], ['Build Windows app', 'npm run build:app']]
+                    : [['Install dependencies', 'npm install'], ['Start development server', angular ? 'npm start' : 'npm run dev'], ['Build production app', 'npm run build']];
+            document.getElementById('project-commands-guide-title').textContent = `${frameworkNamesForStatus(framework)} commands`;
+            document.getElementById('project-commands-guide-description').textContent = android
+                ? 'Run these from the generated Android project folder. The Android CLI can build the project and deploy it to a connected device or emulator.'
+                : 'Run these from the generated project folder, in order. Use the copy button beside any command.';
+            const list = document.getElementById('project-commands-guide-list');
+            list.innerHTML = commands.map(([label, command], index) => `<div data-testid="project-command-guide-row" style="display:flex;align-items:center;gap:9px;padding:9px 10px;border-radius:7px;background:var(--bg-main);"><span style="font-size:.7rem;color:var(--text-secondary);">${index + 1} · ${label}</span><code id="project-guide-command-${index}" style="margin-left:auto;color:var(--text-primary);font-size:.73rem;">${command}</code><button id="project-guide-copy-${index}" type="button" class="scaffold-command-copy" aria-label="Copy ${command}" title="Copy command" onclick="copyScaffoldCommand('project-guide-command-${index}', this)" style="border:0;background:transparent;color:var(--text-secondary);cursor:pointer;padding:3px;display:grid;place-items:center;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg></button></div>`).join('');
+            document.getElementById('project-commands-guide-modal').classList.add('show');
+        }
+        function closeProjectCommandsGuide() { document.getElementById('project-commands-guide-modal').classList.remove('show'); }
 
         function showAndroidProjectForm() {
             const form = document.getElementById('framework-android-form');
@@ -10245,7 +10271,7 @@ npm run build:app</pre>
             }
         }
         function frameworkNamesForStatus(framework) {
-            return ({astro:'Astro',nuxt:'Nuxt','react-router':'React Router',react:'React + Vite',vue:'Vue + Vite',svelte:'Svelte + Vite',nextjs:'Next.js',angular:'Angular',solidjs:'SolidJS + Vite',preact:'Preact + Vite',electron:'Vite + React + Electron'})[framework] || 'Project';
+            return ({android:'Android',astro:'Astro',nuxt:'Nuxt','react-router':'React Router',react:'React + Vite',vue:'Vue + Vite',svelte:'Svelte + Vite',nextjs:'Next.js',angular:'Angular',solidjs:'SolidJS + Vite',preact:'Preact + Vite',electron:'Vite + React + Electron'})[framework] || 'Project';
         }
         function updateAndroidProjectCommand() {
             const value = id => document.getElementById(id).value.trim();
@@ -10261,7 +10287,7 @@ npm run build:app</pre>
                 const response = await fetch(`/api/project/${encodeURIComponent(activeProject)}/init-android`, {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
                 const data = await response.json();
                 if (!response.ok) throw new Error(data.error || 'Could not create Android project.');
-                status.style.color = '#34d399'; status.style.borderColor = 'rgba(52,211,153,.35)'; status.style.background = 'rgba(16,185,129,.1)'; status.textContent = `✓ Android project created successfully in ${data.output === '.' ? 'the active workspace root' : data.output}`;
+                status.style.color = '#34d399'; status.style.borderColor = 'rgba(52,211,153,.35)'; status.style.background = 'rgba(16,185,129,.1)'; status.textContent = `✓ Android project created successfully in ${data.output === '.' ? 'the current terminal directory' : data.output}. Open Commands guide for build and run commands.`;
                 if (typeof loadExplorerRoot === 'function') loadExplorerRoot();
             } catch (error) { status.style.display = 'block'; status.style.color = '#f87171'; status.style.borderColor = 'rgba(248,113,113,.4)'; status.style.background = 'rgba(239,68,68,.1)'; status.textContent = `⚠ ${error.message}`; }
             finally { button.disabled = false; }
