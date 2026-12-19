@@ -7344,6 +7344,8 @@ def main() -> int:
         elif "tools_enabled" in loaded and not bool(loaded.get("tools_enabled")):
             disabled_tools = set(all_tool_names)
         current_session_path = transcript_path
+        if args.model:
+            client.model = args.model
 
     title("Gemini Terminal CLI")
     info(f"Project root: {cwd}")
