@@ -1,1060 +1,1060 @@
-[
-  {
-    "name": "ahk_v2",
-    "type": "Command",
-    "paths": [
-      "C:\\@delta\\ms1\\ahk_v2.ahk"
-    ],
-    "Command": "",
-    "ps1_command": "Start-Process -FilePath \"C:\\@delta\\ms1\\ahk_v2.ahk\"",
-    "ExecutableType": "other",
-    "run_as_admin": false,
-    "hide_terminal": false,
-    "script_enabled": false,
-    "added_at": 1784124969.7509713
-  },
-  {
-    "Command": "C:\\@delta\\ms1\\test_project\\ollama-chat-app\\server.py",
-    "ExecutableType": "cmd",
-    "added_at": 1781417323.014651,
-    "name": "ollama-chat (8000)",
-    "paths": [
-      "C:\\Windows\\System32\\cmd.exe"
-    ],
-    "ps1_command": "Start-Process -FilePath \"C:\\Windows\\System32\\cmd.exe\" -ArgumentList \"C:\\@delta\\ms1\\test_project\\ollama-chat-app\\server.py\"",
-    "run_as_admin": false,
-    "script_enabled": false,
-    "show_terminal": false,
-    "type": "Command"
-  },
-  {
-    "Command": "C:\\@delta\\ms1\\flask\\5001_share_text\\share_text.py",
-    "ExecutableType": "pythonw",
-    "added_at": 1768273756.591541,
-    "name": "Flask - 5001 - Text",
-    "paths": [
-      "pythonw"
-    ],
-    "type": "Command"
-  },
-  {
-    "name": "Flask - 5002 - Share File",
-    "type": "Command",
-    "paths": [
-      "python.exe"
-    ],
-    "Command": "C:\\@delta\\ms1\\flask\\5002_upload_files\\upload_files.py",
-    "ps1_command": "Start-Process -FilePath \"pythonw.exe\" -ArgumentList \"C:\\@delta\\ms1\\flask\\5002_upload_files\\upload_files.py\"",
-    "ExecutableType": "ahk_v2",
-    "run_as_admin": false,
-    "hide_terminal": true,
-    "script_enabled": false,
-    "added_at": 1784182568.68742
-  },
-  {
-    "name": "Flask - 5003 - Browse Files",
-    "type": "Command",
-    "paths": [
-      "python.exe"
-    ],
-    "Command": "C:\\@delta\\ms1\\flask\\5003_Browse_PC_Files\\Browse_PC_Files.py",
-    "ps1_command": "Start-Process -FilePath \"pythonw.exe\" -ArgumentList \"C:\\@delta\\ms1\\flask\\5003_Browse_PC_Files\\Browse_PC_Files.py\"",
-    "ExecutableType": "ahk_v2",
-    "run_as_admin": false,
-    "hide_terminal": true,
-    "script_enabled": false,
-    "added_at": 1784124586.5457017
-  },
-  {
-    "Command": "C:\\@delta\\ms1\\flask\\5005_GameARR\\GameARR.py",
-    "ExecutableType": "pythonw",
-    "added_at": 1768273756.591541,
-    "name": "Flask - 5005 - GameARR",
-    "paths": [
-      "pythonw"
-    ],
-    "type": "Command"
-  },
-  {
-    "Command": "C:\\@delta\\ms1\\flask\\5006_Run_Commands\\Run_Commands.py",
-    "ExecutableType": "pythonw",
-    "added_at": 1768273756.591541,
-    "name": "Flask - 5006 - Run Commands",
-    "paths": [
-      "pythonw"
-    ],
-    "type": "Command"
-  },
-  {
-    "name": "Flask - 5007 - ControlBy Android",
-    "type": "Command",
-    "paths": [
-      "python"
-    ],
-    "Command": "C:\\@delta\\ms1\\flask\\5007_Controlby_Android\\Android_Control_PC.py",
-    "ps1_command": "Start-Process -FilePath \"python\" -ArgumentList \"C:\\@delta\\ms1\\flask\\5007_Controlby_Android\\Android_Control_PC.py\"",
-    "ExecutableType": "ahk_v2",
-    "run_as_admin": false,
-    "hide_terminal": true,
-    "script_enabled": false,
-    "added_at": 1786859621.5566843
-  },
-  {
-    "Command": "C:\\@delta\\ms1\\flask\\5008_esports_scheduler\\Esports_Match_Schedule.py",
-    "ExecutableType": "pythonw",
-    "added_at": 1768273756.591541,
-    "name": "Flask - 5008 - Valorant Match",
-    "paths": [
-      "pythonw"
-    ],
-    "type": "Command"
-  },
-  {
-    "Command": "C:\\@delta\\ms1\\flask\\5009_MCQ\\app.py",
-    "ExecutableType": "pythonw",
-    "added_at": 1768273756.591541,
-    "name": "Flask - 5009 - MCQ",
-    "paths": [
-      "pythonw"
-    ],
-    "type": "Command"
-  },
-  {
-    "Command": "C:\\@delta\\ms1\\flask\\5010_coc\\Clash_of_Clans.py",
-    "ExecutableType": "pythonw",
-    "added_at": 1768273756.591541,
-    "name": "Flask - 5010 - CoC",
-    "paths": [
-      "pythonw"
-    ],
-    "type": "Command"
-  },
-  {
-    "Command": "C:\\@delta\\ms1\\scripts\\clipboard.py",
-    "added_at": 1768273756.591541,
-    "name": "Clipboard",
-    "paths": [
-      "pythonw"
-    ],
-    "script_enabled": false,
-    "type": "Command"
-  },
-  {
-    "Command": "",
-    "added_at": 1768273756.591541,
-    "name": "Komorebi",
-    "paths": [
-      "C:\\@delta\\ms1\\scripts\\Autohtokey\\Command\\komorebi.ahk"
-    ],
-    "type": "Command"
-  },
-  {
-    "name": "mypygui",
-    "type": "Command",
-    "paths": [
-      "pythonw.exe"
-    ],
-    "Command": "C:\\@delta\\ms1\\testing\\mypygui\\mypygui_qt.py",
-    "ps1_command": "Start-Process -FilePath \"pythonw.exe\" -ArgumentList \"C:\\@delta\\ms1\\testing\\mypygui\\mypygui_qt.py\"",
-    "ExecutableType": "ahk_v2",
-    "run_as_admin": false,
-    "hide_terminal": false,
-    "script_enabled": false,
-    "added_at": 1794043987.2751982
-  },
-  {
-    "Command": "",
-    "added_at": 1768273756.591541,
-    "name": "Open WebUI",
-    "paths": [
-      "C:\\@delta\\ms1\\scripts\\Autohtokey\\Command\\openwebui.ahk"
-    ],
-    "type": "Command"
-  },
-  {
-    "Command": "",
-    "added_at": 1768273756.591541,
-    "name": "Remote Control",
-    "paths": [
-      "C:\\@delta\\ms1\\scripts\\Autohtokey\\Command\\remote_control.ahk"
-    ],
-    "type": "Command"
-  },
-  {
-    "Command": "",
-    "added_at": 1768273756.591541,
-    "name": "Square-Corner",
-    "paths": [
-      "C:\\@delta\\ms1\\scripts\\Autohtokey\\Command\\square_corner.ahk"
-    ],
-    "type": "Command"
-  },
-  {
-    "Command": "",
-    "added_at": 1768273756.591541,
-    "name": "SSHD",
-    "paths": [
-      "C:\\@delta\\ms1\\scripts\\Autohtokey\\Command\\sshd.ahk"
-    ],
-    "type": "Command"
-  },
-  {
-    "Command": "",
-    "added_at": 1768273756.591541,
-    "name": "Sync",
-    "paths": [
-      "C:\\@delta\\ms1\\scripts\\sync.ps1"
-    ],
-    "type": "Command"
-  },
-  {
-    "Command": "",
-    "added_at": 1768273756.591541,
-    "name": "Syncthing",
-    "paths": [
-      "C:\\@delta\\ms1\\scripts\\Autohtokey\\Command\\syncthing.ahk"
-    ],
-    "type": "Command"
-  },
-  {
-    "Command": "",
-    "added_at": 1768273756.591541,
-    "name": "Virtual_Monitor",
-    "paths": [
-      "C:\\@delta\\ms1\\scripts\\Autohtokey\\Command\\virtual_monitor.ahk"
-    ],
-    "type": "Command"
-  },
-  {
-    "Command": "",
-    "added_at": 1768273756.591541,
-    "name": "Disable Defender",
-    "paths": [
-      "C:\\@delta\\ms1\\scripts\\defender\\disable_defender.ps1"
-    ],
-    "script_enabled": false,
-    "type": "Command"
-  },
-  {
-    "Command": "",
-    "added_at": 1768273756.591541,
-    "name": "AMDNoiseSuppression",
-    "paths": [
-      "C:\\WINDOWS\\system32\\AMD\\ANR\\AMDNoiseSuppression.exe"
-    ],
-    "script_enabled": false,
-    "type": "App"
-  },
-  {
-    "Command": "",
-    "added_at": 1768273756.591541,
-    "name": "BijoyBayanno",
-    "paths": [
-      "C:\\Program Files (x86)\\Ananda Computers\\BijoyBayanno\\BijoyBayanno.exe"
-    ],
-    "type": "App"
-  },
-  {
-    "Command": "",
-    "added_at": 1768273756.591541,
-    "name": "Capture2Text",
-    "paths": [
-      "C:\\Users\\nahid\\scoop\\apps\\capture2text\\current\\Capture2Text.exe"
-    ],
-    "type": "App"
-  },
-  {
-    "Command": "",
-    "added_at": 1768273756.591541,
-    "name": "Cloudflare WARP",
-    "paths": [
-      "C:\\Program Files\\Cloudflare\\Cloudflare WARP\\Cloudflare WARP.exe"
-    ],
-    "type": "App"
-  },
-  {
-    "Command": "",
-    "added_at": 1768273756.591541,
-    "name": "DesktopCoral",
-    "paths": [
-      "C:\\Program Files (x86)\\DesktopCoral\\DesktopCoral.exe"
-    ],
-    "type": "App"
-  },
-  {
-    "Command": "",
-    "added_at": 1768273756.591541,
-    "name": "Ditto",
-    "paths": [
-      "C:\\Users\\nahid\\scoop\\apps\\ditto\\current\\Ditto.exe"
-    ],
-    "type": "App"
-  },
-  {
-    "Command": "",
-    "added_at": 1768273756.591541,
-    "name": "Flow.Launcher",
-    "paths": [
-      "C:\\Users\\nahid\\AppData\\Local\\FlowLauncher\\app-1.19.4\\Flow.Launcher.exe"
-    ],
-    "type": "App"
-  },
-  {
-    "Command": "--hidden",
-    "added_at": 1768273756.591541,
-    "name": "Free Download Manager",
-    "paths": [
-      "C:\\Users\\nahid\\AppData\\Local\\Softdeluxe\\Free Download Manager\\fdm.exe"
-    ],
-    "type": "App"
-  },
-  {
-    "Command": "",
-    "added_at": 1768273756.591541,
-    "name": "Ollama",
-    "paths": [
-      "C:\\Users\\nahid\\AppData\\Local\\Programs\\Ollama\\ollama app.exe"
-    ],
-    "type": "App"
-  },
-  {
-    "Command": "",
-    "ExecutableType": "other",
-    "added_at": 1768273756.591541,
-    "name": "Prowlarr",
-    "paths": [
-      "C:/ProgramData/Prowlarr/bin/Prowlarr.exe"
-    ],
-    "type": "App"
-  },
-  {
-    "Command": "\"--profile=\" \"--configuration=\"",
-    "added_at": 1768273756.591541,
-    "name": "qBittorrent",
-    "paths": [
-      "C:\\Program Files\\qBittorrent\\qbittorrent.exe"
-    ],
-    "type": "App"
-  },
-  {
-    "Command": "",
-    "added_at": 1768273756.591541,
-    "name": "Radarr",
-    "paths": [
-      "C:\\ProgramData\\Radarr\\bin\\Radarr.exe"
-    ],
-    "type": "App"
-  },
-  {
-    "Command": "",
-    "added_at": 1768273756.591541,
-    "name": "RssGuard",
-    "paths": [
-      "C:\\Users\\nahid\\scoop\\apps\\rssguard\\current\\rssguard.exe"
-    ],
-    "type": "App"
-  },
-  {
-    "Command": "",
-    "added_at": 1768273756.591541,
-    "name": "Sonarr",
-    "paths": [
-      "C:\\ProgramData\\Sonarr\\bin\\Sonarr.exe"
-    ],
-    "type": "App"
-  },
-  {
-    "Command": "",
-    "added_at": 1768273756.591541,
-    "name": "Text-Grab",
-    "paths": [
-      "C:\\Users\\nahid\\scoop\\apps\\text-grab\\current\\Text-Grab.exe"
-    ],
-    "type": "App"
-  },
-  {
-    "Command": "--no-startup-window /prefetch:5",
-    "added_at": 1768273756.591541,
-    "name": "GoogleChromeAutoLaunch_2ABF856BE97FD219EC4C9BF1EB18E55A",
-    "paths": [
-      "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe"
-    ],
-    "type": "App"
-  },
-  {
-    "Command": "--no-startup-window --win-session-start",
-    "added_at": 1768273756.591541,
-    "name": "MicrosoftEdgeAutoLaunch_A85A975CFCA9AFD77D01E7227175D0CA",
-    "paths": [
-      "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe"
-    ],
-    "type": "App"
-  },
-  {
-    "Command": "C:\\@delta\\ms1\\flask\\5000_myhome\\app.py",
-    "ExecutableType": "pythonw",
-    "added_at": 1768273756.591541,
-    "name": "Flask - 5000 - myhome",
-    "paths": [
-      "pythonw"
-    ],
-    "type": "Command"
-  },
-  {
-    "Command": "",
-    "ExecutableType": "other",
-    "added_at": 1768273756.591541,
-    "name": "KeyWiz",
-    "paths": [
-      "C:\\Users\\nahid\\scoop\\apps\\keyviz\\current\\keyviz.exe"
-    ],
-    "type": "App"
-  },
-  {
-    "name": "Flask - 5011 - TV Show",
-    "type": "Command",
-    "paths": [
-      "python.exe"
-    ],
-    "Command": "C:\\@delta\\ms1\\flask\\5011_tv_show\\app.py",
-    "ps1_command": "Start-Process -FilePath \"pythonw.exe\" -ArgumentList \"C:\\@delta\\ms1\\flask\\5011_tv_show\\app.py\"",
-    "ExecutableType": "ahk_v2",
-    "run_as_admin": false,
-    "hide_terminal": true,
-    "script_enabled": false,
-    "added_at": 1784204330.5752656
-  },
-  {
-    "Command": "C:\\@delta\\ms1\\flask\\5015_job\\job_tracker\\app.py",
-    "ExecutableType": "pythonw",
-    "added_at": 1768273756.591541,
-    "name": "Flask - 5015 - JOB",
-    "paths": [
-      "pythonw"
-    ],
-    "type": "Command"
-  },
-  {
-    "name": "Flask - 5013 - Movies",
-    "type": "Command",
-    "paths": [
-      "python.exe"
-    ],
-    "Command": "C:\\@delta\\ms1\\flask\\5013_movie_tracker\\app.py",
-    "ps1_command": "Start-Process -FilePath \"pythonw.exe\" -ArgumentList \"C:\\@delta\\ms1\\flask\\5013_movie_tracker\\app.py\"",
-    "ExecutableType": "ahk_v2",
-    "run_as_admin": false,
-    "hide_terminal": true,
-    "script_enabled": false,
-    "added_at": 1784124586.5457053
-  },
-  {
-    "Command": "",
-    "ExecutableType": "other",
-    "added_at": 1768273756.591541,
-    "name": "Huntarr",
-    "paths": [
-      "C:\\Program Files\\Huntarr\\Huntarr.exe"
-    ],
-    "type": "App"
-  },
-  {
-    "name": "Flask - 5016 - Sync W Android",
-    "type": "Command",
-    "paths": [
-      "pythonw"
-    ],
-    "Command": "C:\\@delta\\ms1\\flask\\5016_Sync_w_android\\sync_server.py",
-    "ps1_command": "Start-Process -FilePath \"pythonw\" -ArgumentList \"C:\\@delta\\ms1\\flask\\5016_Sync_w_android\\sync_server.py\"",
-    "ExecutableType": "ahk_v2",
-    "run_as_admin": false,
-    "hide_terminal": false,
-    "script_enabled": false,
-    "added_at": 1784170289.994019
-  },
-  {
-    "Command": "C:\\@delta\\ms1\\flask\\5012_share_images\\share_images.py",
-    "ExecutableType": "pythonw",
-    "added_at": 1768273756.591541,
-    "name": "Flask - 5012 - Gallery",
-    "paths": [
-      "pythonw"
-    ],
-    "type": "Command"
-  },
-  {
-    "Command": "",
-    "ExecutableType": "other",
-    "added_at": 1768273756.591541,
-    "name": "KDE Connect",
-    "paths": [
-      "C:\\Program Files\\KDE Connect\\bin\\kdeconnect-indicator.exe"
-    ],
-    "type": "App"
-  },
-  {
-    "name": "Tailscale",
-    "type": "App",
-    "paths": [
-      "C:\\Users\\nahid\\scoop\\apps\\tailscale\\current\\tailscale-ipn.exe"
-    ],
-    "Command": "",
-    "ps1_command": "Start-Process -FilePath \"C:\\Users\\nahid\\scoop\\apps\\tailscale\\current\\tailscale-ipn.exe\"",
-    "ExecutableType": "other",
-    "run_as_admin": false,
-    "hide_terminal": false,
-    "script_enabled": false,
-    "added_at": 1784687685.6057143
-  },
-  {
-    "Command": "",
-    "ExecutableType": "other",
-    "added_at": 1768273756.591541,
-    "name": "Jackett",
-    "paths": [
-      "C:\\ProgramData\\Jackett\\JackettTray.exe"
-    ],
-    "type": "App"
-  },
-  {
-    "Command": "C:\\@delta\\ms1\\flask\\4999_startup\\app.py",
-    "ExecutableType": "pythonw",
-    "added_at": 1768273756.591541,
-    "name": "Flask - 4999 - Startup Setup",
-    "paths": [
-      "pythonw"
-    ],
-    "type": "Command"
-  },
-  {
-    "Command": "C:\\@delta\\ms1\\flask\\4998_Applist\\applist_app.py",
-    "ExecutableType": "pythonw",
-    "added_at": 1768273756.591541,
-    "name": "Flask - 4998 - Applist",
-    "paths": [
-      "pythonw"
-    ],
-    "type": "Command"
-  },
-  {
-    "Command": "C:\\@delta\\ms1\\flask\\5555_terminal\\myterminal.py",
-    "ExecutableType": "pythonw",
-    "added_at": 1768273756.591541,
-    "name": "Flask - 5555 - Terminal",
-    "paths": [
-      "pythonw"
-    ],
-    "type": "Command"
-  },
-  {
-    "Command": "/autorun",
-    "ExecutableType": "other",
-    "added_at": 1768273756.591541,
-    "name": "QuickLook",
-    "paths": [
-      "C:\\Users\\nahid\\AppData\\Local\\Programs\\QuickLook\\QuickLook.exe"
-    ],
-    "type": "App"
-  },
-  {
-    "Command": "as-cmd --bind=192.168.0.101",
-    "ExecutableType": "cmd",
-    "added_at": 1768273756.591541,
-    "name": "Audio Share (cmd)",
-    "paths": [
-      "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe"
-    ],
-    "script_enabled": false,
-    "type": "Command"
-  },
-  {
-    "Command": "",
-    "ExecutableType": "other",
-    "added_at": 1768273756.591541,
-    "name": "Audio Share (app)",
-    "paths": [
-      "C:\\@delta\\msBackups\\AudioShareServer.exe"
-    ],
-    "type": "App"
-  },
-  {
-    "Command": "C:\\@delta\\ms1\\flask\\5017_audio_stream\\app.py",
-    "ExecutableType": "pythonw",
-    "added_at": 1768273756.591541,
-    "name": "Flask - 5017 - Audio Stream",
-    "paths": [
-      "pythonw"
-    ],
-    "type": "Command"
-  },
-  {
-    "Command": "",
-    "ExecutableType": "other",
-    "added_at": 1768273756.591541,
-    "name": "RustDesk",
-    "paths": [
-      "C:\\Users\\nahid\\scoop\\apps\\rustdesk\\current\\RustDesk.exe"
-    ],
-    "type": "App"
-  },
-  {
-    "Command": "--tray",
-    "ExecutableType": "other",
-    "added_at": 1768273756.591541,
-    "name": "RustDesk Tray",
-    "paths": [
-      "C:\\Program Files\\RustDesk\\rustdesk.exe"
-    ],
-    "type": "App"
-  },
-  {
-    "Command": "",
-    "ExecutableType": "other",
-    "added_at": 1768273756.591541,
-    "name": "ngnix",
-    "paths": [
-      "C:\\@delta\\msBackups\\@nginx\\nginx.exe"
-    ],
-    "type": "App"
-  },
-  {
-    "name": "Flask - 5018 - Excelly",
-    "type": "Command",
-    "paths": [
-      "pythonw.exe"
-    ],
-    "Command": "C:\\@delta\\ms1\\flask\\5018_cell\\app.py",
-    "ps1_command": "Start-Process -FilePath \"pythonw.exe\" -ArgumentList \"C:\\@delta\\ms1\\flask\\5018_cell\\app.py\"",
-    "ExecutableType": "ahk_v2",
-    "run_as_admin": false,
-    "hide_terminal": true,
-    "script_enabled": false,
-    "added_at": 1784168118.3995082
-  },
-  {
-    "Command": "C:\\@delta\\ms1\\scripts\\Autohtokey\\Command\\n8n.ahk",
-    "ExecutableType": "ahk_v2",
-    "added_at": 1768850037.376232,
-    "name": "n8n",
-    "paths": [
-      "C:\\Program Files\\AutoHotkey\\v2\\AutoHotkey.exe"
-    ],
-    "ps1_command": "Start-Process -FilePath \"C:\\Program Files\\AutoHotkey\\v2\\AutoHotkey.exe\" -ArgumentList \"C:\\@delta\\ms1\\scripts\\Autohtokey\\Command\\n8n.ahk\"",
-    "script_enabled": false,
-    "type": "Command"
-  },
-  {
-    "Command": "C:\\@delta\\ms1\\web_host.py",
-    "ExecutableType": "pythonw",
-    "added_at": 1768273756.591541,
-    "name": "web host",
-    "paths": [
-      "pythonw"
-    ],
-    "type": "Command"
-  },
-  {
-    "Command": "C:\\@delta\\ms1\\flask\\5004 paint\\app.py",
-    "ExecutableType": "pythonw",
-    "added_at": 1768273756.591541,
-    "name": "Flask - 5004 - Paint",
-    "paths": [
-      "pythonw"
-    ],
-    "type": "Command"
-  },
-  {
-    "Command": "",
-    "ExecutableType": "other",
-    "added_at": 1768273756.591541,
-    "name": "ShareX",
-    "paths": [
-      "C:\\Users\\nahid\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Startup\\ShareX.lnk"
-    ],
-    "type": "App"
-  },
-  {
-    "Command": "--daemon",
-    "ExecutableType": "other",
-    "added_at": 1774754711.519753,
-    "name": "WingetUI / UNIGET",
-    "paths": [
-      "C:\\Users\\nahid\\AppData\\Local\\Programs\\UniGetUI\\UniGetUI.exe"
-    ],
-    "ps1_command": "Start-Process -FilePath \"C:\\Users\\nahid\\AppData\\Local\\Programs\\UniGetUI\\UniGetUI.exe\" -ArgumentList \"--daemon\"",
-    "script_enabled": false,
-    "type": "App"
-  },
-  {
-    "Command": "",
-    "ExecutableType": "other",
-    "added_at": 1768273756.591541,
-    "name": "YASB",
-    "paths": [
-      "C:\\Program Files\\YASB\\yasb.exe"
-    ],
-    "ps1_command": "Start-Process -FilePath \"C:\\Program Files\\YASB\\yasb.exe\"",
-    "type": "App"
-  },
-  {
-    "Command": "",
-    "ExecutableType": "other",
-    "added_at": 1768273756.591541,
-    "name": "Podman Desktop",
-    "paths": [
-      "C:\\Users\\nahid\\AppData\\Local\\Programs\\Podman Desktop\\Podman Desktop.exe"
-    ],
-    "ps1_command": "Start-Process -FilePath \"C:\\Users\\nahid\\AppData\\Local\\Programs\\Podman Desktop\\Podman Desktop.exe\"",
-    "type": "App"
-  },
-  {
-    "Command": "-controlservice -slave",
-    "ExecutableType": "other",
-    "added_at": 1768273756.591541,
-    "name": "tvncontrol",
-    "paths": [
-      "C:\\Program Files\\TightVNC\\tvnserver.exe"
-    ],
-    "ps1_command": "Start-Process -FilePath \"C:\\Program Files\\TightVNC\\tvnserver.exe\" -ArgumentList \"-controlservice -slave\"",
-    "type": "App"
-  },
-  {
-    "Command": "",
-    "ExecutableType": "other",
-    "added_at": 1768273756.591541,
-    "name": "Autorun for nahid",
-    "origin": "TaskScheduler",
-    "original_name": "Autorun for nahid",
-    "paths": [
-      "C:\\Program Files\\PowerToys\\PowerToys.exe"
-    ],
-    "ps1_command": "Start-Process -FilePath \"C:\\Program Files\\PowerToys\\PowerToys.exe\"",
-    "type": "App"
-  },
-  {
-    "Command": "--startup",
-    "ExecutableType": "other",
-    "added_at": 1768794897.4872663,
-    "name": "Claude",
-    "paths": [
-      "C:\\Users\\nahid\\AppData\\Local\\AnthropicClaude\\claude.exe"
-    ],
-    "ps1_command": "Start-Process -FilePath \"C:\\Users\\nahid\\AppData\\Local\\AnthropicClaude\\claude.exe\" -ArgumentList \"--startup\"",
-    "type": "App"
-  },
-  {
-    "Command": "C:\\@delta\\ms1\\tools\\chrome_ext_manager\\extension_manager.py",
-    "ExecutableType": "pythonw",
-    "added_at": 1769513702.432895,
-    "name": "Chrome Extension Manager Listener",
-    "paths": [
-      "pythonw"
-    ],
-    "ps1_command": "Start-Process -FilePath \"pythonw\" -ArgumentList \"C:\\@delta\\ms1\\test_project\\my-first-extension\\@chrome_ext_manager\\extension_manager.py\"",
-    "script_enabled": false,
-    "type": "Command"
-  },
-  {
-    "Command": "C:\\@delta\\ms1\\@Status-Bar\\RCLONE\\Rclone-Status.py",
-    "ExecutableType": "pythonw",
-    "added_at": 1771037792.422986,
-    "name": "RCLONE SYNC",
-    "paths": [
-      "pythonw"
-    ],
-    "ps1_command": "Start-Process -FilePath \"pythonw\" -ArgumentList \"C:\\@delta\\ms1\\@Status-Bar\\RCLONE\\Rclone-Status.py\"",
-    "script_enabled": false,
-    "type": "Command"
-  },
-  {
-    "name": "Komorebi Tray Status",
-    "type": "Command",
-    "paths": [
-      "python.exe"
-    ],
-    "Command": "C:\\@delta\\ms1\\tools\\komorebi_tray.py",
-    "ps1_command": "Start-Process -FilePath \"pythonw\" -ArgumentList \"C:\\@delta\\ms1\\tools\\komorebi_tray.py\"",
-    "ExecutableType": "ahk_v2",
-    "run_as_admin": false,
-    "hide_terminal": true,
-    "script_enabled": false,
-    "added_at": 1784134351.243188
-  },
-  {
-    "Command": "C:\\@delta\\msBackups\\bazarr\\bazarr.py",
-    "ExecutableType": "pythonw",
-    "added_at": 1773294824.1902173,
-    "name": "Bazarr",
-    "paths": [
-      "pythonw"
-    ],
-    "ps1_command": "Start-Process -FilePath \"pythonw\" -ArgumentList \"C:\\@delta\\msBackups\\bazarr\\bazarr.py\"",
-    "script_enabled": false,
-    "type": "Command"
-  },
-  {
-    "name": "CPU FAN Check",
-    "type": "Command",
-    "paths": [
-      "python"
-    ],
-    "Command": "C:\\@delta\\ms1\\tools\\CPU.py",
-    "ps1_command": "Start-Process -FilePath \"pythonw\" -ArgumentList \"C:\\@delta\\ms1\\tools\\CPU.py\"",
-    "ExecutableType": "ahk_v2",
-    "run_as_admin": false,
-    "hide_terminal": true,
-    "script_enabled": false,
-    "added_at": 1784125235.1975982
-  },
-  {
-    "name": "NETWORK-SPEED",
-    "type": "Command",
-    "paths": [
-      "python"
-    ],
-    "Command": "C:\\@delta\\ms1\\tools\\net_speed_hooker\\net_speed_monitor_wd.py",
-    "ps1_command": "Start-Process -FilePath \"pythonw\" -ArgumentList \"C:\\@delta\\ms1\\tools\\net_speed_hooker\\net_speed_monitor_wd.py\"",
-    "ExecutableType": "ahk_v2",
-    "run_as_admin": true,
-    "hide_terminal": true,
-    "script_enabled": false,
-    "added_at": 1784513971.0182576
-  },
-  {
-    "Command": "-hide",
-    "ExecutableType": "other",
-    "added_at": 1775278696.850471,
-    "name": "GlassWire",
-    "paths": [
-      "C:\\Program Files (x86)\\GlassWire\\glasswire.exe"
-    ],
-    "ps1_command": "Start-Process -FilePath \"C:\\Program Files (x86)\\GlassWire\\glasswire.exe\" -ArgumentList \"-hide\"",
-    "type": "App"
-  },
-  {
-    "Command": "--start_hidden",
-    "ExecutableType": "other",
-    "added_at": 1776025550.552114,
-    "name": "Google",
-    "paths": [
-      "C:\\Users\\nahid\\AppData\\Local\\Google\\Google\\latest\\google.exe"
-    ],
-    "ps1_command": "Start-Process -FilePath \"C:\\Users\\nahid\\AppData\\Local\\Google\\Google\\latest\\google.exe\" -ArgumentList \"--start_hidden\"",
-    "type": "App"
-  },
-  {
-    "Command": "\"C:\\Users\\nahid\\scoop\\persist\\nodejs-lts\\bin\\node_modules\\pm2-windows-startup\\invisible.vbs\" \"C:\\Users\\nahid\\scoop\\persist\\nodejs-lts\\bin\\node_modules\\pm2-windows-startup\\pm2_resurrect.cmd\"",
-    "ExecutableType": "other",
-    "added_at": 1777271065.4152653,
-    "name": "PM2",
-    "paths": [
-      "wscript.exe"
-    ],
-    "ps1_command": "Start-Process -FilePath \"wscript.exe\" -ArgumentList \"\"C:\\Users\\nahid\\scoop\\persist\\nodejs-lts\\bin\\node_modules\\pm2-windows-startup\\invisible.vbs\" \"C:\\Users\\nahid\\scoop\\persist\\nodejs-lts\\bin\\node_modules\\pm2-windows-startup\\pm2_resurrect.cmd\"\"",
-    "type": "App"
-  },
-  {
-    "Command": "--daemon",
-    "ExecutableType": "other",
-    "added_at": 1777271065.4152653,
-    "name": "WingetUI",
-    "paths": [
-      "C:\\Users\\nahid\\AppData\\Local\\Programs\\UniGetUI\\UniGetUI.exe"
-    ],
-    "ps1_command": "Start-Process -FilePath \"C:\\Users\\nahid\\AppData\\Local\\Programs\\UniGetUI\\UniGetUI.exe\" -ArgumentList \"--daemon\"",
-    "type": "App"
-  },
-  {
-    "Command": "--wake",
-    "ExecutableType": "other",
-    "added_at": 1777271065.4152653,
-    "name": "GoogleUpdaterTaskUser148.0.7730.0",
-    "paths": [
-      "C:\\Users\\nahid\\AppData\\Local\\Google\\GoogleUpdater\\148.0.7730.0\\updater.exe"
-    ],
-    "ps1_command": "Start-Process -FilePath \"C:\\Users\\nahid\\AppData\\Local\\Google\\GoogleUpdater\\148.0.7730.0\\updater.exe\" -ArgumentList \"--wake\"",
-    "type": "App"
-  },
-  {
-    "Command": "--msedgewebview --delete-old-versions --system-level --verbose-logging --on-logon",
-    "ExecutableType": "other",
-    "added_at": 1777271065.4152653,
-    "name": "msedge_cleanup_{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}",
-    "paths": [
-      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\147.0.3912.86\\Installer\\setup.exe"
-    ],
-    "ps1_command": "Start-Process -FilePath \"C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\147.0.3912.86\\Installer\\setup.exe\" -ArgumentList \"--msedgewebview --delete-old-versions --system-level --verbose-logging --on-logon\"",
-    "type": "App"
-  },
-  {
-    "Command": "C:\\@delta\\ms1\\flask\\5555_terminal\\xxxx\\start_terminal.ahk",
-    "ExecutableType": "ahk_v2",
-    "added_at": 1777489302.8413854,
-    "name": "5556 xTerm nodejs Terminal",
-    "paths": [
-      "C:\\Program Files\\AutoHotkey\\v2\\AutoHotkey.exe"
-    ],
-    "ps1_command": "Start-Process -FilePath \"pythonw\" -ArgumentList \"C:\\@delta\\ms1\\flask\\5555_terminal\\xxxx\\start_terminal.bat\"",
-    "run_as_admin": false,
-    "script_enabled": false,
-    "type": "Command"
-  },
-  {
-    "name": "File Explorer Folder Tab Merger",
-    "type": "Command",
-    "paths": [
-      "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe"
-    ],
-    "Command": "C:\\@delta\\ms1\\tools\\new_folder_tab\\csharp\\start_explorer_tabs.bat",
-    "ps1_command": "Start-Process -FilePath \"C:\\Windows\\System32\\cmd.exe\" -ArgumentList \"C:\\@delta\\ms1\\tools\\new_folder_tab\\csharp\\start_explorer_tabs.bat\"",
-    "ExecutableType": "other",
-    "run_as_admin": false,
-    "hide_terminal": false,
-    "script_enabled": false,
-    "added_at": 1784230244.5017378
-  },
-  {
-    "Command": "",
-    "ExecutableType": "other",
-    "added_at": 1778172600.1377234,
-    "name": "Explorer_Dialog_Path_Selector",
-    "paths": [
-      "C:\\@delta\\msBackups\\ExplorerDialogPathSelector_1.8.1.exe"
-    ],
-    "ps1_command": "Start-Process -FilePath \"C:\\@delta\\msBackups\\ExplorerDialogPathSelector_1.8.1.exe\"",
-    "run_as_admin": false,
-    "script_enabled": false,
-    "type": "App"
-  },
-  {
-    "Command": "",
-    "ExecutableType": "other",
-    "added_at": 1781422267.8854516,
-    "name": "IDMan",
-    "paths": [
-      "C:\\Program Files (x86)\\Internet Download Manager\\IDMan.exe"
-    ],
-    "ps1_command": "Start-Process -FilePath \"C:\\Program Files (x86)\\Internet Download Manager\\IDMan.exe /onboot\"",
-    "run_as_admin": false,
-    "script_enabled": false,
-    "show_terminal": false,
-    "type": "Command"
-  },
-  {
-    "name": "AI Task Complete Notification",
-    "type": "Command",
-    "paths": [
-      "python"
-    ],
-    "Command": "C:\\@delta\\ms1\\asset\\Prompting\\notify_daemon.py",
-    "ps1_command": "Start-Process -FilePath \"python\" -ArgumentList \"C:\\@delta\\ms1\\asset\\gemini\\notification_daemon.py\"",
-    "ExecutableType": "ahk_v2",
-    "run_as_admin": false,
-    "hide_terminal": true,
-    "script_enabled": false,
-    "added_at": 1792208749.511553
-  },
-  {
-    "name": "RobloxPlayerBeta",
-    "paths": [
-      "C:\\Users\\nahid\\AppData\\Local\\Roblox\\Versions\\version-ddf02245bdbb428c\\RobloxPlayerBeta.exe"
-    ],
-    "Command": "--launch-to-tray",
-    "type": "App",
-    "added_at": 1784230866.7609577
-  },
-  {
-    "name": "Flask - 5577 - Terminal-TUI",
-    "type": "Command",
-    "paths": [
-      "C:\\@delta\\ms1\\tools\\terminal_tui\\app.py"
-    ],
-    "Command": "",
-    "ps1_command": "Start-Process -FilePath \"C:\\@delta\\ms1\\tools\\terminal_tui\\app.py\"",
-    "ExecutableType": "ahk_v2",
-    "run_as_admin": false,
-    "hide_terminal": true,
-    "script_enabled": false,
-    "added_at": 1784688152.8692079
-  },
-  {
-    "name": "Cleanuparr",
-    "type": "Command",
-    "paths": [
-      "C:\\Program Files\\Cleanuparr\\Cleanuparr.exe"
-    ],
-    "Command": "",
-    "ps1_command": "Start-Process -FilePath \"C:\\Program Files\\Cleanuparr\\Cleanuparr.exe\"",
-    "ExecutableType": "other",
-    "run_as_admin": false,
-    "hide_terminal": false,
-    "script_enabled": false,
-    "added_at": 1791095066.1299007
-  },
-  {
-    "name": "netbird",
-    "paths": [
-      "C:\\Program Files\\Netbird\\netbird-ui.exe"
-    ],
-    "Command": "",
-    "type": "App",
-    "added_at": 1792208754.1700678,
-    "registry_hive": "HKCU",
-    "registry_key_path": "Software\\Microsoft\\Windows\\CurrentVersion\\Run"
-  },
-  {
-    "name": "ggproxy",
-    "type": "Command",
-    "paths": [
-      "python.exe"
-    ],
-    "Command": "C:\\Users\\nahid\\delta\\ms1\\Gemini_CLI\\gemini_cli.py --proxy --proxy-port 8765 --proxy-key pi-local-secret --password 182358",
-    "ps1_command": "Start-Process python.exe -ArgumentList 'C:\\Users\\nahid\\delta\\ms1\\Gemini_CLI\\gemini_cli.py --proxy --proxy-port 8765 --proxy-key pi-local-secret --password 182358' -NoNewWindow",
-    "ExecutableType": "ahk_v2",
-    "run_as_admin": false,
-    "hide_terminal": true,
-    "script_enabled": false,
-    "added_at": 1792934191.936769
-  },
-  {
-    "name": "Microsoft Defender",
-    "type": "App",
-    "paths": [
-      "explorer.exe"
-    ],
-    "Command": "windowsdefender:",
-    "ps1_command": "Start-Process explorer.exe -ArgumentList 'windowsdefender:'",
-    "ExecutableType": "ahk_v2",
-    "run_as_admin": false,
-    "hide_terminal": false,
-    "script_enabled": false,
-    "added_at": 1792934220.167357
-  },
-  {
-    "name": "RSS",
-    "type": "App",
-    "paths": [
-      "pythonw"
-    ],
-    "Command": "C:\\Users\\nahid\\delta\\ms1\\rss\\main.py",
-    "ps1_command": "Start-Process -FilePath \"pythonw\" -ArgumentList \"C:\\Users\\nahid\\delta\\ms1\\rss\\main.py\" -WindowStyle Hidden",
-    "ExecutableType": "ahk_v2",
-    "run_as_admin": false,
-    "hide_terminal": false,
-    "script_enabled": false
-  },
-  {
-    "name": "T3Code",
-    "type": "App",
-    "paths": [
-      "t3"
-    ],
-    "Command": "",
-    "ps1_command": "Start-Process -FilePath \"t3\"",
-    "ExecutableType": "ahk_v2",
-    "run_as_admin": false,
-    "hide_terminal": true,
-    "script_enabled": false,
-    "added_at": 1793203377.7672734
-  }
+[
+  {
+    "name": "ahk_v2",
+    "type": "Command",
+    "paths": [
+      "C:\\@delta\\ms1\\ahk_v2.ahk"
+    ],
+    "Command": "",
+    "ps1_command": "Start-Process -FilePath \"C:\\@delta\\ms1\\ahk_v2.ahk\"",
+    "ExecutableType": "other",
+    "run_as_admin": false,
+    "hide_terminal": false,
+    "script_enabled": false,
+    "added_at": 1784124969.7509713
+  },
+  {
+    "Command": "C:\\@delta\\ms1\\test_project\\ollama-chat-app\\server.py",
+    "ExecutableType": "cmd",
+    "added_at": 1781417323.014651,
+    "name": "ollama-chat (8000)",
+    "paths": [
+      "C:\\Windows\\System32\\cmd.exe"
+    ],
+    "ps1_command": "Start-Process -FilePath \"C:\\Windows\\System32\\cmd.exe\" -ArgumentList \"C:\\@delta\\ms1\\test_project\\ollama-chat-app\\server.py\"",
+    "run_as_admin": false,
+    "script_enabled": false,
+    "show_terminal": false,
+    "type": "Command"
+  },
+  {
+    "Command": "C:\\@delta\\ms1\\flask\\5001_share_text\\share_text.py",
+    "ExecutableType": "pythonw",
+    "added_at": 1768273756.591541,
+    "name": "Flask - 5001 - Text",
+    "paths": [
+      "pythonw"
+    ],
+    "type": "Command"
+  },
+  {
+    "name": "Flask - 5002 - Share File",
+    "type": "Command",
+    "paths": [
+      "python.exe"
+    ],
+    "Command": "C:\\@delta\\ms1\\flask\\5002_upload_files\\upload_files.py",
+    "ps1_command": "Start-Process -FilePath \"pythonw.exe\" -ArgumentList \"C:\\@delta\\ms1\\flask\\5002_upload_files\\upload_files.py\"",
+    "ExecutableType": "ahk_v2",
+    "run_as_admin": false,
+    "hide_terminal": true,
+    "script_enabled": false,
+    "added_at": 1784182568.68742
+  },
+  {
+    "name": "Flask - 5003 - Browse Files",
+    "type": "Command",
+    "paths": [
+      "python.exe"
+    ],
+    "Command": "C:\\@delta\\ms1\\flask\\5003_Browse_PC_Files\\Browse_PC_Files.py",
+    "ps1_command": "Start-Process -FilePath \"pythonw.exe\" -ArgumentList \"C:\\@delta\\ms1\\flask\\5003_Browse_PC_Files\\Browse_PC_Files.py\"",
+    "ExecutableType": "ahk_v2",
+    "run_as_admin": false,
+    "hide_terminal": true,
+    "script_enabled": false,
+    "added_at": 1784124586.5457017
+  },
+  {
+    "Command": "C:\\@delta\\ms1\\flask\\5005_GameARR\\GameARR.py",
+    "ExecutableType": "pythonw",
+    "added_at": 1768273756.591541,
+    "name": "Flask - 5005 - GameARR",
+    "paths": [
+      "pythonw"
+    ],
+    "type": "Command"
+  },
+  {
+    "Command": "C:\\@delta\\ms1\\flask\\5006_Run_Commands\\Run_Commands.py",
+    "ExecutableType": "pythonw",
+    "added_at": 1768273756.591541,
+    "name": "Flask - 5006 - Run Commands",
+    "paths": [
+      "pythonw"
+    ],
+    "type": "Command"
+  },
+  {
+    "name": "Flask - 5007 - ControlBy Android",
+    "type": "Command",
+    "paths": [
+      "python"
+    ],
+    "Command": "C:\\@delta\\ms1\\flask\\5007_Controlby_Android\\Android_Control_PC.py",
+    "ps1_command": "Start-Process -FilePath \"python\" -ArgumentList \"C:\\@delta\\ms1\\flask\\5007_Controlby_Android\\Android_Control_PC.py\"",
+    "ExecutableType": "ahk_v2",
+    "run_as_admin": false,
+    "hide_terminal": true,
+    "script_enabled": false,
+    "added_at": 1786859621.5566843
+  },
+  {
+    "Command": "C:\\@delta\\ms1\\flask\\5008_esports_scheduler\\Esports_Match_Schedule.py",
+    "ExecutableType": "pythonw",
+    "added_at": 1768273756.591541,
+    "name": "Flask - 5008 - Valorant Match",
+    "paths": [
+      "pythonw"
+    ],
+    "type": "Command"
+  },
+  {
+    "Command": "C:\\@delta\\ms1\\flask\\5009_MCQ\\app.py",
+    "ExecutableType": "pythonw",
+    "added_at": 1768273756.591541,
+    "name": "Flask - 5009 - MCQ",
+    "paths": [
+      "pythonw"
+    ],
+    "type": "Command"
+  },
+  {
+    "Command": "C:\\@delta\\ms1\\flask\\5010_coc\\Clash_of_Clans.py",
+    "ExecutableType": "pythonw",
+    "added_at": 1768273756.591541,
+    "name": "Flask - 5010 - CoC",
+    "paths": [
+      "pythonw"
+    ],
+    "type": "Command"
+  },
+  {
+    "Command": "C:\\@delta\\ms1\\scripts\\clipboard.py",
+    "added_at": 1768273756.591541,
+    "name": "Clipboard",
+    "paths": [
+      "pythonw"
+    ],
+    "script_enabled": false,
+    "type": "Command"
+  },
+  {
+    "Command": "",
+    "added_at": 1768273756.591541,
+    "name": "Komorebi",
+    "paths": [
+      "C:\\@delta\\ms1\\scripts\\Autohtokey\\Command\\komorebi.ahk"
+    ],
+    "type": "Command"
+  },
+  {
+    "name": "mypygui",
+    "type": "Command",
+    "paths": [
+      "pythonw.exe"
+    ],
+    "Command": "C:\\@delta\\ms1\\testing\\mypygui\\mypygui_qt.py",
+    "ps1_command": "Start-Process -FilePath \"pythonw.exe\" -ArgumentList \"C:\\@delta\\ms1\\testing\\mypygui\\mypygui_qt.py\"",
+    "ExecutableType": "ahk_v2",
+    "run_as_admin": false,
+    "hide_terminal": false,
+    "script_enabled": false,
+    "added_at": 1794043987.2751982
+  },
+  {
+    "Command": "",
+    "added_at": 1768273756.591541,
+    "name": "Open WebUI",
+    "paths": [
+      "C:\\@delta\\ms1\\scripts\\Autohtokey\\Command\\openwebui.ahk"
+    ],
+    "type": "Command"
+  },
+  {
+    "Command": "",
+    "added_at": 1768273756.591541,
+    "name": "Remote Control",
+    "paths": [
+      "C:\\@delta\\ms1\\scripts\\Autohtokey\\Command\\remote_control.ahk"
+    ],
+    "type": "Command"
+  },
+  {
+    "Command": "",
+    "added_at": 1768273756.591541,
+    "name": "Square-Corner",
+    "paths": [
+      "C:\\@delta\\ms1\\scripts\\Autohtokey\\Command\\square_corner.ahk"
+    ],
+    "type": "Command"
+  },
+  {
+    "Command": "",
+    "added_at": 1768273756.591541,
+    "name": "SSHD",
+    "paths": [
+      "C:\\@delta\\ms1\\scripts\\Autohtokey\\Command\\sshd.ahk"
+    ],
+    "type": "Command"
+  },
+  {
+    "Command": "",
+    "added_at": 1768273756.591541,
+    "name": "Sync",
+    "paths": [
+      "C:\\@delta\\ms1\\scripts\\sync.ps1"
+    ],
+    "type": "Command"
+  },
+  {
+    "Command": "",
+    "added_at": 1768273756.591541,
+    "name": "Syncthing",
+    "paths": [
+      "C:\\@delta\\ms1\\scripts\\Autohtokey\\Command\\syncthing.ahk"
+    ],
+    "type": "Command"
+  },
+  {
+    "Command": "",
+    "added_at": 1768273756.591541,
+    "name": "Virtual_Monitor",
+    "paths": [
+      "C:\\@delta\\ms1\\scripts\\Autohtokey\\Command\\virtual_monitor.ahk"
+    ],
+    "type": "Command"
+  },
+  {
+    "Command": "",
+    "added_at": 1768273756.591541,
+    "name": "Disable Defender",
+    "paths": [
+      "C:\\@delta\\ms1\\scripts\\defender\\disable_defender.ps1"
+    ],
+    "script_enabled": false,
+    "type": "Command"
+  },
+  {
+    "Command": "",
+    "added_at": 1768273756.591541,
+    "name": "AMDNoiseSuppression",
+    "paths": [
+      "C:\\WINDOWS\\system32\\AMD\\ANR\\AMDNoiseSuppression.exe"
+    ],
+    "script_enabled": false,
+    "type": "App"
+  },
+  {
+    "Command": "",
+    "added_at": 1768273756.591541,
+    "name": "BijoyBayanno",
+    "paths": [
+      "C:\\Program Files (x86)\\Ananda Computers\\BijoyBayanno\\BijoyBayanno.exe"
+    ],
+    "type": "App"
+  },
+  {
+    "Command": "",
+    "added_at": 1768273756.591541,
+    "name": "Capture2Text",
+    "paths": [
+      "C:\\Users\\nahid\\scoop\\apps\\capture2text\\current\\Capture2Text.exe"
+    ],
+    "type": "App"
+  },
+  {
+    "Command": "",
+    "added_at": 1768273756.591541,
+    "name": "Cloudflare WARP",
+    "paths": [
+      "C:\\Program Files\\Cloudflare\\Cloudflare WARP\\Cloudflare WARP.exe"
+    ],
+    "type": "App"
+  },
+  {
+    "Command": "",
+    "added_at": 1768273756.591541,
+    "name": "DesktopCoral",
+    "paths": [
+      "C:\\Program Files (x86)\\DesktopCoral\\DesktopCoral.exe"
+    ],
+    "type": "App"
+  },
+  {
+    "Command": "",
+    "added_at": 1768273756.591541,
+    "name": "Ditto",
+    "paths": [
+      "C:\\Users\\nahid\\scoop\\apps\\ditto\\current\\Ditto.exe"
+    ],
+    "type": "App"
+  },
+  {
+    "Command": "",
+    "added_at": 1768273756.591541,
+    "name": "Flow.Launcher",
+    "paths": [
+      "C:\\Users\\nahid\\AppData\\Local\\FlowLauncher\\app-1.19.4\\Flow.Launcher.exe"
+    ],
+    "type": "App"
+  },
+  {
+    "Command": "--hidden",
+    "added_at": 1768273756.591541,
+    "name": "Free Download Manager",
+    "paths": [
+      "C:\\Users\\nahid\\AppData\\Local\\Softdeluxe\\Free Download Manager\\fdm.exe"
+    ],
+    "type": "App"
+  },
+  {
+    "Command": "",
+    "added_at": 1768273756.591541,
+    "name": "Ollama",
+    "paths": [
+      "C:\\Users\\nahid\\AppData\\Local\\Programs\\Ollama\\ollama app.exe"
+    ],
+    "type": "App"
+  },
+  {
+    "Command": "",
+    "ExecutableType": "other",
+    "added_at": 1768273756.591541,
+    "name": "Prowlarr",
+    "paths": [
+      "C:/ProgramData/Prowlarr/bin/Prowlarr.exe"
+    ],
+    "type": "App"
+  },
+  {
+    "Command": "\"--profile=\" \"--configuration=\"",
+    "added_at": 1768273756.591541,
+    "name": "qBittorrent",
+    "paths": [
+      "C:\\Program Files\\qBittorrent\\qbittorrent.exe"
+    ],
+    "type": "App"
+  },
+  {
+    "Command": "",
+    "added_at": 1768273756.591541,
+    "name": "Radarr",
+    "paths": [
+      "C:\\ProgramData\\Radarr\\bin\\Radarr.exe"
+    ],
+    "type": "App"
+  },
+  {
+    "Command": "",
+    "added_at": 1768273756.591541,
+    "name": "RssGuard",
+    "paths": [
+      "C:\\Users\\nahid\\scoop\\apps\\rssguard\\current\\rssguard.exe"
+    ],
+    "type": "App"
+  },
+  {
+    "Command": "",
+    "added_at": 1768273756.591541,
+    "name": "Sonarr",
+    "paths": [
+      "C:\\ProgramData\\Sonarr\\bin\\Sonarr.exe"
+    ],
+    "type": "App"
+  },
+  {
+    "Command": "",
+    "added_at": 1768273756.591541,
+    "name": "Text-Grab",
+    "paths": [
+      "C:\\Users\\nahid\\scoop\\apps\\text-grab\\current\\Text-Grab.exe"
+    ],
+    "type": "App"
+  },
+  {
+    "Command": "--no-startup-window /prefetch:5",
+    "added_at": 1768273756.591541,
+    "name": "GoogleChromeAutoLaunch_2ABF856BE97FD219EC4C9BF1EB18E55A",
+    "paths": [
+      "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe"
+    ],
+    "type": "App"
+  },
+  {
+    "Command": "--no-startup-window --win-session-start",
+    "added_at": 1768273756.591541,
+    "name": "MicrosoftEdgeAutoLaunch_A85A975CFCA9AFD77D01E7227175D0CA",
+    "paths": [
+      "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe"
+    ],
+    "type": "App"
+  },
+  {
+    "Command": "C:\\@delta\\ms1\\flask\\5000_myhome\\app.py",
+    "ExecutableType": "pythonw",
+    "added_at": 1768273756.591541,
+    "name": "Flask - 5000 - myhome",
+    "paths": [
+      "pythonw"
+    ],
+    "type": "Command"
+  },
+  {
+    "Command": "",
+    "ExecutableType": "other",
+    "added_at": 1768273756.591541,
+    "name": "KeyWiz",
+    "paths": [
+      "C:\\Users\\nahid\\scoop\\apps\\keyviz\\current\\keyviz.exe"
+    ],
+    "type": "App"
+  },
+  {
+    "name": "Flask - 5011 - TV Show",
+    "type": "Command",
+    "paths": [
+      "python.exe"
+    ],
+    "Command": "C:\\@delta\\ms1\\flask\\5011_tv_show\\app.py",
+    "ps1_command": "Start-Process -FilePath \"pythonw.exe\" -ArgumentList \"C:\\@delta\\ms1\\flask\\5011_tv_show\\app.py\"",
+    "ExecutableType": "ahk_v2",
+    "run_as_admin": false,
+    "hide_terminal": true,
+    "script_enabled": false,
+    "added_at": 1784204330.5752656
+  },
+  {
+    "Command": "C:\\@delta\\ms1\\flask\\5015_job\\job_tracker\\app.py",
+    "ExecutableType": "pythonw",
+    "added_at": 1768273756.591541,
+    "name": "Flask - 5015 - JOB",
+    "paths": [
+      "pythonw"
+    ],
+    "type": "Command"
+  },
+  {
+    "name": "Flask - 5013 - Movies",
+    "type": "Command",
+    "paths": [
+      "python.exe"
+    ],
+    "Command": "C:\\@delta\\ms1\\flask\\5013_movie_tracker\\app.py",
+    "ps1_command": "Start-Process -FilePath \"pythonw.exe\" -ArgumentList \"C:\\@delta\\ms1\\flask\\5013_movie_tracker\\app.py\"",
+    "ExecutableType": "ahk_v2",
+    "run_as_admin": false,
+    "hide_terminal": true,
+    "script_enabled": false,
+    "added_at": 1784124586.5457053
+  },
+  {
+    "Command": "",
+    "ExecutableType": "other",
+    "added_at": 1768273756.591541,
+    "name": "Huntarr",
+    "paths": [
+      "C:\\Program Files\\Huntarr\\Huntarr.exe"
+    ],
+    "type": "App"
+  },
+  {
+    "name": "Flask - 5016 - Sync W Android",
+    "type": "Command",
+    "paths": [
+      "pythonw"
+    ],
+    "Command": "C:\\@delta\\ms1\\flask\\5016_Sync_w_android\\sync_server.py",
+    "ps1_command": "Start-Process -FilePath \"pythonw\" -ArgumentList \"C:\\@delta\\ms1\\flask\\5016_Sync_w_android\\sync_server.py\"",
+    "ExecutableType": "ahk_v2",
+    "run_as_admin": false,
+    "hide_terminal": false,
+    "script_enabled": false,
+    "added_at": 1784170289.994019
+  },
+  {
+    "Command": "C:\\@delta\\ms1\\flask\\5012_share_images\\share_images.py",
+    "ExecutableType": "pythonw",
+    "added_at": 1768273756.591541,
+    "name": "Flask - 5012 - Gallery",
+    "paths": [
+      "pythonw"
+    ],
+    "type": "Command"
+  },
+  {
+    "Command": "",
+    "ExecutableType": "other",
+    "added_at": 1768273756.591541,
+    "name": "KDE Connect",
+    "paths": [
+      "C:\\Program Files\\KDE Connect\\bin\\kdeconnect-indicator.exe"
+    ],
+    "type": "App"
+  },
+  {
+    "name": "Tailscale",
+    "type": "App",
+    "paths": [
+      "C:\\Users\\nahid\\scoop\\apps\\tailscale\\current\\tailscale-ipn.exe"
+    ],
+    "Command": "",
+    "ps1_command": "Start-Process -FilePath \"C:\\Users\\nahid\\scoop\\apps\\tailscale\\current\\tailscale-ipn.exe\"",
+    "ExecutableType": "other",
+    "run_as_admin": false,
+    "hide_terminal": false,
+    "script_enabled": false,
+    "added_at": 1784687685.6057143
+  },
+  {
+    "Command": "",
+    "ExecutableType": "other",
+    "added_at": 1768273756.591541,
+    "name": "Jackett",
+    "paths": [
+      "C:\\ProgramData\\Jackett\\JackettTray.exe"
+    ],
+    "type": "App"
+  },
+  {
+    "Command": "C:\\@delta\\ms1\\flask\\4999_startup\\app.py",
+    "ExecutableType": "pythonw",
+    "added_at": 1768273756.591541,
+    "name": "Flask - 4999 - Startup Setup",
+    "paths": [
+      "pythonw"
+    ],
+    "type": "Command"
+  },
+  {
+    "Command": "C:\\@delta\\ms1\\flask\\4998_Applist\\applist_app.py",
+    "ExecutableType": "pythonw",
+    "added_at": 1768273756.591541,
+    "name": "Flask - 4998 - Applist",
+    "paths": [
+      "pythonw"
+    ],
+    "type": "Command"
+  },
+  {
+    "Command": "C:\\@delta\\ms1\\flask\\5555_terminal\\myterminal.py",
+    "ExecutableType": "pythonw",
+    "added_at": 1768273756.591541,
+    "name": "Flask - 5555 - Terminal",
+    "paths": [
+      "pythonw"
+    ],
+    "type": "Command"
+  },
+  {
+    "Command": "/autorun",
+    "ExecutableType": "other",
+    "added_at": 1768273756.591541,
+    "name": "QuickLook",
+    "paths": [
+      "C:\\Users\\nahid\\AppData\\Local\\Programs\\QuickLook\\QuickLook.exe"
+    ],
+    "type": "App"
+  },
+  {
+    "Command": "as-cmd --bind=192.168.0.101",
+    "ExecutableType": "cmd",
+    "added_at": 1768273756.591541,
+    "name": "Audio Share (cmd)",
+    "paths": [
+      "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe"
+    ],
+    "script_enabled": false,
+    "type": "Command"
+  },
+  {
+    "Command": "",
+    "ExecutableType": "other",
+    "added_at": 1768273756.591541,
+    "name": "Audio Share (app)",
+    "paths": [
+      "C:\\@delta\\msBackups\\AudioShareServer.exe"
+    ],
+    "type": "App"
+  },
+  {
+    "Command": "C:\\@delta\\ms1\\flask\\5017_audio_stream\\app.py",
+    "ExecutableType": "pythonw",
+    "added_at": 1768273756.591541,
+    "name": "Flask - 5017 - Audio Stream",
+    "paths": [
+      "pythonw"
+    ],
+    "type": "Command"
+  },
+  {
+    "Command": "",
+    "ExecutableType": "other",
+    "added_at": 1768273756.591541,
+    "name": "RustDesk",
+    "paths": [
+      "C:\\Users\\nahid\\scoop\\apps\\rustdesk\\current\\RustDesk.exe"
+    ],
+    "type": "App"
+  },
+  {
+    "Command": "--tray",
+    "ExecutableType": "other",
+    "added_at": 1768273756.591541,
+    "name": "RustDesk Tray",
+    "paths": [
+      "C:\\Program Files\\RustDesk\\rustdesk.exe"
+    ],
+    "type": "App"
+  },
+  {
+    "Command": "",
+    "ExecutableType": "other",
+    "added_at": 1768273756.591541,
+    "name": "ngnix",
+    "paths": [
+      "C:\\@delta\\msBackups\\@nginx\\nginx.exe"
+    ],
+    "type": "App"
+  },
+  {
+    "name": "Flask - 5018 - Excelly",
+    "type": "Command",
+    "paths": [
+      "pythonw.exe"
+    ],
+    "Command": "C:\\@delta\\ms1\\flask\\5018_cell\\app.py",
+    "ps1_command": "Start-Process -FilePath \"pythonw.exe\" -ArgumentList \"C:\\@delta\\ms1\\flask\\5018_cell\\app.py\"",
+    "ExecutableType": "ahk_v2",
+    "run_as_admin": false,
+    "hide_terminal": true,
+    "script_enabled": false,
+    "added_at": 1784168118.3995082
+  },
+  {
+    "Command": "C:\\@delta\\ms1\\scripts\\Autohtokey\\Command\\n8n.ahk",
+    "ExecutableType": "ahk_v2",
+    "added_at": 1768850037.376232,
+    "name": "n8n",
+    "paths": [
+      "C:\\Program Files\\AutoHotkey\\v2\\AutoHotkey.exe"
+    ],
+    "ps1_command": "Start-Process -FilePath \"C:\\Program Files\\AutoHotkey\\v2\\AutoHotkey.exe\" -ArgumentList \"C:\\@delta\\ms1\\scripts\\Autohtokey\\Command\\n8n.ahk\"",
+    "script_enabled": false,
+    "type": "Command"
+  },
+  {
+    "Command": "C:\\@delta\\ms1\\web_host.py",
+    "ExecutableType": "pythonw",
+    "added_at": 1768273756.591541,
+    "name": "web host",
+    "paths": [
+      "pythonw"
+    ],
+    "type": "Command"
+  },
+  {
+    "Command": "C:\\@delta\\ms1\\flask\\5004 paint\\app.py",
+    "ExecutableType": "pythonw",
+    "added_at": 1768273756.591541,
+    "name": "Flask - 5004 - Paint",
+    "paths": [
+      "pythonw"
+    ],
+    "type": "Command"
+  },
+  {
+    "Command": "",
+    "ExecutableType": "other",
+    "added_at": 1768273756.591541,
+    "name": "ShareX",
+    "paths": [
+      "C:\\Users\\nahid\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Startup\\ShareX.lnk"
+    ],
+    "type": "App"
+  },
+  {
+    "Command": "--daemon",
+    "ExecutableType": "other",
+    "added_at": 1774754711.519753,
+    "name": "WingetUI / UNIGET",
+    "paths": [
+      "C:\\Users\\nahid\\AppData\\Local\\Programs\\UniGetUI\\UniGetUI.exe"
+    ],
+    "ps1_command": "Start-Process -FilePath \"C:\\Users\\nahid\\AppData\\Local\\Programs\\UniGetUI\\UniGetUI.exe\" -ArgumentList \"--daemon\"",
+    "script_enabled": false,
+    "type": "App"
+  },
+  {
+    "Command": "",
+    "ExecutableType": "other",
+    "added_at": 1768273756.591541,
+    "name": "YASB",
+    "paths": [
+      "C:\\Program Files\\YASB\\yasb.exe"
+    ],
+    "ps1_command": "Start-Process -FilePath \"C:\\Program Files\\YASB\\yasb.exe\"",
+    "type": "App"
+  },
+  {
+    "Command": "",
+    "ExecutableType": "other",
+    "added_at": 1768273756.591541,
+    "name": "Podman Desktop",
+    "paths": [
+      "C:\\Users\\nahid\\AppData\\Local\\Programs\\Podman Desktop\\Podman Desktop.exe"
+    ],
+    "ps1_command": "Start-Process -FilePath \"C:\\Users\\nahid\\AppData\\Local\\Programs\\Podman Desktop\\Podman Desktop.exe\"",
+    "type": "App"
+  },
+  {
+    "Command": "-controlservice -slave",
+    "ExecutableType": "other",
+    "added_at": 1768273756.591541,
+    "name": "tvncontrol",
+    "paths": [
+      "C:\\Program Files\\TightVNC\\tvnserver.exe"
+    ],
+    "ps1_command": "Start-Process -FilePath \"C:\\Program Files\\TightVNC\\tvnserver.exe\" -ArgumentList \"-controlservice -slave\"",
+    "type": "App"
+  },
+  {
+    "Command": "",
+    "ExecutableType": "other",
+    "added_at": 1768273756.591541,
+    "name": "Autorun for nahid",
+    "origin": "TaskScheduler",
+    "original_name": "Autorun for nahid",
+    "paths": [
+      "C:\\Program Files\\PowerToys\\PowerToys.exe"
+    ],
+    "ps1_command": "Start-Process -FilePath \"C:\\Program Files\\PowerToys\\PowerToys.exe\"",
+    "type": "App"
+  },
+  {
+    "Command": "--startup",
+    "ExecutableType": "other",
+    "added_at": 1768794897.4872663,
+    "name": "Claude",
+    "paths": [
+      "C:\\Users\\nahid\\AppData\\Local\\AnthropicClaude\\claude.exe"
+    ],
+    "ps1_command": "Start-Process -FilePath \"C:\\Users\\nahid\\AppData\\Local\\AnthropicClaude\\claude.exe\" -ArgumentList \"--startup\"",
+    "type": "App"
+  },
+  {
+    "Command": "C:\\@delta\\ms1\\tools\\chrome_ext_manager\\extension_manager.py",
+    "ExecutableType": "pythonw",
+    "added_at": 1769513702.432895,
+    "name": "Chrome Extension Manager Listener",
+    "paths": [
+      "pythonw"
+    ],
+    "ps1_command": "Start-Process -FilePath \"pythonw\" -ArgumentList \"C:\\@delta\\ms1\\test_project\\my-first-extension\\@chrome_ext_manager\\extension_manager.py\"",
+    "script_enabled": false,
+    "type": "Command"
+  },
+  {
+    "Command": "C:\\@delta\\ms1\\@Status-Bar\\RCLONE\\Rclone-Status.py",
+    "ExecutableType": "pythonw",
+    "added_at": 1771037792.422986,
+    "name": "RCLONE SYNC",
+    "paths": [
+      "pythonw"
+    ],
+    "ps1_command": "Start-Process -FilePath \"pythonw\" -ArgumentList \"C:\\@delta\\ms1\\@Status-Bar\\RCLONE\\Rclone-Status.py\"",
+    "script_enabled": false,
+    "type": "Command"
+  },
+  {
+    "name": "Komorebi Tray Status",
+    "type": "Command",
+    "paths": [
+      "python.exe"
+    ],
+    "Command": "C:\\@delta\\ms1\\tools\\komorebi_tray.py",
+    "ps1_command": "Start-Process -FilePath \"pythonw\" -ArgumentList \"C:\\@delta\\ms1\\tools\\komorebi_tray.py\"",
+    "ExecutableType": "ahk_v2",
+    "run_as_admin": false,
+    "hide_terminal": true,
+    "script_enabled": false,
+    "added_at": 1784134351.243188
+  },
+  {
+    "Command": "C:\\@delta\\msBackups\\bazarr\\bazarr.py",
+    "ExecutableType": "pythonw",
+    "added_at": 1773294824.1902173,
+    "name": "Bazarr",
+    "paths": [
+      "pythonw"
+    ],
+    "ps1_command": "Start-Process -FilePath \"pythonw\" -ArgumentList \"C:\\@delta\\msBackups\\bazarr\\bazarr.py\"",
+    "script_enabled": false,
+    "type": "Command"
+  },
+  {
+    "name": "CPU FAN Check",
+    "type": "Command",
+    "paths": [
+      "python"
+    ],
+    "Command": "C:\\@delta\\ms1\\tools\\CPU.py",
+    "ps1_command": "Start-Process -FilePath \"pythonw\" -ArgumentList \"C:\\@delta\\ms1\\tools\\CPU.py\"",
+    "ExecutableType": "ahk_v2",
+    "run_as_admin": false,
+    "hide_terminal": true,
+    "script_enabled": false,
+    "added_at": 1784125235.1975982
+  },
+  {
+    "name": "NETWORK-SPEED",
+    "type": "Command",
+    "paths": [
+      "python"
+    ],
+    "Command": "C:\\@delta\\ms1\\tools\\net_speed_hooker\\net_speed_monitor_wd.py",
+    "ps1_command": "Start-Process -FilePath \"pythonw\" -ArgumentList \"C:\\@delta\\ms1\\tools\\net_speed_hooker\\net_speed_monitor_wd.py\"",
+    "ExecutableType": "ahk_v2",
+    "run_as_admin": true,
+    "hide_terminal": true,
+    "script_enabled": false,
+    "added_at": 1784513971.0182576
+  },
+  {
+    "Command": "-hide",
+    "ExecutableType": "other",
+    "added_at": 1775278696.850471,
+    "name": "GlassWire",
+    "paths": [
+      "C:\\Program Files (x86)\\GlassWire\\glasswire.exe"
+    ],
+    "ps1_command": "Start-Process -FilePath \"C:\\Program Files (x86)\\GlassWire\\glasswire.exe\" -ArgumentList \"-hide\"",
+    "type": "App"
+  },
+  {
+    "Command": "--start_hidden",
+    "ExecutableType": "other",
+    "added_at": 1776025550.552114,
+    "name": "Google",
+    "paths": [
+      "C:\\Users\\nahid\\AppData\\Local\\Google\\Google\\latest\\google.exe"
+    ],
+    "ps1_command": "Start-Process -FilePath \"C:\\Users\\nahid\\AppData\\Local\\Google\\Google\\latest\\google.exe\" -ArgumentList \"--start_hidden\"",
+    "type": "App"
+  },
+  {
+    "Command": "\"C:\\Users\\nahid\\scoop\\persist\\nodejs-lts\\bin\\node_modules\\pm2-windows-startup\\invisible.vbs\" \"C:\\Users\\nahid\\scoop\\persist\\nodejs-lts\\bin\\node_modules\\pm2-windows-startup\\pm2_resurrect.cmd\"",
+    "ExecutableType": "other",
+    "added_at": 1777271065.4152653,
+    "name": "PM2",
+    "paths": [
+      "wscript.exe"
+    ],
+    "ps1_command": "Start-Process -FilePath \"wscript.exe\" -ArgumentList \"\"C:\\Users\\nahid\\scoop\\persist\\nodejs-lts\\bin\\node_modules\\pm2-windows-startup\\invisible.vbs\" \"C:\\Users\\nahid\\scoop\\persist\\nodejs-lts\\bin\\node_modules\\pm2-windows-startup\\pm2_resurrect.cmd\"\"",
+    "type": "App"
+  },
+  {
+    "Command": "--daemon",
+    "ExecutableType": "other",
+    "added_at": 1777271065.4152653,
+    "name": "WingetUI",
+    "paths": [
+      "C:\\Users\\nahid\\AppData\\Local\\Programs\\UniGetUI\\UniGetUI.exe"
+    ],
+    "ps1_command": "Start-Process -FilePath \"C:\\Users\\nahid\\AppData\\Local\\Programs\\UniGetUI\\UniGetUI.exe\" -ArgumentList \"--daemon\"",
+    "type": "App"
+  },
+  {
+    "Command": "--wake",
+    "ExecutableType": "other",
+    "added_at": 1777271065.4152653,
+    "name": "GoogleUpdaterTaskUser148.0.7730.0",
+    "paths": [
+      "C:\\Users\\nahid\\AppData\\Local\\Google\\GoogleUpdater\\148.0.7730.0\\updater.exe"
+    ],
+    "ps1_command": "Start-Process -FilePath \"C:\\Users\\nahid\\AppData\\Local\\Google\\GoogleUpdater\\148.0.7730.0\\updater.exe\" -ArgumentList \"--wake\"",
+    "type": "App"
+  },
+  {
+    "Command": "--msedgewebview --delete-old-versions --system-level --verbose-logging --on-logon",
+    "ExecutableType": "other",
+    "added_at": 1777271065.4152653,
+    "name": "msedge_cleanup_{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}",
+    "paths": [
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\147.0.3912.86\\Installer\\setup.exe"
+    ],
+    "ps1_command": "Start-Process -FilePath \"C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\147.0.3912.86\\Installer\\setup.exe\" -ArgumentList \"--msedgewebview --delete-old-versions --system-level --verbose-logging --on-logon\"",
+    "type": "App"
+  },
+  {
+    "Command": "C:\\@delta\\ms1\\flask\\5555_terminal\\xxxx\\start_terminal.ahk",
+    "ExecutableType": "ahk_v2",
+    "added_at": 1777489302.8413854,
+    "name": "5556 xTerm nodejs Terminal",
+    "paths": [
+      "C:\\Program Files\\AutoHotkey\\v2\\AutoHotkey.exe"
+    ],
+    "ps1_command": "Start-Process -FilePath \"pythonw\" -ArgumentList \"C:\\@delta\\ms1\\flask\\5555_terminal\\xxxx\\start_terminal.bat\"",
+    "run_as_admin": false,
+    "script_enabled": false,
+    "type": "Command"
+  },
+  {
+    "name": "File Explorer Folder Tab Merger",
+    "type": "Command",
+    "paths": [
+      "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe"
+    ],
+    "Command": "C:\\@delta\\ms1\\tools\\new_folder_tab\\csharp\\start_explorer_tabs.bat",
+    "ps1_command": "Start-Process -FilePath \"C:\\Windows\\System32\\cmd.exe\" -ArgumentList \"C:\\@delta\\ms1\\tools\\new_folder_tab\\csharp\\start_explorer_tabs.bat\"",
+    "ExecutableType": "other",
+    "run_as_admin": false,
+    "hide_terminal": false,
+    "script_enabled": false,
+    "added_at": 1784230244.5017378
+  },
+  {
+    "Command": "",
+    "ExecutableType": "other",
+    "added_at": 1778172600.1377234,
+    "name": "Explorer_Dialog_Path_Selector",
+    "paths": [
+      "C:\\@delta\\msBackups\\ExplorerDialogPathSelector_1.8.1.exe"
+    ],
+    "ps1_command": "Start-Process -FilePath \"C:\\@delta\\msBackups\\ExplorerDialogPathSelector_1.8.1.exe\"",
+    "run_as_admin": false,
+    "script_enabled": false,
+    "type": "App"
+  },
+  {
+    "Command": "",
+    "ExecutableType": "other",
+    "added_at": 1781422267.8854516,
+    "name": "IDMan",
+    "paths": [
+      "C:\\Program Files (x86)\\Internet Download Manager\\IDMan.exe"
+    ],
+    "ps1_command": "Start-Process -FilePath \"C:\\Program Files (x86)\\Internet Download Manager\\IDMan.exe /onboot\"",
+    "run_as_admin": false,
+    "script_enabled": false,
+    "show_terminal": false,
+    "type": "Command"
+  },
+  {
+    "name": "AI Task Complete Notification",
+    "type": "Command",
+    "paths": [
+      "python"
+    ],
+    "Command": "C:\\@delta\\ms1\\asset\\Prompting\\notify_daemon.py",
+    "ps1_command": "Start-Process -FilePath \"python\" -ArgumentList \"C:\\@delta\\ms1\\asset\\gemini\\notification_daemon.py\"",
+    "ExecutableType": "ahk_v2",
+    "run_as_admin": false,
+    "hide_terminal": true,
+    "script_enabled": false,
+    "added_at": 1792208749.511553
+  },
+  {
+    "name": "RobloxPlayerBeta",
+    "paths": [
+      "C:\\Users\\nahid\\AppData\\Local\\Roblox\\Versions\\version-ddf02245bdbb428c\\RobloxPlayerBeta.exe"
+    ],
+    "Command": "--launch-to-tray",
+    "type": "App",
+    "added_at": 1784230866.7609577
+  },
+  {
+    "name": "Flask - 5577 - Terminal-TUI",
+    "type": "Command",
+    "paths": [
+      "C:\\Users\\nahid\\delta\\ms1\\Terminal_TUI\\app.py"
+    ],
+    "Command": "",
+    "ps1_command": "Start-Process -FilePath \"C:\\Users\\nahid\\delta\\ms1\\Terminal_TUI\\app.py\"",
+    "ExecutableType": "ahk_v2",
+    "run_as_admin": false,
+    "hide_terminal": true,
+    "script_enabled": false,
+    "added_at": 1784688152.8692079
+  },
+  {
+    "name": "Cleanuparr",
+    "type": "Command",
+    "paths": [
+      "C:\\Program Files\\Cleanuparr\\Cleanuparr.exe"
+    ],
+    "Command": "",
+    "ps1_command": "Start-Process -FilePath \"C:\\Program Files\\Cleanuparr\\Cleanuparr.exe\"",
+    "ExecutableType": "other",
+    "run_as_admin": false,
+    "hide_terminal": false,
+    "script_enabled": false,
+    "added_at": 1791095066.1299007
+  },
+  {
+    "name": "netbird",
+    "paths": [
+      "C:\\Program Files\\Netbird\\netbird-ui.exe"
+    ],
+    "Command": "",
+    "type": "App",
+    "added_at": 1792208754.1700678,
+    "registry_hive": "HKCU",
+    "registry_key_path": "Software\\Microsoft\\Windows\\CurrentVersion\\Run"
+  },
+  {
+    "name": "ggproxy",
+    "type": "Command",
+    "paths": [
+      "python.exe"
+    ],
+    "Command": "C:\\Users\\nahid\\delta\\ms1\\Gemini_CLI\\gemini_cli.py --proxy --proxy-port 8765 --proxy-key pi-local-secret --password 182358",
+    "ps1_command": "Start-Process python.exe -ArgumentList 'C:\\Users\\nahid\\delta\\ms1\\Gemini_CLI\\gemini_cli.py --proxy --proxy-port 8765 --proxy-key pi-local-secret --password 182358' -NoNewWindow",
+    "ExecutableType": "ahk_v2",
+    "run_as_admin": false,
+    "hide_terminal": true,
+    "script_enabled": false,
+    "added_at": 1792934191.936769
+  },
+  {
+    "name": "Microsoft Defender",
+    "type": "App",
+    "paths": [
+      "explorer.exe"
+    ],
+    "Command": "windowsdefender:",
+    "ps1_command": "Start-Process explorer.exe -ArgumentList 'windowsdefender:'",
+    "ExecutableType": "ahk_v2",
+    "run_as_admin": false,
+    "hide_terminal": false,
+    "script_enabled": false,
+    "added_at": 1792934220.167357
+  },
+  {
+    "name": "RSS",
+    "type": "App",
+    "paths": [
+      "pythonw"
+    ],
+    "Command": "C:\\Users\\nahid\\delta\\ms1\\rss\\main.py",
+    "ps1_command": "Start-Process -FilePath \"pythonw\" -ArgumentList \"C:\\Users\\nahid\\delta\\ms1\\rss\\main.py\" -WindowStyle Hidden",
+    "ExecutableType": "ahk_v2",
+    "run_as_admin": false,
+    "hide_terminal": false,
+    "script_enabled": false
+  },
+  {
+    "name": "T3Code",
+    "type": "App",
+    "paths": [
+      "t3"
+    ],
+    "Command": "",
+    "ps1_command": "Start-Process -FilePath \"t3\"",
+    "ExecutableType": "ahk_v2",
+    "run_as_admin": false,
+    "hide_terminal": true,
+    "script_enabled": false,
+    "added_at": 1793203377.7672734
+  }
 ]
