@@ -11,7 +11,7 @@ The `server.js` now logs:
 
 ### 2. Added Usage Recording Log to gemini_cli.py
 Every time `record_model_usage()` is called, it writes to:
-`C:\@delta\ms1\tools\Gemini_CLI\usage_debug.log`
+`C:\Users\nahid\delta\ms1\Gemini_CLI\usage_debug.log`
 
 Format: `<timestamp> | Model: <model> | Count: <count> | From: CLI`
 
@@ -43,7 +43,7 @@ cd C:\@delta\ms1\testing\mypygui\gemini-live-app\release\win-unpacked
 #### Console Output (if running from terminal):
 Look for lines like:
 ```
-[CLI DEBUG] Spawning: python C:/@delta/ms1/tools/Gemini_CLI/gemini_cli.py ...
+[CLI DEBUG] Spawning: python C:/Users/nahid/delta/ms1/Gemini_CLI/gemini_cli.py ...
 [CLI DEBUG] Model: gemini-3.5-flash-lite, Conversation: explain Python...
 [CLI DEBUG] Exit code: 0
 [CLI DEBUG] STDOUT (XXX chars): ...
@@ -51,14 +51,14 @@ Look for lines like:
 
 #### Usage Debug Log:
 ```powershell
-Get-Content C:\@delta\ms1\tools\Gemini_CLI\usage_debug.log -Tail 5
+Get-Content C:\Users\nahid\delta\ms1\Gemini_CLI\usage_debug.log -Tail 5
 ```
 
 Should show new entries with timestamps matching your queries.
 
 #### Model Prefs (Usage Counts):
 ```powershell
-(Get-Content C:\@delta\ms1\tools\Gemini_CLI\model_prefs.json | ConvertFrom-Json).model_usage_counts.'gemini-3.5-flash-lite'
+(Get-Content C:\Users\nahid\delta\ms1\Gemini_CLI\model_prefs.json | ConvertFrom-Json).model_usage_counts.'gemini-3.5-flash-lite'
 ```
 
 Should increment after each CLI query.
@@ -91,19 +91,19 @@ Run this manually to verify tracking works:
 
 ```powershell
 # Check current count
-$before = (Get-Content C:\@delta\ms1\tools\Gemini_CLI\model_prefs.json | ConvertFrom-Json).model_usage_counts.'gemini-3.5-flash-lite'
+$before = (Get-Content C:\Users\nahid\delta\ms1\Gemini_CLI\model_prefs.json | ConvertFrom-Json).model_usage_counts.'gemini-3.5-flash-lite'
 Write-Output "Before: $before"
 
 # Run CLI
-python C:\@delta\ms1\tools\Gemini_CLI\gemini_cli.py -p "test" --password 182358 --model gemini-3.5-flash-lite --no-notify --no-memory --raw-output
+python C:\Users\nahid\delta\ms1\Gemini_CLI\gemini_cli.py -p "test" --password 182358 --model gemini-3.5-flash-lite --no-notify --no-memory --raw-output
 
 # Check after
-$after = (Get-Content C:\@delta\ms1\tools\Gemini_CLI\model_prefs.json | ConvertFrom-Json).model_usage_counts.'gemini-3.5-flash-lite'
+$after = (Get-Content C:\Users\nahid\delta\ms1\Gemini_CLI\model_prefs.json | ConvertFrom-Json).model_usage_counts.'gemini-3.5-flash-lite'
 Write-Output "After: $after"
 Write-Output "Increased by: $($after - $before)"
 
 # Check log
-Get-Content C:\@delta\ms1\tools\Gemini_CLI\usage_debug.log -Tail 1
+Get-Content C:\Users\nahid\delta\ms1\Gemini_CLI\usage_debug.log -Tail 1
 ```
 
 Expected output:

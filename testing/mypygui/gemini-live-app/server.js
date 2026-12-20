@@ -9,7 +9,7 @@ import os from 'node:os';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const cfgPath = process.env.GEMINI_LIVE_CONFIG_PATH || path.resolve(process.cwd(), '..', 'gemini_live_config.json');
-const cliModelsPath = process.env.GEMINI_CLI_MODELS_PATH || 'C:/@delta/ms1/tools/Gemini_CLI/pi/models.json';
+const cliModelsPath = process.env.GEMINI_CLI_MODELS_PATH || 'C:/Users/nahid/delta/ms1/Gemini_CLI/pi/models.json';
 const server = http.createServer((req, res) => {
   if (req.url === '/health') {
     res.writeHead(200, { 'Content-Type': 'application/json' });
@@ -104,7 +104,7 @@ wss.on('connection', async (client, request) => {
             return;
           }
           if (!cfg.cli_api_password) throw new Error('Gemini CLI account password is missing from local settings.');
-          const script = process.env.GEMINI_CLI_SCRIPT || 'C:/@delta/ms1/tools/Gemini_CLI/gemini_cli.py';
+          const script = process.env.GEMINI_CLI_SCRIPT || 'C:/Users/nahid/delta/ms1/Gemini_CLI/gemini_cli.py';
           send({ type: 'toolStatus', status: 'running', name: 'Starting Gemini CLI…' });
           const sessionPath = path.join(process.env.APPDATA || os.homedir(), 'Gemini Live', 'cli-session.json');
           fs.mkdirSync(path.dirname(sessionPath), { recursive: true });

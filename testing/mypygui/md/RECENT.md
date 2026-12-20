@@ -28,7 +28,7 @@
 ## [2026-12-19] CLI continuity, tools, controls, and Live model selection
 **What We Accomplished:** Added full CLI tool-loop execution from CLI mode, persistent CLI transcript continuation, separate Text/CLI/Live model selectors, project-folder selection, CLI notification and memory flags, visible CLI activity/errors, app-managed system-status/time tools, raw Markdown responses, mode persistence, and three microphone modes. Added UTF-8 output for Unicode CLI responses.
 
-**Files Modified:** `gemini-live-app/src/`, `server.js`, `electron/main.cjs`, `electron/preload.cjs`, local ignored config, and `C:\@delta\ms1\tools\Gemini_CLI\gemini_cli.py`.
+**Files Modified:** `gemini-live-app/src/`, `server.js`, `electron/main.cjs`, `electron/preload.cjs`, local ignored config, and `C:\Users\nahid\delta\ms1\Gemini_CLI\gemini_cli.py`.
 
 **Build:** `npm run build:app` from `gemini-live-app/`; successful builds output `release/win-unpacked/`.
 
@@ -54,8 +54,8 @@
 **Build:** Rebuilt successfully with `npm run build:app` to `release/win-unpacked/Gemini Live.exe`.
 
 ## [2026-12-19] Gemini CLI proxy usage tracking & integrations doc
-**What We Accomplished:** Added thread-safe, atomic `record_proxy_model_usage()` inside `GeminiFailoverRouter` (`generate()` and `open_stream()`) so Pi AI agent requests via `--proxy` increment `model_usage_counts` in `model_prefs.json` alongside Gemini Live CLI mode. Documented how Gemini Live and Pi connect to `Gemini_CLI` and the impact of moving project folders in `C:\@delta\ms1\tools\Gemini_CLI\INTEGRATIONS.md`.
+**What We Accomplished:** Added thread-safe, atomic `record_proxy_model_usage()` inside `GeminiFailoverRouter` (`generate()` and `open_stream()`) so Pi AI agent requests via `--proxy` increment `model_usage_counts` in `model_prefs.json` alongside Gemini Live CLI mode. Documented how Gemini Live and Pi connect to `Gemini_CLI` and the impact of moving project folders in `C:\Users\nahid\delta\ms1\Gemini_CLI\INTEGRATIONS.md`.
 
-**Files Modified:** `C:\@delta\ms1\tools\Gemini_CLI\gemini_cli.py`, `C:\@delta\ms1\tools\Gemini_CLI\INTEGRATIONS.md`, `C:\@delta\ms1\tools\Gemini_CLI\recent.md`, `C:\@delta\ms1\tools\Gemini_CLI\DOCUMENTATION_INDEX.md`, `md/RECENT.md`.
+**Files Modified:** `C:\Users\nahid\delta\ms1\Gemini_CLI\gemini_cli.py`, `C:\Users\nahid\delta\ms1\Gemini_CLI\INTEGRATIONS.md`, `C:\Users\nahid\delta\ms1\Gemini_CLI\recent.md`, `C:\Users\nahid\delta\ms1\Gemini_CLI\DOCUMENTATION_INDEX.md`, `md/RECENT.md`.
 
 **Notes:** Restart any running `gemini_cli.py --proxy` process to pick up proxy usage tracking. No `Gemini Live.exe` rebuild required.

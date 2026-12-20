@@ -92,7 +92,7 @@ Document that only CLI mode tracks usage and use CLI mode for work that needs tr
 1. Add a usage tracking function in `server.js`:
 ```javascript
 function recordModelUsage(model, amount = 1) {
-  const modelPrefsPath = 'C:/@delta/ms1/tools/Gemini_CLI/model_prefs.json';
+  const modelPrefsPath = 'C:/Users/nahid/delta/ms1/Gemini_CLI/model_prefs.json';
   // Read current prefs
   // Increment model_usage_counts[model]
   // Write back atomically
@@ -127,6 +127,6 @@ send({ type: 'textReply', text: result.text || '' });
 
 ## Related Files
 - `C:\@delta\ms1\testing\mypygui\gemini-live-app\server.js` - Main server with Voice/Text/CLI handling
-- `C:\@delta\ms1\tools\Gemini_CLI\gemini_cli.py` - CLI with `record_model_usage()` function
-- `C:\@delta\ms1\tools\Gemini_CLI\model_prefs.json` - Usage counts storage
-- `C:\@delta\ms1\tools\Gemini_CLI\INTEGRATIONS.md` - Integration documentation
+- `C:\Users\nahid\delta\ms1\Gemini_CLI\gemini_cli.py` - CLI with `record_model_usage()` function
+- `C:\Users\nahid\delta\ms1\Gemini_CLI\model_prefs.json` - Usage counts storage
+- `C:\Users\nahid\delta\ms1\Gemini_CLI\INTEGRATIONS.md` - Integration documentation
