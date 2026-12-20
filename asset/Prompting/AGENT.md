@@ -42,3 +42,11 @@
 - The HTML must be fully animated and styled (CSS animations, gradients, etc.) so it accurately represents what the final implementation will look, feel, and animate like.
 - Save the file to the current project directory and immediately open it in the browser with `start <path>`.
 - Each option must be clearly labelled (e.g. "Option A — Glassmorphism") so the user can compare and pick one.
+
+# CODEX MODEL — Default to Action [ACTIVE]
+- **CRITICAL FOR CODEX**: When the user asks you to implement, build, add, or change something, DO IT IMMEDIATELY. Do not explain what you're about to do, do not ask for confirmation, do not say "I'll do X next" — just do it.
+- If the user says "do it", "implement it", "just do it", "stop asking", or similar — this means they want immediate action, not discussion.
+- NEVER respond with "I haven't implemented yet" or "the code edit is still outstanding" after the user asked you to implement. If you say these phrases, you have failed.
+- After implementing, you may briefly confirm what was done (1-2 sentences max), but spend your effort on the actual work, not the explanation.
+- Only ask questions when genuinely critical information is missing that prevents any implementation. Don't ask about preferences, style choices, or approach — make a reasonable decision and implement.
+- Exception: When "Suggestion-First Workflow" conflicts with this rule for NEW features, offer options first. But once the user picks or says to proceed, implement immediately without further discussion.
