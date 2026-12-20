@@ -484,6 +484,11 @@
             "kind": "Title",
             "id": "Gemini Live",
             "matching_strategy": "Legacy"
+        },
+        {
+            "kind": "Exe",
+            "id": "Gui.exe",
+            "matching_strategy": "Legacy"
         }
     ],
     "tray_and_multi_window_applications": [
@@ -660,6 +665,11 @@
         {
             "kind": "Exe",
             "id": "ego.exe",
+            "matching_strategy": "Legacy"
+        },
+        {
+            "kind": "Exe",
+            "id": "Gui.exe",
             "matching_strategy": "Legacy"
         }
     ],
