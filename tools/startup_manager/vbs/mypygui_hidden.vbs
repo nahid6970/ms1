@@ -1,1 +1,1 @@
-CreateObject("WScript.Shell").Run """C:\@delta\ms1\testing\mypygui\mypygui_qt.py"" ", 0, False
+CreateObject("WScript.Shell").Run """C:\Users\nahid\delta\ms1\statusbar\mypygui_qt.py"" ", 0, False
