@@ -20,7 +20,7 @@
       },
       "bookmarks": [
         {
-          "command": "python C:\\@delta\\ms1\\TOOLS\\Gemini_CLI\\gemini_cli.py --password 182358 --max-output-tokens 65536",
+          "command": "python C:\\Users\\nahid\\delta\\ms1\\Gemini_CLI\\gemini_cli.py --password 182358 --max-output-tokens 65536",
           "global": true,
           "name": " myGG",
           "windowTitle": "",
@@ -523,7 +523,7 @@
     },
     {
       "name": "Gemini CLI",
-      "path": "C:\\@delta\\ms1\\tools\\Gemini_CLI",
+      "path": "C:\\Users\\nahid\\delta\\ms1\\Gemini_CLI",
       "category": "GG",
       "pinned": false,
       "theme": {
