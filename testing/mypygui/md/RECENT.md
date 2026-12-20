@@ -59,3 +59,10 @@
 **Files Modified:** `C:\Users\nahid\delta\ms1\Gemini_CLI\gemini_cli.py`, `C:\Users\nahid\delta\ms1\Gemini_CLI\INTEGRATIONS.md`, `C:\Users\nahid\delta\ms1\Gemini_CLI\recent.md`, `C:\Users\nahid\delta\ms1\Gemini_CLI\DOCUMENTATION_INDEX.md`, `md/RECENT.md`.
 
 **Notes:** Restart any running `gemini_cli.py --proxy` process to pick up proxy usage tracking. No `Gemini Live.exe` rebuild required.
+
+## [2026-12-20] Multi-conversation overflow menu and inline rename
+**What We Accomplished:** Replaced the header trash/clear button (`#clear-chat-button`) with a Conversations overflow button (`#conversations-button`). Opening `#conversations-dialog` lets users start a new conversation (`#new-conversation-button`), switch between saved conversations, rename them inline (`Enter`/blur to save, `Escape` to cancel), and delete them. Persisted conversations in `localStorage` (`gemini-conversations`, `gemini-active-conversation-id`) with automatic migration from legacy `gemini-chat-history`.
+
+**Files Modified:** `gemini-live-app/src/main.jsx`, `gemini-live-app/src/style.css`, `md/UI_UX.md`, `md/RECENT.md`.
+
+**Build:** Verified with `npm run build:web` in `gemini-live-app/`; run `npm run build:app` (after closing `Gemini Live.exe`) to package.
