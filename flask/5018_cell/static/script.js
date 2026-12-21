@@ -1502,8 +1502,16 @@ function moveF10Selection(delta, extend = false) {
         // hidden markdown markers and keeps the first Shift-arrow attached
         // to the exact word selected by F3.
         if (delta < 0) {
-            visibleStart = Math.max(0, visibleStart - 1);
-            start = moveF10RawBoundary(input.value, start, -1);
+            const nextStart = moveF10RawBoundary(input.value, start, -1);
+            // If hidden markdown syntax sits immediately before `start`, stop at
+            // the start of that syntax instead of jumping across it onto the
+            // preceding visible character (e.g. a space).
+            if (nextStart + 1 < start) {
+                start = nextStart + 1;
+            } else {
+                visibleStart = Math.max(0, visibleStart - 1);
+                start = nextStart;
+            }
         } else {
             visibleEnd++;
             end = moveF10RawBoundary(input.value, end, 1);
