@@ -489,6 +489,11 @@
             "kind": "Exe",
             "id": "Gui.exe",
             "matching_strategy": "Legacy"
+        },
+        {
+            "kind": "Title",
+            "id": "Notification",
+            "matching_strategy": "Legacy"
         }
     ],
     "tray_and_multi_window_applications": [
@@ -670,6 +675,11 @@
         {
             "kind": "Exe",
             "id": "Gui.exe",
+            "matching_strategy": "Legacy"
+        },
+        {
+            "kind": "Title",
+            "id": "Notification",
             "matching_strategy": "Legacy"
         }
     ],
