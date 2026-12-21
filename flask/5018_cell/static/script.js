@@ -696,13 +696,20 @@ function updateF10ActiveIndicator() {
     const selectedText = f10FormatterAnchor.draftText !== undefined
         ? f10FormatterAnchor.draftText
         : source.substring(start, end);
-    const contextStart = Math.max(0, start - 28);
-    const contextEnd = Math.min(source.length, end + 28);
+    const contextStart = Math.max(0, start - 5);
+    const contextEnd = Math.min(source.length, end + 5);
     const before = source.slice(contextStart, start).replace(/\s+/g, ' ');
     const selected = selectedText.replace(/\s+/g, ' ');
     const after = source.slice(end, contextEnd).replace(/\s+/g, ' ');
-    const mode = f10FormatterAnchor.draftText !== undefined ? 'F3 draft' : 'F3';
-    f10ActiveIndicator.textContent = `${mode} ${contextStart > 0 ? '…' : ''}${before}⟦${selected || 'cursor'}⟧${after}${contextEnd < source.length ? '…' : ''}`;
+    f10ActiveIndicator.replaceChildren();
+    if (contextStart > 0) f10ActiveIndicator.append('…');
+    f10ActiveIndicator.append(document.createTextNode(before));
+    const selectedMarker = document.createElement('span');
+    selectedMarker.className = 'f10-active-selection';
+    selectedMarker.textContent = selected || 'cursor';
+    f10ActiveIndicator.appendChild(selectedMarker);
+    f10ActiveIndicator.append(document.createTextNode(after));
+    if (contextEnd < source.length) f10ActiveIndicator.append('…');
     f10ActiveIndicator.title = `Raw Markdown around selection:\n${source.slice(contextStart, contextEnd)}`;
 }
 
