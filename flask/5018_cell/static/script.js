@@ -1513,8 +1513,21 @@ function moveF10Selection(delta, extend = false) {
                 start = nextStart;
             }
         } else {
-            visibleEnd++;
-            end = moveF10RawBoundary(input.value, end, 1);
+            const map = calculateVisibleToRawMap(input.value);
+            const boundaryIndex = findVisibleOffsetFromRaw(input.value, end);
+            const boundaryRaw = map[boundaryIndex];
+            if (boundaryRaw !== undefined && boundaryRaw > end) {
+                // Currently at the start of hidden syntax: select only the
+                // syntax and stop before the next visible character.
+                end = boundaryRaw;
+            } else {
+                const nextEnd = moveF10RawBoundary(input.value, end, 1);
+                visibleEnd++;
+                // If hidden syntax follows this visible character, stop right
+                // after the visible character instead of grabbing the syntax in
+                // the same step.
+                end = nextEnd > end + 1 ? end + 1 : nextEnd;
+            }
         }
     } else if (visibleStart !== visibleEnd) {
         // Plain arrows contract the opposite edge: Left trims the right end,
