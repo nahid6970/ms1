@@ -192,8 +192,8 @@
                 "target": "C:\\@delta\\ms1\\asset\\Prompting\\AGENT.md",
                 "fakes": [
                     "C:\\Users\\nahid\\.codex\\AGENTS.md",
-                    "C:\\Users\\nahid\\.kiro\\steering\\KIRO.md",
-                    "C:\\Users\\nahid\\.gemini\\GEMINI.md"
+                    "C:\\Users\\nahid\\.gemini\\GEMINI.md",
+                    "C:\\Users\\nahid\\.kiro\\steering\\KIRO.md"
                 ]
             }
         ],

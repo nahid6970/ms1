@@ -522,12 +522,73 @@ class SelectiveFileDialog(QDialog):
         self.accept()
 
 
+class DragHandleButton(QPushButton):
+    """Drag handle for reordering destination rows inside an ItemRow."""
+    def __init__(self, item_row, row_widget):
+        super().__init__("⋮⋮")
+        self.item_row = item_row
+        self.row_widget = row_widget
+        self._dragging = False
+        self.setFixedSize(22, 28)
+        self.setToolTip("Drag to reorder")
+        self.setCursor(Qt.CursorShape.OpenHandCursor)
+        self.setStyleSheet(f"""
+            QPushButton {{
+                background-color: {CP_PANEL};
+                border: 1px solid #3d2849;
+                color: #8b689f;
+                font-size: 9pt;
+                font-weight: bold;
+                padding: 0px;
+                letter-spacing: -2px;
+            }}
+            QPushButton:hover {{
+                background-color: #2b1d33;
+                border-color: #9b59b6;
+                color: #e2c4f5;
+            }}
+            QPushButton:disabled {{
+                color: #3a3a3a;
+                border-color: #252525;
+                background-color: transparent;
+            }}
+        """)
+
+    def mousePressEvent(self, event):
+        if event.button() == Qt.MouseButton.LeftButton and self.isEnabled():
+            self._dragging = True
+            self.setCursor(Qt.CursorShape.ClosedHandCursor)
+            self.grabMouse()
+            self.item_row._start_drag(self.row_widget)
+            event.accept()
+            return
+        super().mousePressEvent(event)
+
+    def mouseMoveEvent(self, event):
+        if self._dragging:
+            self.item_row._update_drag(event.globalPosition().toPoint())
+            event.accept()
+            return
+        super().mouseMoveEvent(event)
+
+    def mouseReleaseEvent(self, event):
+        if self._dragging and event.button() == Qt.MouseButton.LeftButton:
+            self._dragging = False
+            self.releaseMouse()
+            self.setCursor(Qt.CursorShape.OpenHandCursor)
+            self.item_row._end_drag()
+            event.accept()
+            return
+        super().mouseReleaseEvent(event)
+
+
 class ItemRow(QFrame):
     def __init__(self, parent=None, link_type="folder", target="", fake="", fakes=None, selected_files=None, excluded_files=None):
         super().__init__(parent)
         self.selected_files = selected_files  # list of relative paths or None
         self.excluded_files = excluded_files  # list of excluded relative paths or None
-        self.dest_rows = []  # list of (row_widget, line_edit, rm_btn)
+        self.dest_rows = []  # list of (row_widget, line_edit, rm_btn, drag_btn)
+        self._dragged_row_widget = None
 
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Maximum)
 
@@ -695,17 +756,17 @@ class ItemRow(QFrame):
         # Set initial style
         self.update_combo_style(self.type_combo.currentText())
 
-    def add_dest_row(self, path=""):
-        row_widget = QWidget()
-        row_widget.setStyleSheet("border: none; background: transparent;")
-        row_layout = QHBoxLayout(row_widget)
-        row_layout.setContentsMargins(0, 0, 0, 0)
-        row_layout.setSpacing(6)
-
-        entry = QLineEdit(path)
-        entry.setPlaceholderText("Link Path")
-        entry.setFixedHeight(28)
-        entry.setStyleSheet(f"""
+    def _dest_entry_style(self, dragging=False):
+        if dragging:
+            return f"""
+                QLineEdit {{
+                    background-color: #1c1424;
+                    color: {CP_YELLOW};
+                    border: 1px solid {CP_YELLOW};
+                    padding: 4px 8px;
+                }}
+            """
+        return f"""
             QLineEdit {{
                 background-color: {CP_PANEL};
                 color: {CP_CYAN};
@@ -715,7 +776,21 @@ class ItemRow(QFrame):
             QLineEdit:focus {{
                 border: 1px solid #c39bd3;
             }}
-        """)
+        """
+
+    def add_dest_row(self, path=""):
+        row_widget = QWidget()
+        row_widget.setStyleSheet("border: none; background: transparent;")
+        row_layout = QHBoxLayout(row_widget)
+        row_layout.setContentsMargins(0, 0, 0, 0)
+        row_layout.setSpacing(6)
+
+        drag_btn = DragHandleButton(self, row_widget)
+
+        entry = QLineEdit(path)
+        entry.setPlaceholderText("Link Path")
+        entry.setFixedHeight(28)
+        entry.setStyleSheet(self._dest_entry_style(False))
 
         browse_btn = QPushButton("📂")
         browse_btn.setFixedSize(30, 28)
@@ -759,29 +834,83 @@ class ItemRow(QFrame):
         """)
         rm_btn.clicked.connect(lambda checked, w=row_widget, e=entry: self.remove_dest_row(w, e))
 
+        row_layout.addWidget(drag_btn)
         row_layout.addWidget(entry, stretch=1)
         row_layout.addWidget(browse_btn)
         row_layout.addWidget(rm_btn)
 
         self.dests_layout.addWidget(row_widget)
-        self.dest_rows.append((row_widget, entry, rm_btn))
+        self.dest_rows.append((row_widget, entry, rm_btn, drag_btn))
         self._sync_dest_ui()
 
     def remove_dest_row(self, row_widget, entry):
         if len(self.dest_rows) <= 1:
             return
-        self.dest_rows = [(w, e, b) for (w, e, b) in self.dest_rows if e is not entry]
+        self.dest_rows = [r for r in self.dest_rows if r[1] is not entry]
         self.dests_layout.removeWidget(row_widget)
         row_widget.deleteLater()
         self.fake_entry = self.dest_rows[0][1] if self.dest_rows else None
         self._sync_dest_ui()
 
+    def _start_drag(self, row_widget):
+        self._dragged_row_widget = row_widget
+        for w, entry, _, _ in self.dest_rows:
+            if w is row_widget:
+                entry.setStyleSheet(self._dest_entry_style(True))
+                break
+
+    def _update_drag(self, global_pos):
+        if self._dragged_row_widget is None or len(self.dest_rows) <= 1:
+            return
+        local_y = self.dests_container.mapFromGlobal(global_pos).y()
+
+        current_idx = next(
+            (i for i, (w, _, _, _) in enumerate(self.dest_rows) if w is self._dragged_row_widget),
+            -1
+        )
+        if current_idx == -1:
+            return
+
+        # Find target index based on vertical midpoints of sibling rows
+        target_idx = current_idx
+        for i, (w, _, _, _) in enumerate(self.dest_rows):
+            mid_y = w.y() + w.height() // 2
+            if local_y < mid_y:
+                target_idx = i
+                break
+        else:
+            target_idx = len(self.dest_rows) - 1
+
+        if target_idx != current_idx:
+            self.move_dest_row(current_idx, target_idx)
+
+    def move_dest_row(self, from_idx, to_idx):
+        if from_idx == to_idx or not (0 <= from_idx < len(self.dest_rows)) or not (0 <= to_idx < len(self.dest_rows)):
+            return
+        item = self.dest_rows.pop(from_idx)
+        self.dest_rows.insert(to_idx, item)
+        self.dests_layout.removeWidget(item[0])
+        self.dests_layout.insertWidget(to_idx, item[0])
+        self.fake_entry = self.dest_rows[0][1] if self.dest_rows else None
+        self.update()
+
+    def _end_drag(self):
+        if self._dragged_row_widget is not None:
+            for w, entry, _, _ in self.dest_rows:
+                if w is self._dragged_row_widget:
+                    entry.setStyleSheet(self._dest_entry_style(False))
+                    break
+        self._dragged_row_widget = None
+        self.update()
+
     def _sync_dest_ui(self):
         count = len(self.dest_rows)
-        can_remove = count > 1
-        for _, _, rm_btn in self.dest_rows:
-            rm_btn.setEnabled(can_remove)
-        self.count_badge.setText(f"{count} link destinations" if count > 1 else "")
+        can_multi = count > 1
+        for _, _, rm_btn, drag_btn in self.dest_rows:
+            rm_btn.setEnabled(can_multi)
+            drag_btn.setEnabled(can_multi)
+            drag_btn.setCursor(Qt.CursorShape.OpenHandCursor if can_multi else Qt.CursorShape.ArrowCursor)
+        self.count_badge.setText(f"{count} link destinations" if can_multi else "")
         self.update()
 
     def _center_y_in_self(self, w):
@@ -805,7 +934,7 @@ class ItemRow(QFrame):
         trunk_x = self.dests_container.x() + 18
         dest_left_x = self.dests_container.x() + self.tree_indent
 
-        dest_ys = [self._center_y_in_self(entry) for _, entry, _ in self.dest_rows]
+        dest_ys = [self._center_y_in_self(entry) for _, entry, _, _ in self.dest_rows]
         if not dest_ys:
             painter.end()
             return
@@ -908,7 +1037,7 @@ class ItemRow(QFrame):
 
     def get_data(self):
         fakes = []
-        for _, entry, _ in self.dest_rows:
+        for _, entry, _, _ in self.dest_rows:
             p = entry.text().strip()
             if p:
                 fakes.append(p)
