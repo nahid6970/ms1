@@ -2142,6 +2142,18 @@ class SymlinkManager(QMainWindow):
         query = self.search_entry.text().lower()
         return [l for l in self.links if query in l['name'].lower()]
 
+    def _status_priority(self, status_color):
+        """Sort key so entries with issues always appear first."""
+        if status_color == CP_RED:
+            return 0
+        if status_color == CP_ORANGE:
+            return 1
+        if status_color == CP_YELLOW:
+            return 2
+        if status_color == CP_GREEN:
+            return 3
+        return 4
+
     def refresh_ui(self):
         # Clear list
         while self.scroll_layout.count():
@@ -2157,9 +2169,22 @@ class SymlinkManager(QMainWindow):
             self.scroll_layout.addWidget(lbl)
             return
 
+        # Compute statuses and sort so issues always appear at the top (preserving original filtered index)
+        entries_with_status = []
         for i, link_entry in enumerate(filtered):
             status_text, status_color = self.check_status(link_entry)
-            
+            entries_with_status.append((self._status_priority(status_color), i, link_entry, status_text, status_color))
+        entries_with_status.sort(key=lambda x: (x[0], x[1]))
+
+        issue_count = sum(1 for x in entries_with_status if x[4] != CP_GREEN)
+        if issue_count > 0:
+            self.status_bar.setText(f"{len(entries_with_status)} entries • {issue_count} with issue(s) shown first")
+            self.status_bar.setStyleSheet(f"color: {CP_ORANGE}; font-size: 9pt; font-weight: bold;")
+        else:
+            self.status_bar.setText(f"{len(entries_with_status)} entries • All healthy")
+            self.status_bar.setStyleSheet(f"color: {CP_GREEN}; font-size: 9pt;")
+
+        for _, i, link_entry, status_text, status_color in entries_with_status:
             # Container
             item_frame = QFrame()
             item_frame.setStyleSheet(f"background-color: {CP_PANEL}; border-radius: 0px; border: 1px solid {CP_DIM};")
