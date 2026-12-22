@@ -1,65 +1,89 @@
-# Symbolink Manager 🔗
+# Cyberpunk Symlink Manager 🔗
 
-A professional, high-performance GUI utility for managing Windows symbolic links and directory junctions. Built with Python, CustomTkinter, and styled with JetBrainsMono NFP.
+A desktop GUI utility built with **Python + PyQt6** for managing Windows symbolic links, directory junctions, selective file links, and copy-mode entries.
 
 ## ✨ Features
 
-- **Modern Square UI**: A sleek, professional interface with sharp corners and a dark aesthetic.
-- **JetBrainsMono NFP**: Optimized for developers with monospaced typography throughout.
-- **Real-time Search**: Instant filtering of your symlinks by name, target, or fake path.
-- **Modal Management**: Add and edit links in a dedicated, high-width popup window (800px) that handles even the longest file paths.
-- **Full CRUD Support**: 
-  - **Add (➕)**: Easily create new entries.
-  - **Edit (📝)**: Modify existing entries without deleting them.
-  - **Delete (🗑️)**: Safely remove management entries.
-  - **Fix (🔗)**: Recreate broken or missing links with one click. Now intelligently handles "Points Elsewhere" conflicts by cleaning up the old link first.
-  - **Open (📂)**: Instantly open Windows Explorer to the location of any link, with the item pre-selected.
-- **Color-Coded Paths**: 
-  - **Target (Real)**: Blue themed browse button for the source data.
-  - **Fake (Link)**: Purple themed browse button for the link destination.
-- **Status Monitoring**: Real-time tracking of link health (Working, Broken, Missing, etc.) displayed right next to the entry name.
+- **Multi-Destination Links (1 Source → N Targets)**:
+  - Map a single source file or folder to multiple link locations inside one item using `"fakes": [...]` in `links.json` (single-destination `"fake": "..."` stays fully supported).
+  - Visual tree-connector card layout in the Add/Edit dialog: full-width source on top, indented destination rows underneath connected by a painted trunk and arrows, and a **`+ Add Link`** button to add more destinations.
+  - **Drag-to-Reorder Destinations**: Each destination row has a painted 6-dot grip handle on the left so you can drag destinations to rearrange their order (saved directly to `links.json`).
+  - Main list displays multi-destination entries with a `(N links)` badge and `├─` / `└─` branch prefixes.
+- **Open Location Picker (`Source / Target / Both`)**:
+  - Clicking the folder icon opens a themed dialog showing a preview of the **Source** and **Target(s)** paths (plus an item dropdown for multi-item entries).
+  - Choose whether to open **Source**, **Target** / **Targets (N)**, or **Both**.
+- **Issues Always Shown First**:
+  - Entries are automatically sorted by health severity so problems always appear at the top: **Critical Error** → **Issue Detected** → **Partial/Missing** → **Working / Copied**.
+  - Status bar shows the total entry count and how many entries currently have issues.
+- **Selective File Linking**: Pick individual files from a folder tree to symlink or copy.
+- **Copy Mode & Sync Back**: Optional non-symlink copy mode with out-of-sync detection and one-click sync back to target.
+- **Live Operation Status Dialog**: Progress bar and per-item log for create/fix/sync operations.
+- **Full CRUD & Real-time Search**: Add, edit, delete, fix/recreate links, and filter entries instantly.
 
 ## 🛠️ Prerequisites
 
 - **Python 3.x**
-- **Administrator Privileges**: Required to create/fix symbolic links on Windows.
-- **Font**: [JetBrainsMono Nerd Font](https://www.nerdfonts.com/font-downloads) (Recommended for icon rendering).
-- **Dependencies**:
+- **PyQt6**:
   ```bash
-  pip install customtkinter
+  pip install PyQt6
   ```
+- **Administrator Privileges** (on Windows, required for creating file symlinks; directory junctions use `/J`).
 
 ## 🚀 How to Use
 
 1. **Install Dependencies**:
    ```bash
-   pip install customtkinter
+   pip install PyQt6
    ```
-2. **Run as Administrator**:
-   Right-click your terminal and select **"Run as Administrator"**, then:
+2. **Run the App**:
    ```bash
    python mklink.py
    ```
-3. **Manage Entries**:
-   - **Search**: Start typing in the search box at the top to filter your list instantly.
-   - **Adding**: Click the green **"➕ Add Link"** button.
-   - **Editing**: Click the orange **"📝 Edit"** button on any entry to modify its details.
-   - **Fixing**: Click the blue **"🔗 Fix"** button if a link is missing or broken.
-   - **Opening**: Click the purple **"📂 Open"** button to jump directly to the link's folder.
-4. **Browse with Precision**:
-   Use the blue **📂 Target** button for the actual folders and the purple **📂 Fake** button for the link location.
+3. **One Source → Multiple Links**:
+   - Click **Edit** (or **Add Link**).
+   - Set your source path on the top row.
+   - Click **`+ Add Link`** to add additional destination rows under the same source.
+   - Use the **6-dot grip handle** on the left of any destination row to drag and reorder them.
+   - Click **Save Changes**.
+4. **Open Folders**:
+   - Click the purple **folder** icon on any entry and choose **Source**, **Target**, or **Both**.
+
+## 📄 `links.json` Format
+
+Single destination (legacy, still supported):
+```json
+{
+    "type": "file",
+    "target": "C:\\path\\to\\source.json",
+    "fake": "C:\\path\\to\\link.json"
+}
+```
+
+Multiple destinations from one source:
+```json
+{
+    "type": "file",
+    "target": "C:\\@delta\\ms1\\asset\\Prompting\\AGENT.md",
+    "fakes": [
+        "C:\\Users\\nahid\\.codex\\AGENTS.md",
+        "C:\\Users\\nahid\\.kiro\\steering\\KIRO.md",
+        "C:\\Users\\nahid\\.gemini\\GEMINI.md"
+    ]
+}
+```
 
 ## 📁 Project Structure
 
-- `mklink.py`: The core application logic.
-- `links.json`: Your persisted link database.
-- `README.md`: Project documentation.
+- `mklink.py` — Core PyQt6 application.
+- `links.json` — Persisted link database.
+- `icon.svg` — Application icon.
+- `README.md` — Project documentation.
 
 ## ⚠️ Important Notes
 
-- **Junctions vs Symlinks**: Folders use Junctions (`/J`) for maximum compatibility without Developer Mode.
-- **Data Safety**: Removing an entry **only** removes it from the manager. It does not delete your physical files or the existing links on your disk.
+- **Junctions vs Symlinks**: Folders use Junctions (`/J`) on Windows for compatibility without Developer Mode.
+- **Data Safety**: Deleting an entry from the manager **only** removes it from `links.json`; it does not delete your files or links on disk.
 
 ## 📝 License
 
-Distributed under the MIT License. Built with ❤️ for organized files.
+Distributed under the MIT License.

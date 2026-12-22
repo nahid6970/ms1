@@ -37,7 +37,7 @@ from PyQt6.QtWidgets import (QApplication, QMainWindow, QWidget, QVBoxLayout, QH
                              QLabel, QPushButton, QLineEdit, QGroupBox, QFormLayout, 
                              QDialog, QMessageBox, QScrollArea, QFrame, QComboBox, QSizePolicy, QFileDialog, QMenu, QCheckBox, QProgressBar)
 from PyQt6.QtGui import QFont, QIcon, QColor, QCursor, QPainter, QPen, QPolygon
-from PyQt6.QtCore import Qt, QSize, QPoint
+from PyQt6.QtCore import Qt, QSize, QPoint, QPointF
 
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
 APP_ICON_FILE = os.path.join(APP_DIR, "icon.svg")
@@ -523,12 +523,13 @@ class SelectiveFileDialog(QDialog):
 
 
 class DragHandleButton(QPushButton):
-    """Drag handle for reordering destination rows inside an ItemRow."""
+    """Drag handle with a crisp painted 6-dot grip icon for reordering destination rows."""
     def __init__(self, item_row, row_widget):
-        super().__init__("⋮⋮")
+        super().__init__("")
         self.item_row = item_row
         self.row_widget = row_widget
         self._dragging = False
+        self._hovered = False
         self.setFixedSize(22, 28)
         self.setToolTip("Drag to reorder")
         self.setCursor(Qt.CursorShape.OpenHandCursor)
@@ -536,23 +537,56 @@ class DragHandleButton(QPushButton):
             QPushButton {{
                 background-color: {CP_PANEL};
                 border: 1px solid #3d2849;
-                color: #8b689f;
-                font-size: 9pt;
-                font-weight: bold;
                 padding: 0px;
-                letter-spacing: -2px;
             }}
             QPushButton:hover {{
                 background-color: #2b1d33;
                 border-color: #9b59b6;
-                color: #e2c4f5;
             }}
             QPushButton:disabled {{
-                color: #3a3a3a;
                 border-color: #252525;
                 background-color: transparent;
             }}
         """)
+
+    def enterEvent(self, event):
+        self._hovered = True
+        self.update()
+        super().enterEvent(event)
+
+    def leaveEvent(self, event):
+        self._hovered = False
+        self.update()
+        super().leaveEvent(event)
+
+    def paintEvent(self, event):
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+
+        if not self.isEnabled():
+            dot_color = QColor("#3a3a3a")
+        elif self._dragging:
+            dot_color = QColor(CP_YELLOW)
+        elif self._hovered:
+            dot_color = QColor("#e2c4f5")
+        else:
+            dot_color = QColor("#8b689f")
+
+        painter.setBrush(dot_color)
+        painter.setPen(Qt.PenStyle.NoPen)
+
+        cx = self.width() / 2.0
+        cy = self.height() / 2.0
+        r = 1.4
+        dx = 3.0
+        dy = 4.6
+
+        for col_off in (-dx, dx):
+            for row_off in (-dy, 0.0, dy):
+                painter.drawEllipse(QPointF(cx + col_off, cy + row_off), r, r)
+
+        painter.end()
 
     def mousePressEvent(self, event):
         if event.button() == Qt.MouseButton.LeftButton and self.isEnabled():
@@ -560,6 +594,7 @@ class DragHandleButton(QPushButton):
             self.setCursor(Qt.CursorShape.ClosedHandCursor)
             self.grabMouse()
             self.item_row._start_drag(self.row_widget)
+            self.update()
             event.accept()
             return
         super().mousePressEvent(event)
@@ -577,6 +612,7 @@ class DragHandleButton(QPushButton):
             self.releaseMouse()
             self.setCursor(Qt.CursorShape.OpenHandCursor)
             self.item_row._end_drag()
+            self.update()
             event.accept()
             return
         super().mouseReleaseEvent(event)
