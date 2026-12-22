@@ -190,17 +190,11 @@
             {
                 "type": "file",
                 "target": "C:\\@delta\\ms1\\asset\\Prompting\\AGENT.md",
-                "fake": "C:\\Users\\nahid\\.codex\\AGENTS.md"
-            },
-            {
-                "type": "file",
-                "target": "C:\\@delta\\ms1\\asset\\Prompting\\AGENT.md",
-                "fake": "C:\\Users\\nahid\\.kiro\\steering\\KIRO.md"
-            },
-            {
-                "type": "file",
-                "target": "C:\\@delta\\ms1\\asset\\Prompting\\AGENT.md",
-                "fake": "C:\\Users\\nahid\\.gemini\\GEMINI.md"
+                "fakes": [
+                    "C:\\Users\\nahid\\.codex\\AGENTS.md",
+                    "C:\\Users\\nahid\\.kiro\\steering\\KIRO.md",
+                    "C:\\Users\\nahid\\.gemini\\GEMINI.md"
+                ]
             }
         ],
         "copy_mode": false

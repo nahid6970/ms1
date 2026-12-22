@@ -23,6 +23,16 @@ def normalize_path(path):
         path = os.path.normpath(path)
     return path
 
+def get_item_fakes(item):
+    """Return a list of destination (fake/link) paths for an item.
+    Supports both legacy single 'fake' string and multi-destination 'fakes' list.
+    """
+    fakes = item.get("fakes")
+    if isinstance(fakes, list):
+        return [f for f in fakes if f]
+    fake = item.get("fake", "")
+    return [fake] if fake else []
+
 from PyQt6.QtWidgets import (QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
                              QLabel, QPushButton, QLineEdit, QGroupBox, QFormLayout, 
                              QDialog, QMessageBox, QScrollArea, QFrame, QComboBox, QSizePolicy, QFileDialog, QMenu, QCheckBox, QProgressBar)
@@ -513,12 +523,24 @@ class SelectiveFileDialog(QDialog):
 
 
 class ItemRow(QWidget):
-    def __init__(self, parent=None, link_type="folder", target="", fake="", selected_files=None, excluded_files=None):
+    def __init__(self, parent=None, link_type="folder", target="", fake="", fakes=None, selected_files=None, excluded_files=None):
         super().__init__(parent)
         self.selected_files = selected_files  # list of relative paths or None
         self.excluded_files = excluded_files  # list of excluded relative paths or None
-        self.layout = QHBoxLayout(self)
-        self.layout.setContentsMargins(0, 5, 0, 5)
+        self.extra_fake_rows = []  # list of (row_widget, line_edit) for additional link paths
+
+        # Resolve initial list of destination paths
+        if fakes is not None and isinstance(fakes, list):
+            initial_fakes = list(fakes) if fakes else [""]
+        else:
+            initial_fakes = [fake] if fake else [""]
+
+        self.outer_layout = QVBoxLayout(self)
+        self.outer_layout.setContentsMargins(0, 5, 0, 5)
+        self.outer_layout.setSpacing(4)
+
+        self.layout = QHBoxLayout()
+        self.layout.setContentsMargins(0, 0, 0, 0)
         
         self.type_combo = QComboBox()
         self.type_combo.addItems(["folder", "file", "selective"])
@@ -528,10 +550,11 @@ class ItemRow(QWidget):
         self.type_combo.currentTextChanged.connect(self._on_type_changed)
         
         self.target_entry = QLineEdit(target)
-        self.target_entry.setPlaceholderText("Target Path")
+        self.target_entry.setPlaceholderText("Source / Target Path")
         
         target_btn = QPushButton("📂")
         target_btn.setFixedSize(30, 26)
+        target_btn.setToolTip("Browse Source Path")
         target_btn.setStyleSheet(f"""
             QPushButton {{
                 background-color: {CP_DIM};
@@ -547,11 +570,12 @@ class ItemRow(QWidget):
         """)
         target_btn.clicked.connect(self.browse_target)
         
-        self.fake_entry = QLineEdit(fake)
+        self.fake_entry = QLineEdit(initial_fakes[0])
         self.fake_entry.setPlaceholderText("Link Path")
         
         fake_btn = QPushButton("📂")
         fake_btn.setFixedSize(30, 26)
+        fake_btn.setToolTip("Browse Link Path")
         fake_btn.setStyleSheet(f"""
             QPushButton {{
                 background-color: {CP_DIM};
@@ -565,7 +589,26 @@ class ItemRow(QWidget):
                 color: {CP_CYAN};
             }}
         """)
-        fake_btn.clicked.connect(self.browse_fake)
+        fake_btn.clicked.connect(lambda: self.browse_fake(self.fake_entry))
+
+        # Add extra link destination button (one source -> multiple link locations)
+        self.add_fake_btn = QPushButton("+ Link")
+        self.add_fake_btn.setFixedSize(60, 26)
+        self.add_fake_btn.setToolTip("Add another link destination for this same source")
+        self.add_fake_btn.setStyleSheet(f"""
+            QPushButton {{
+                background-color: {CP_DIM};
+                border: 1px solid #9b59b6;
+                color: #c39bd3;
+                font-size: 8.5pt;
+                padding: 0px;
+            }}
+            QPushButton:hover {{
+                background-color: #9b59b6;
+                color: black;
+            }}
+        """)
+        self.add_fake_btn.clicked.connect(lambda: self.add_extra_fake(""))
 
         # Select Files button (only visible for "selective" type)
         self.select_files_btn = QPushButton("📋 Select")
@@ -588,6 +631,7 @@ class ItemRow(QWidget):
         
         self.remove_btn = QPushButton("❌")
         self.remove_btn.setFixedSize(30, 26)
+        self.remove_btn.setToolTip("Remove Item")
         self.remove_btn.setStyleSheet(f"""
             QPushButton {{
                 background-color: {CP_DIM};
@@ -607,11 +651,86 @@ class ItemRow(QWidget):
         self.layout.addWidget(target_btn)
         self.layout.addWidget(self.fake_entry)
         self.layout.addWidget(fake_btn)
+        self.layout.addWidget(self.add_fake_btn)
         self.layout.addWidget(self.select_files_btn)
         self.layout.addWidget(self.remove_btn)
+        self.outer_layout.addLayout(self.layout)
+
+        # Container for extra destination rows
+        self.extra_fakes_layout = QVBoxLayout()
+        self.extra_fakes_layout.setContentsMargins(0, 0, 0, 0)
+        self.extra_fakes_layout.setSpacing(3)
+        self.outer_layout.addLayout(self.extra_fakes_layout)
+
+        for extra_path in initial_fakes[1:]:
+            self.add_extra_fake(extra_path)
         
         # Set initial style
         self.update_combo_style(self.type_combo.currentText())
+
+    def add_extra_fake(self, path=""):
+        sub_widget = QWidget()
+        sub_layout = QHBoxLayout(sub_widget)
+        sub_layout.setContentsMargins(106, 0, 0, 0)
+        sub_layout.setSpacing(6)
+
+        spacer_lbl = QLabel("↳ Same source →")
+        spacer_lbl.setStyleSheet(f"color: #9b59b6; font-size: 8.5pt; border: none;")
+        spacer_lbl.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        spacer_lbl.setFixedWidth(130)
+
+        entry = QLineEdit(path)
+        entry.setPlaceholderText("Additional Link Path")
+        entry.setStyleSheet(f"border-color: #5b3a6e;")
+
+        browse_btn = QPushButton("📂")
+        browse_btn.setFixedSize(30, 26)
+        browse_btn.setToolTip("Browse Link Path")
+        browse_btn.setStyleSheet(f"""
+            QPushButton {{
+                background-color: {CP_DIM};
+                border: 1px solid {CP_DIM};
+                color: white;
+                font-size: 10pt;
+                padding: 0px;
+            }}
+            QPushButton:hover {{
+                border: 1px solid #9b59b6;
+                color: #9b59b6;
+            }}
+        """)
+        browse_btn.clicked.connect(lambda checked, e=entry: self.browse_fake(e))
+
+        rm_btn = QPushButton("×")
+        rm_btn.setFixedSize(30, 26)
+        rm_btn.setToolTip("Remove this link destination")
+        rm_btn.setStyleSheet(f"""
+            QPushButton {{
+                background-color: {CP_DIM};
+                border: 1px solid {CP_RED};
+                color: {CP_RED};
+                font-size: 11pt;
+                padding: 0px;
+            }}
+            QPushButton:hover {{
+                background-color: {CP_RED};
+                color: white;
+            }}
+        """)
+        rm_btn.clicked.connect(lambda checked, w=sub_widget: self.remove_extra_fake(w))
+
+        sub_layout.addStretch(1)
+        sub_layout.addWidget(spacer_lbl)
+        sub_layout.addWidget(entry, stretch=2)
+        sub_layout.addWidget(browse_btn)
+        sub_layout.addWidget(rm_btn)
+
+        self.extra_fakes_layout.addWidget(sub_widget)
+        self.extra_fake_rows.append((sub_widget, entry))
+
+    def remove_extra_fake(self, sub_widget):
+        self.extra_fake_rows = [(w, e) for (w, e) in self.extra_fake_rows if w is not sub_widget]
+        sub_widget.deleteLater()
 
     def _on_type_changed(self, text):
         self.select_files_btn.setVisible(text == "selective")
@@ -636,14 +755,15 @@ class ItemRow(QWidget):
         if path:
             self.target_entry.setText(os.path.normpath(path))
 
-    def browse_fake(self):
+    def browse_fake(self, target_entry=None):
+        entry = target_entry if target_entry is not None else self.fake_entry
         current_type = self.type_combo.currentText()
         if current_type == "file":
             path, _ = QFileDialog.getSaveFileName(self, "Select Link File Location")
         else:  # folder or selective
             path = QFileDialog.getExistingDirectory(self, "Select Link Directory")
         if path:
-            self.fake_entry.setText(os.path.normpath(path))
+            entry.setText(os.path.normpath(path))
 
     def open_selective_dialog(self):
         target = self.target_entry.text().strip()
@@ -675,11 +795,24 @@ class ItemRow(QWidget):
             self.select_files_btn.setToolTip(f"{count} files selected for symlink")
 
     def get_data(self):
+        fakes = []
+        primary = self.fake_entry.text().strip()
+        if primary:
+            fakes.append(primary)
+        for _, entry in self.extra_fake_rows:
+            p = entry.text().strip()
+            if p:
+                fakes.append(p)
+
         data = {
             "type": self.type_combo.currentText(),
             "target": self.target_entry.text().strip(),
-            "fake": self.fake_entry.text().strip()
         }
+        if len(fakes) > 1:
+            data["fakes"] = fakes
+        else:
+            data["fake"] = fakes[0] if fakes else ""
+
         if self.type_combo.currentText() == "selective":
             if self.selected_files is not None:
                 data["selected_files"] = self.selected_files
@@ -786,14 +919,15 @@ class AddLinkDialog(QDialog):
                     item.get("type", "folder"),
                     item.get("target", ""),
                     item.get("fake", ""),
+                    item.get("fakes"),
                     item.get("selected_files"),
                     item.get("excluded_files")
                 )
         else:
             self.add_empty_row()
 
-    def add_row(self, link_type="folder", target="", fake="", selected_files=None, excluded_files=None):
-        row = ItemRow(link_type=link_type, target=target, fake=fake,
+    def add_row(self, link_type="folder", target="", fake="", fakes=None, selected_files=None, excluded_files=None):
+        row = ItemRow(link_type=link_type, target=target, fake=fake, fakes=fakes,
                       selected_files=selected_files, excluded_files=excluded_files)
         row.remove_btn.clicked.connect(lambda: self.remove_row(row))
         self.scroll_layout.addWidget(row)
@@ -818,7 +952,8 @@ class AddLinkDialog(QDialog):
         items = []
         for row in self.rows:
             data = row.get_data()
-            if not data["target"] or not data["fake"]:
+            fakes = get_item_fakes(data)
+            if not data["target"] or not fakes:
                 QMessageBox.warning(self, "Incomplete", "Please fill all paths for all items.")
                 return
             items.append(data)
@@ -995,6 +1130,168 @@ class OperationStatusDialog(QDialog):
 
 
 # ==========================================
+# OPEN FOLDERS DIALOG
+# ==========================================
+
+class OpenFoldersDialog(QDialog):
+    """Styled dialog letting the user choose whether to open Source, Target(s), or Both."""
+    def __init__(self, parent, entry_name, items):
+        super().__init__(parent)
+        self.setWindowTitle("Open Location")
+        self.setModal(True)
+        self.setMinimumWidth(460)
+        self.selected_paths = None
+
+        layout = QVBoxLayout(self)
+        layout.setSpacing(12)
+        layout.setContentsMargins(18, 16, 18, 16)
+
+        title = QLabel(f"📂  Open — {entry_name}")
+        title.setStyleSheet(f"font-size: 12.5pt; font-weight: bold; color: {CP_YELLOW}; border: none;")
+        layout.addWidget(title)
+
+        # If multiple items exist, let user pick which item (or All)
+        self.item_combo = None
+        if len(items) > 1:
+            pick_lbl = QLabel("Select item:")
+            pick_lbl.setStyleSheet(f"color: {CP_SUBTEXT}; font-size: 9pt; border: none;")
+            layout.addWidget(pick_lbl)
+
+            self.item_combo = QComboBox()
+            for item in items:
+                label_name = os.path.basename(item["target"]) or item["target"]
+                fakes = get_item_fakes(item)
+                suffix = f" ({len(fakes)} links)" if len(fakes) > 1 else ""
+                self.item_combo.addItem(f"[{item['type'][0].upper()}] {label_name}{suffix}", item)
+            self.item_combo.currentIndexChanged.connect(self._update_preview)
+            layout.addWidget(self.item_combo)
+
+        self.items = items
+
+        # Preview box showing Source and Target path(s)
+        self.preview_box = QFrame()
+        self.preview_box.setStyleSheet(f"background-color: {CP_PANEL}; border: 1px solid {CP_DIM}; padding: 6px;")
+        preview_layout = QVBoxLayout(self.preview_box)
+        preview_layout.setContentsMargins(10, 8, 10, 8)
+        preview_layout.setSpacing(4)
+        self.preview_lbl = QLabel()
+        self.preview_lbl.setTextFormat(Qt.TextFormat.RichText)
+        self.preview_lbl.setWordWrap(True)
+        self.preview_lbl.setStyleSheet(f"font-size: 8.5pt; color: {CP_SUBTEXT}; border: none;")
+        preview_layout.addWidget(self.preview_lbl)
+        layout.addWidget(self.preview_box)
+
+        # Choice buttons row
+        btn_row = QHBoxLayout()
+        btn_row.setSpacing(10)
+
+        self.source_btn = QPushButton("📁  Source")
+        self.source_btn.setMinimumHeight(40)
+        self.source_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.source_btn.setStyleSheet(f"""
+            QPushButton {{
+                background-color: {CP_PANEL};
+                border: 1px solid #3498db;
+                color: #5dade2;
+                font-size: 10pt;
+                font-weight: bold;
+                padding: 8px 14px;
+            }}
+            QPushButton:hover {{
+                background-color: #3498db;
+                color: #000000;
+            }}
+        """)
+        self.source_btn.clicked.connect(lambda: self._choose("source"))
+
+        self.target_btn = QPushButton("🔗  Target")
+        self.target_btn.setMinimumHeight(40)
+        self.target_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.target_btn.setStyleSheet(f"""
+            QPushButton {{
+                background-color: {CP_PANEL};
+                border: 1px solid #9b59b6;
+                color: #c39bd3;
+                font-size: 10pt;
+                font-weight: bold;
+                padding: 8px 14px;
+            }}
+            QPushButton:hover {{
+                background-color: #9b59b6;
+                color: #000000;
+            }}
+        """)
+        self.target_btn.clicked.connect(lambda: self._choose("target"))
+
+        self.both_btn = QPushButton("⚡  Both")
+        self.both_btn.setMinimumHeight(40)
+        self.both_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.both_btn.setStyleSheet(f"""
+            QPushButton {{
+                background-color: {CP_PANEL};
+                border: 1px solid {CP_CYAN};
+                color: {CP_CYAN};
+                font-size: 10pt;
+                font-weight: bold;
+                padding: 8px 14px;
+            }}
+            QPushButton:hover {{
+                background-color: {CP_CYAN};
+                color: #000000;
+            }}
+        """)
+        self.both_btn.clicked.connect(lambda: self._choose("both"))
+
+        btn_row.addWidget(self.source_btn)
+        btn_row.addWidget(self.target_btn)
+        btn_row.addWidget(self.both_btn)
+        layout.addLayout(btn_row)
+
+        cancel_row = QHBoxLayout()
+        cancel_row.addStretch()
+        cancel_btn = QPushButton("Cancel")
+        cancel_btn.setFixedWidth(90)
+        cancel_btn.setStyleSheet(f"color: {CP_SUBTEXT}; border-color: {CP_DIM}; font-size: 9pt; padding: 5px;")
+        cancel_btn.clicked.connect(self.reject)
+        cancel_row.addWidget(cancel_btn)
+        layout.addLayout(cancel_row)
+
+        self._update_preview()
+
+    def _current_item(self):
+        if self.item_combo is not None:
+            return self.item_combo.currentData()
+        return self.items[0]
+
+    def _update_preview(self):
+        item = self._current_item()
+        source = item.get("target", "")
+        fakes = get_item_fakes(item)
+        html = f"<span style='color:#3498db; font-weight:bold;'>Source:</span> {source}<br>"
+        if len(fakes) == 1:
+            html += f"<span style='color:#9b59b6; font-weight:bold;'>Target:</span> {fakes[0]}"
+            self.target_btn.setText("🔗  Target")
+        else:
+            html += f"<span style='color:#9b59b6; font-weight:bold;'>Targets ({len(fakes)}):</span><br>"
+            html += "<br>".join(f"&nbsp;&nbsp;• {f}" for f in fakes)
+            self.target_btn.setText(f"🔗  Targets ({len(fakes)})")
+        self.preview_lbl.setText(html)
+        self.adjustSize()
+
+    def _choose(self, mode):
+        item = self._current_item()
+        source = item.get("target", "")
+        fakes = get_item_fakes(item)
+        if mode == "source":
+            self.selected_paths = [source] if source else []
+        elif mode == "target":
+            self.selected_paths = list(fakes)
+        else:
+            self.selected_paths = ([source] if source else []) + list(fakes)
+        self.accept()
+
+
+# ==========================================
 # MAIN APPLICATION
 # ==========================================
 
@@ -1067,7 +1364,10 @@ class SymlinkManager(QMainWindow):
                                 if k in entry: del entry[k]
                         for item in entry.get("items", []):
                             item["target"] = normalize_path(item["target"])
-                            item["fake"] = normalize_path(item["fake"])
+                            if "fakes" in item and isinstance(item["fakes"], list):
+                                item["fakes"] = [normalize_path(p) for p in item["fakes"]]
+                            if "fake" in item:
+                                item["fake"] = normalize_path(item["fake"])
                     return data
             except:
                 return []
@@ -1111,138 +1411,142 @@ class SymlinkManager(QMainWindow):
         statuses = []
         for item in items:
             target = item.get("target", "")
-            fake = item.get("fake", "")
+            fakes = get_item_fakes(item)
             link_type = item.get("type", "folder")
-            
-            # SELECTIVE TYPE: check individual file symlinks (skip if copy_mode is active)
-            if link_type == "selective" and not copy_mode:
-                selected = item.get("selected_files", [])
-                if not selected:
-                    statuses.append(("No files selected", CP_YELLOW))
-                    continue
-                sel_working = 0
-                sel_missing = 0
-                sel_broken = 0
-                for rel in selected:
-                    link_path = os.path.join(fake, rel)
-                    if not os.path.exists(link_path) and not os.path.lexists(link_path):
-                        sel_missing += 1
-                    elif os.path.islink(link_path):
-                        realpath = os.path.realpath(link_path)
-                        expected = os.path.normpath(os.path.join(target, rel)).lower()
-                        if os.path.normpath(realpath).lower() == expected and os.path.exists(link_path):
-                            sel_working += 1
-                        else:
-                            sel_broken += 1
-                    else:
-                        sel_broken += 1
-                if sel_working == len(selected):
-                    statuses.append(("Working", CP_GREEN))
-                elif sel_missing == len(selected):
-                    statuses.append(("Missing Links", CP_YELLOW))
-                elif sel_broken > 0:
-                    statuses.append(("Issue Detected", CP_ORANGE))
-                else:
-                    statuses.append(("Partial", CP_YELLOW))
+            if not fakes:
+                statuses.append(("No link paths", CP_YELLOW))
                 continue
 
-            # COPY MODE LOGIC
-            if copy_mode:
-                if not os.path.exists(fake):
-                    statuses.append(("Missing", CP_YELLOW))
-                elif os.path.islink(fake) or self.is_junction(fake):
-                    statuses.append(("Is Link (Mode: Copy)", CP_ORANGE))
-                else:
-                    # Destination exists. Let's compare contents to see if it is out of sync.
-                    def files_differ(f1, f2):
-                        try:
-                            s1, s2 = os.stat(f1), os.stat(f2)
-                            if s1.st_size != s2.st_size:
-                                return True
-                            # Allow up to 1 second difference for FAT filesystem precision
-                            if abs(s1.st_mtime - s2.st_mtime) > 1.0:
-                                return True
-                            return False
-                        except:
-                            return True
+            for fake in fakes:
+                # SELECTIVE TYPE: check individual file symlinks (skip if copy_mode is active)
+                if link_type == "selective" and not copy_mode:
+                    selected = item.get("selected_files", [])
+                    if not selected:
+                        statuses.append(("No files selected", CP_YELLOW))
+                        continue
+                    sel_working = 0
+                    sel_missing = 0
+                    sel_broken = 0
+                    for rel in selected:
+                        link_path = os.path.join(fake, rel)
+                        if not os.path.exists(link_path) and not os.path.lexists(link_path):
+                            sel_missing += 1
+                        elif os.path.islink(link_path):
+                            realpath = os.path.realpath(link_path)
+                            expected = os.path.normpath(os.path.join(target, rel)).lower()
+                            if os.path.normpath(realpath).lower() == expected and os.path.exists(link_path):
+                                sel_working += 1
+                            else:
+                                sel_broken += 1
+                        else:
+                            sel_broken += 1
+                    if sel_working == len(selected):
+                        statuses.append(("Working", CP_GREEN))
+                    elif sel_missing == len(selected):
+                        statuses.append(("Missing Links", CP_YELLOW))
+                    elif sel_broken > 0:
+                        statuses.append(("Issue Detected", CP_ORANGE))
+                    else:
+                        statuses.append(("Partial", CP_YELLOW))
+                    continue
 
-                    if link_type == "file":
-                        if files_differ(target, fake):
-                            statuses.append(("Out of Sync", CP_ORANGE))
-                        else:
-                            statuses.append(("Copied", CP_GREEN))
-                    elif link_type == "selective":
-                        selected = item.get("selected_files", [])
-                        if not selected:
-                            statuses.append(("No files selected", CP_YELLOW))
-                        else:
+                # COPY MODE LOGIC
+                if copy_mode:
+                    if not os.path.exists(fake):
+                        statuses.append(("Missing", CP_YELLOW))
+                    elif os.path.islink(fake) or self.is_junction(fake):
+                        statuses.append(("Is Link (Mode: Copy)", CP_ORANGE))
+                    else:
+                        # Destination exists. Let's compare contents to see if it is out of sync.
+                        def files_differ(f1, f2):
+                            try:
+                                s1, s2 = os.stat(f1), os.stat(f2)
+                                if s1.st_size != s2.st_size:
+                                    return True
+                                # Allow up to 1 second difference for FAT filesystem precision
+                                if abs(s1.st_mtime - s2.st_mtime) > 1.0:
+                                    return True
+                                return False
+                            except:
+                                return True
+
+                        if link_type == "file":
+                            if files_differ(target, fake):
+                                statuses.append(("Out of Sync", CP_ORANGE))
+                            else:
+                                statuses.append(("Copied", CP_GREEN))
+                        elif link_type == "selective":
+                            selected = item.get("selected_files", [])
+                            if not selected:
+                                statuses.append(("No files selected", CP_YELLOW))
+                            else:
+                                any_diff = False
+                                any_missing = False
+                                for rel in selected:
+                                    src_f = os.path.join(target, rel)
+                                    dst_f = os.path.join(fake, rel)
+                                    if not os.path.exists(dst_f):
+                                        any_missing = True
+                                    elif files_differ(src_f, dst_f):
+                                        any_diff = True
+                                if any_missing:
+                                    statuses.append(("Partial/Missing", CP_YELLOW))
+                                elif any_diff:
+                                    statuses.append(("Out of Sync", CP_ORANGE))
+                                else:
+                                    statuses.append(("Copied", CP_GREEN))
+                        else: # folder
+                            # Recursively compare target & fake directories
                             any_diff = False
                             any_missing = False
-                            for rel in selected:
+                            
+                            # Collect all files in target recursively
+                            target_files = []
+                            for root, _, files in os.walk(target):
+                                for fn in files:
+                                    target_files.append(os.path.relpath(os.path.join(root, fn), target))
+                                    
+                            for rel in target_files:
                                 src_f = os.path.join(target, rel)
                                 dst_f = os.path.join(fake, rel)
                                 if not os.path.exists(dst_f):
                                     any_missing = True
                                 elif files_differ(src_f, dst_f):
                                     any_diff = True
+                                    break
+                                    
                             if any_missing:
                                 statuses.append(("Partial/Missing", CP_YELLOW))
                             elif any_diff:
                                 statuses.append(("Out of Sync", CP_ORANGE))
                             else:
                                 statuses.append(("Copied", CP_GREEN))
-                    else: # folder
-                        # Recursively compare target & fake directories
-                        any_diff = False
-                        any_missing = False
-                        
-                        # Collect all files in target recursively
-                        target_files = []
-                        for root, _, files in os.walk(target):
-                            for fn in files:
-                                target_files.append(os.path.relpath(os.path.join(root, fn), target))
-                                
-                        for rel in target_files:
-                            src_f = os.path.join(target, rel)
-                            dst_f = os.path.join(fake, rel)
-                            if not os.path.exists(dst_f):
-                                any_missing = True
-                            elif files_differ(src_f, dst_f):
-                                any_diff = True
-                                break
-                                
-                        if any_missing:
-                            statuses.append(("Partial/Missing", CP_YELLOW))
-                        elif any_diff:
-                            statuses.append(("Out of Sync", CP_ORANGE))
-                        else:
-                            statuses.append(("Copied", CP_GREEN))
-                continue
-            
-            # LINK MODE LOGIC
-            if not os.path.exists(fake) and not os.path.lexists(fake):
-                statuses.append(("Missing Link", CP_YELLOW))
-                continue
-            
-            try:
-                is_link = os.path.islink(fake) or (link_type == "folder" and self.is_junction(fake))
-                if not is_link:
-                    statuses.append((f"Not a {link_type} link", CP_ORANGE))
                     continue
                 
-                realpath = os.path.realpath(fake)
-                target_norm = os.path.normpath(target).lower()
-                real_norm = os.path.normpath(realpath).lower()
+                # LINK MODE LOGIC
+                if not os.path.exists(fake) and not os.path.lexists(fake):
+                    statuses.append(("Missing Link", CP_YELLOW))
+                    continue
+                
+                try:
+                    is_link = os.path.islink(fake) or (link_type == "folder" and self.is_junction(fake))
+                    if not is_link:
+                        statuses.append((f"Not a {link_type} link", CP_ORANGE))
+                        continue
+                    
+                    realpath = os.path.realpath(fake)
+                    target_norm = os.path.normpath(target).lower()
+                    real_norm = os.path.normpath(realpath).lower()
 
-                if real_norm == target_norm:
-                    if os.path.exists(target):
-                        statuses.append(("Working", CP_GREEN))
+                    if real_norm == target_norm:
+                        if os.path.exists(target):
+                            statuses.append(("Working", CP_GREEN))
+                        else:
+                            statuses.append(("Broken Target", CP_RED))
                     else:
-                        statuses.append(("Broken Target", CP_RED))
-                else:
-                    statuses.append(("Points Elsewhere", CP_ORANGE))
-            except:
-                statuses.append(("Error", CP_RED))
+                        statuses.append(("Points Elsewhere", CP_ORANGE))
+                except:
+                    statuses.append(("Error", CP_RED))
 
         # Determine aggregate status
         colors = [s[1] for s in statuses]
@@ -1280,32 +1584,23 @@ class SymlinkManager(QMainWindow):
     def open_both_folders(self, index):
         link_entry = self.get_filtered_links()[index]
         items = link_entry.get("items", [])
-        
         if not items:
             return
 
-        if len(items) == 1:
-            self._open_item_paths(items[0]["target"], items[0]["fake"])
-        else:
-            menu = QMenu(self)
-            for item in items:
-                name = os.path.basename(item["target"]) or item["target"]
-                action = menu.addAction(f"[{item['type'][0].upper()}] {name}")
-                # Use default arguments in lambda to capture current values of item
-                action.triggered.connect(lambda checked, t=item["target"], f=item["fake"]: self._open_item_paths(t, f))
-            
-            menu.exec(QCursor.pos())
+        dlg = OpenFoldersDialog(self, link_entry.get("name", "Entry"), items)
+        if dlg.exec() == QDialog.DialogCode.Accepted and dlg.selected_paths:
+            self._open_paths(dlg.selected_paths)
 
-    def _open_item_paths(self, target, fake):
-        target = os.path.normpath(target)
-        fake = os.path.normpath(fake)
+    def _open_paths(self, paths):
         try:
-            if os.name == 'nt':
-                # We use explorer /select to highlight the file/folder in its parent
-                subprocess.Popen(f'explorer /select,"{target}"')
-                subprocess.Popen(f'explorer /select,"{fake}"')
-            else:
-                for path in [target, fake]:
+            for raw_path in paths:
+                if not raw_path:
+                    continue
+                path = os.path.normpath(raw_path)
+                if os.name == 'nt':
+                    # Use explorer /select to highlight the file/folder in its parent
+                    subprocess.Popen(f'explorer /select,"{path}"')
+                else:
                     if hasattr(os, 'startfile'):
                         os.startfile(path)
                     else:
@@ -1313,6 +1608,14 @@ class SymlinkManager(QMainWindow):
                         subprocess.Popen(['xdg-open', open_path])
         except Exception as e:
             QMessageBox.critical(self, "Error", f"Failed to open folders:\n{str(e)}")
+
+    def _expand_items(self, items):
+        """Expand items that have multiple 'fakes' into (target, fake, link_type, item) tuples."""
+        expanded = []
+        for item in items:
+            for fake in get_item_fakes(item):
+                expanded.append((item["target"], fake, item.get("type", "folder"), item))
+        return expanded
 
     def create_link(self, index):
         link_entry = self.get_filtered_links()[index]
@@ -1322,11 +1625,14 @@ class SymlinkManager(QMainWindow):
         if not items:
             return
 
+        expanded_items = self._expand_items(items)
+        if not expanded_items:
+            return
+
         # 1. PRE-CHECK FOR CONFLICTS
         conflicts = []
-        for item in items:
-            fake = os.path.normpath(item["fake"])
-            link_type = item.get("type", "folder")
+        for target_raw, fake_raw, link_type, item in expanded_items:
+            fake = os.path.normpath(fake_raw)
             if link_type == "selective":
                 for rel in item.get("selected_files", []):
                     dst = os.path.normpath(os.path.join(fake, rel))
@@ -1350,8 +1656,8 @@ class SymlinkManager(QMainWindow):
 
         # 2. Count total operations for progress
         total_ops = 0
-        for item in items:
-            if item.get("type") == "selective":
+        for target_raw, fake_raw, link_type, item in expanded_items:
+            if link_type == "selective":
                 total_ops += len(item.get("selected_files", []))
             else:
                 total_ops += 1
@@ -1365,10 +1671,9 @@ class SymlinkManager(QMainWindow):
         error_logs = []
         current_op = 0
         
-        for item in items:
-            target = os.path.normpath(item["target"])
-            fake = os.path.normpath(item["fake"])
-            link_type = item.get("type", "folder")
+        for target_raw, fake_raw, link_type, item in expanded_items:
+            target = os.path.normpath(target_raw)
+            fake = os.path.normpath(fake_raw)
 
             if not os.path.exists(target):
                 if link_type == "selective":
@@ -1601,14 +1906,18 @@ class SymlinkManager(QMainWindow):
         if reply != QMessageBox.StandardButton.Yes:
             return
 
+        expanded_items = self._expand_items(items)
+        if not expanded_items:
+            return
+
         # Count total operations
         total_ops = 0
-        for item in items:
-            if item.get("type") == "selective":
+        for target_raw, fake_raw, link_type, item in expanded_items:
+            if link_type == "selective":
                 total_ops += len(item.get("selected_files", []))
-            elif item.get("type") == "folder":
+            elif link_type == "folder":
                 # Scan source files in fake to sync to target
-                fake_dir = item["fake"]
+                fake_dir = fake_raw
                 count = 0
                 if os.path.exists(fake_dir) and os.path.isdir(fake_dir):
                     for root, _, files in os.walk(fake_dir):
@@ -1626,10 +1935,9 @@ class SymlinkManager(QMainWindow):
         error_logs = []
         current_op = 0
 
-        for item in items:
-            target = os.path.normpath(item["target"])
-            fake = os.path.normpath(item["fake"])
-            link_type = item.get("type", "folder")
+        for target_raw, fake_raw, link_type, item in expanded_items:
+            target = os.path.normpath(target_raw)
+            fake = os.path.normpath(fake_raw)
 
             if not os.path.exists(fake):
                 current_op += 1
@@ -1759,11 +2067,17 @@ class SymlinkManager(QMainWindow):
             paths_text = "<html>"
             for item in link_entry.get("items", []):
                 type_letter = item['type'][0].upper()
+                fakes = get_item_fakes(item)
                 extra = ""
                 if item['type'] == 'selective':
                     sel_count = len(item.get('selected_files', []))
                     extra = f" <span style='color:{CP_CYAN};'>({sel_count} files)</span>"
-                paths_text += f"<span style='color:#3498db'>[{type_letter}] Target:</span> {item['target']}{extra}<br><span style='color:#9b59b6'>Link:</span> {item['fake']}<br>"
+                if len(fakes) > 1:
+                    extra += f" <span style='color:#c39bd3;'>({len(fakes)} links)</span>"
+                paths_text += f"<span style='color:#3498db'>[{type_letter}] Target:</span> {item['target']}{extra}<br>"
+                for idx_f, fpath in enumerate(fakes):
+                    prefix = "↳ Link:" if len(fakes) > 1 else "Link:"
+                    paths_text += f"<span style='color:#9b59b6'>{prefix}</span> {fpath}<br>"
             paths_text += "</html>"
             
             paths_lbl = QLabel(paths_text)
