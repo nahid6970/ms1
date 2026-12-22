@@ -2,6 +2,9 @@
 from flask import Flask, render_template, request, jsonify
 import json
 import os
+import tempfile
+import threading
+import time
 import uuid
 
 app = Flask(__name__)
@@ -37,6 +40,45 @@ CUSTOM_SYNTAXES_FILE = normalize_path(r'C:\@delta\ms1\flask\5018_cell\custom_syn
 QUICK_TEXTS_FILE = normalize_path(r'C:\@delta\ms1\flask\5018_cell\quick_texts.json')
 SYNTAX_REPLACE_PINS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'syntax_replace_pins.json')
 SETTINGS_FILE = normalize_path(r'C:\@delta\db\5018_cell\setting.json')
+
+# Serialize reads/writes to data.json and sheet_active.json across Flask threads.
+# This prevents concurrent saves from interleaving and avoids Windows os.replace
+# PermissionErrors when a refresh reads data.json during a save.
+DATA_LOCK = threading.RLock()
+
+def atomic_write_json(path, payload, *, indent=2, sort_keys=False, ensure_ascii=False):
+    # Resolve symlinks so os.replace updates the real target file and preserves the symlink.
+    target_path = os.path.realpath(path)
+    target_dir = os.path.dirname(target_path) or '.'
+    os.makedirs(target_dir, exist_ok=True)
+
+    fd, tmp_path = tempfile.mkstemp(
+        dir=target_dir,
+        prefix=f'.{os.path.basename(target_path)}.',
+        suffix='.tmp',
+    )
+    try:
+        with os.fdopen(fd, 'w', encoding='utf-8') as f:
+            json.dump(payload, f, indent=indent, sort_keys=sort_keys, ensure_ascii=ensure_ascii)
+            f.flush()
+            os.fsync(f.fileno())
+
+        last_err = None
+        for attempt in range(5):
+            try:
+                os.replace(tmp_path, target_path)
+                return
+            except PermissionError as e:
+                last_err = e
+                time.sleep(0.05 * (attempt + 1))
+        raise last_err
+    except Exception:
+        try:
+            if os.path.exists(tmp_path):
+                os.remove(tmp_path)
+        except OSError:
+            pass
+        raise
 
 # Pending CLI edits stay in memory until a user approves or rejects them.
 AI_CELL_PROPOSALS = {}
@@ -74,50 +116,51 @@ def load_data():
         'activeSheet': 0
     }
     
-    if os.path.exists(DATA_FILE):
-        with open(DATA_FILE, 'r', encoding='utf-8') as f:
-            file_data = json.load(f)
-            data.update(file_data)
-            
-    if os.path.exists(STATE_FILE):
-        try:
-            with open(STATE_FILE, 'r', encoding='utf-8') as f:
-                content = f.read().strip()
-                if content:
-                    state_data = json.loads(content)
-                    if 'activeSheet' in state_data:
-                        data['activeSheet'] = state_data['activeSheet']
-        except (json.JSONDecodeError, ValueError):
-            pass
+    with DATA_LOCK:
+        if os.path.exists(DATA_FILE):
+            with open(DATA_FILE, 'r', encoding='utf-8') as f:
+                file_data = json.load(f)
+                data.update(file_data)
+                
+        if os.path.exists(STATE_FILE):
+            try:
+                with open(STATE_FILE, 'r', encoding='utf-8') as f:
+                    content = f.read().strip()
+                    if content:
+                        state_data = json.loads(content)
+                        if 'activeSheet' in state_data:
+                            data['activeSheet'] = state_data['activeSheet']
+            except (json.JSONDecodeError, ValueError):
+                pass
                 
     return data
 
 def save_data(data):
-    # Save activeSheet to state file
-    state = {'activeSheet': data.get('activeSheet', 0)}
-    # Ensure directory exists
-    os.makedirs(os.path.dirname(STATE_FILE), exist_ok=True)
-    with open(STATE_FILE, 'w', encoding='utf-8') as f:
-        json.dump(state, f, indent=2, sort_keys=True)
+    data_changed = False
+    with DATA_LOCK:
+        # Save activeSheet to state file atomically
+        state = {'activeSheet': data.get('activeSheet', 0)}
+        atomic_write_json(STATE_FILE, state, indent=2, sort_keys=True, ensure_ascii=False)
+            
+        # Save sheets to data file (excluding activeSheet)
+        content = {k: v for k, v in data.items() if k != 'activeSheet'}
         
-    # Save sheets to data file (excluding activeSheet)
-    content = {k: v for k, v in data.items() if k != 'activeSheet'}
-    
-    # Check if data has actually changed before writing
-    existing_content = None
-    if os.path.exists(DATA_FILE):
-        try:
-            with open(DATA_FILE, 'r', encoding='utf-8') as f:
-                existing_content = json.load(f)
-        except:
-            existing_content = None
-    
-    # Compare: only write if content is different
-    if existing_content != content:
-        with open(DATA_FILE, 'w', encoding='utf-8') as f:
-            json.dump(content, f, indent=2, sort_keys=True, ensure_ascii=False)
+        # Check if data has actually changed before writing
+        existing_content = None
+        if os.path.exists(DATA_FILE):
+            try:
+                with open(DATA_FILE, 'r', encoding='utf-8') as f:
+                    existing_content = json.load(f)
+            except (OSError, json.JSONDecodeError):
+                existing_content = None
         
-        # Auto-export static HTML ONLY if data actually changed
+        # Compare: only write if content is different
+        if existing_content != content:
+            atomic_write_json(DATA_FILE, content, indent=2, sort_keys=True, ensure_ascii=False)
+            data_changed = True
+    
+    # Auto-export static HTML outside the lock ONLY if data actually changed
+    if data_changed:
         try:
             import subprocess
             import sys
@@ -149,9 +192,8 @@ def save_active_sheet():
     index = request.json.get('activeSheet')
     if index is not None:
         state = {'activeSheet': index}
-        os.makedirs(os.path.dirname(STATE_FILE), exist_ok=True)
-        with open(STATE_FILE, 'w') as f:
-            json.dump(state, f, indent=2)
+        with DATA_LOCK:
+            atomic_write_json(STATE_FILE, state, indent=2, sort_keys=True, ensure_ascii=False)
     return jsonify({'success': True})
 
 @app.route('/api/data', methods=['POST'])
@@ -165,7 +207,7 @@ def save_table_data():
             except json.JSONDecodeError:
                 data = None
 
-    if data is None:
+    if not isinstance(data, dict) or not isinstance(data.get('sheets'), list):
         return jsonify({'success': False, 'error': 'Invalid JSON payload'}), 400
 
     save_data(data)
@@ -304,8 +346,7 @@ def get_custom_syntaxes():
 @app.route('/api/custom-syntaxes', methods=['POST'])
 def save_custom_syntaxes():
     syntaxes = request.json
-    with open(CUSTOM_SYNTAXES_FILE, 'w', encoding='utf-8') as f:
-        json.dump(syntaxes, f, indent=2, ensure_ascii=False)
+    atomic_write_json(CUSTOM_SYNTAXES_FILE, syntaxes, indent=2, ensure_ascii=False)
     
     # Auto-export static HTML after saving syntaxes
     try:
@@ -330,8 +371,7 @@ def get_quick_texts():
 @app.route('/api/quick-texts', methods=['POST'])
 def save_quick_texts():
     items = request.json
-    with open(QUICK_TEXTS_FILE, 'w', encoding='utf-8') as f:
-        json.dump(items, f, indent=2, ensure_ascii=False)
+    atomic_write_json(QUICK_TEXTS_FILE, items, indent=2, ensure_ascii=False)
     return jsonify({'success': True})
 
 @app.route('/api/syntax-replace-pins', methods=['GET'])
@@ -354,8 +394,7 @@ def save_syntax_replace_pins():
         for item in pins
     ):
         return jsonify({'success': False, 'error': 'Expected a list of find/replace/side patterns'}), 400
-    with open(SYNTAX_REPLACE_PINS_FILE, 'w', encoding='utf-8') as f:
-        json.dump(pins, f, indent=2, ensure_ascii=False)
+    atomic_write_json(SYNTAX_REPLACE_PINS_FILE, pins, indent=2, ensure_ascii=False)
     return jsonify({'success': True})
 
 @app.route('/api/settings', methods=['GET'])
@@ -372,9 +411,7 @@ def get_settings():
 def save_settings():
     settings = request.json
     try:
-        os.makedirs(os.path.dirname(SETTINGS_FILE), exist_ok=True)
-        with open(SETTINGS_FILE, 'w', encoding='utf-8') as f:
-            json.dump(settings, f, indent=2, sort_keys=True, ensure_ascii=False)
+        atomic_write_json(SETTINGS_FILE, settings, indent=2, sort_keys=True, ensure_ascii=False)
         return jsonify({'success': True})
     except Exception as e:
         return jsonify({'success': False, 'error': str(e)}), 500

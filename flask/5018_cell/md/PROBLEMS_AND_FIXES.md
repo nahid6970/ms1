@@ -1,5 +1,23 @@
 # Problems & Fixes Log
 
+## [2026-12-22 18:32] - Refreshing Immediately After Save Breaks `data.json`
+
+**Problem:** Saving and refreshing the page immediately could leave the app blank or break `data.json`, requiring the JSON changes to be reverted.
+
+**Root Cause:** `data.json` (~11 MB, symlinked to `/c/@delta/db/5018_cell/data.json`) and `sheet_active.json` were opened directly with `open(..., 'w')` and without locking. Opening with `'w'` truncates the file before `json.dump()` finishes, so a concurrent refresh could hit `JSONDecodeError` and overlapping saves could interleave and corrupt the file. In addition, the `Ctrl+S` handler displayed a `"Data saved"` toast before `saveData()` completed, and `saveData({ beacon: true })` ignored `navigator.sendBeacon()` returning `false` on large payloads (>64 KB).
+
+**Solution:**
+1. Added `atomic_write_json()` in `app.py` to resolve symlinks via `os.path.realpath()`, write to a same-directory temp file, flush and `fsync()`, and swap it into place with `os.replace()` (with short `PermissionError` retries on Windows), cleaning up the temp file on failure.
+2. Added `DATA_LOCK` (`threading.RLock`) around `load_data()`, `save_data()`, and `save_active_sheet()`, keeping `export_static.py` outside the lock so refreshes are not blocked by static export.
+3. Validated that `POST /api/data` receives a JSON dict with a `sheets` list before writing, and switched the other JSON write routes (`custom_syntaxes`, `quick_texts`, `syntax_replace_pins`, `settings`) to `atomic_write_json()`.
+4. Removed the premature `showToast('Data saved', 'success')` from the `Ctrl+S` handler in `static/script.js` and fell back to `fetch` when `navigator.sendBeacon()` returns `false`.
+
+**Files Modified:**
+- `app.py` — `atomic_write_json()`, `DATA_LOCK`, payload validation, and atomic JSON writes across routes
+- `static/script.js` — wait for `saveData()` toast on `Ctrl+S` and fallback when `sendBeacon()` fails
+
+---
+
 ## [2026-11-21 21:12] - Proposal Review Preview Dialog Shrinks
 
 **Problem:** Switching the cell proposal review dialog to rendered preview made the window shorter, leaving unused space even when the viewport had room. The Reject and Approve change buttons also lacked icons.

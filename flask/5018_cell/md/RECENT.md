@@ -1,5 +1,21 @@
 # Recent Development Log
 
+## [2026-12-22] - Atomic JSON Saves to Prevent Refresh Corruption
+
+**What Changed:**
+- Prevented `data.json` and `sheet_active.json` truncation/corruption when saving and refreshing immediately by switching JSON writes to atomic temp-file + `os.replace()` (preserving symlinks via `os.path.realpath()`) and serializing reads/writes with `DATA_LOCK`.
+- Validated `POST /api/data` payloads require a dict with a `sheets` list before writing, and ran `export_static.py` outside the lock.
+- Removed the premature `Ctrl+S` `"Data saved"` toast so it only fires after `saveData()` completes, and added a `fetch` fallback when `navigator.sendBeacon()` returns `false`.
+
+**Files Modified:**
+- `app.py` — `atomic_write_json()`, `DATA_LOCK`, payload validation, and atomic writes across JSON routes.
+- `static/script.js` — wait for `saveData()` confirmation on `Ctrl+S` and handle `sendBeacon()` returning `false`.
+- `md/PROBLEMS_AND_FIXES.md` and `md/RECENT.md` — documented root cause and fix.
+
+**Verification:** `python -m py_compile app.py`, `node --check static/script.js`, and an isolated concurrent reader/writer test passed (including malformed `/api/data` returning `400`).
+
+---
+
 ## [2026-12-08] - Constrain Photos in Static Export
 
 **What Changed:**

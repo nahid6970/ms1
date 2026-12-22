@@ -2095,7 +2095,6 @@ function handleKeyboardShortcuts(e) {
         // Small delay to ensure onchange fires before saving
         setTimeout(() => {
             saveData();
-            showToast('Data saved', 'success');
         }, 50);
         return false;
     }
@@ -2822,8 +2821,9 @@ async function saveData(options = {}) {
 
         if (options.beacon && navigator.sendBeacon) {
             const payload = new Blob([JSON.stringify(tableData)], { type: 'application/json' });
-            navigator.sendBeacon('/api/data', payload);
-            return;
+            if (navigator.sendBeacon('/api/data', payload)) {
+                return true;
+            }
         }
 
         const response = await fetch('/api/data', {
