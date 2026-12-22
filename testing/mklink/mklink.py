@@ -33,11 +33,11 @@ def get_item_fakes(item):
     fake = item.get("fake", "")
     return [fake] if fake else []
 
-from PyQt6.QtWidgets import (QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
+from PyQt6.QtWidgets import (QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QGridLayout,
                              QLabel, QPushButton, QLineEdit, QGroupBox, QFormLayout, 
                              QDialog, QMessageBox, QScrollArea, QFrame, QComboBox, QSizePolicy, QFileDialog, QMenu, QCheckBox, QProgressBar)
-from PyQt6.QtCore import Qt, QSize
-from PyQt6.QtGui import QFont, QIcon, QColor, QCursor
+from PyQt6.QtGui import QFont, QIcon, QColor, QCursor, QPainter, QPen, QPolygon
+from PyQt6.QtCore import Qt, QSize, QPoint
 
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
 APP_ICON_FILE = os.path.join(APP_DIR, "icon.svg")
@@ -522,12 +522,23 @@ class SelectiveFileDialog(QDialog):
         self.accept()
 
 
-class ItemRow(QWidget):
+class ItemRow(QFrame):
     def __init__(self, parent=None, link_type="folder", target="", fake="", fakes=None, selected_files=None, excluded_files=None):
         super().__init__(parent)
         self.selected_files = selected_files  # list of relative paths or None
         self.excluded_files = excluded_files  # list of excluded relative paths or None
-        self.extra_fake_rows = []  # list of (row_widget, line_edit) for additional link paths
+        self.dest_rows = []  # list of (row_widget, line_edit, rm_btn)
+
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Maximum)
+
+        # Card styling so grouped source -> multiple links read as one unit
+        self.setObjectName("ItemCard")
+        self.setStyleSheet(f"""
+            QFrame#ItemCard {{
+                background-color: #0d0d0d;
+                border: 1px solid #2b2b2b;
+            }}
+        """)
 
         # Resolve initial list of destination paths
         if fakes is not None and isinstance(fakes, list):
@@ -535,25 +546,42 @@ class ItemRow(QWidget):
         else:
             initial_fakes = [fake] if fake else [""]
 
-        self.outer_layout = QVBoxLayout(self)
-        self.outer_layout.setContentsMargins(0, 5, 0, 5)
-        self.outer_layout.setSpacing(4)
+        self.main_vlayout = QVBoxLayout(self)
+        self.main_vlayout.setContentsMargins(12, 10, 12, 10)
+        self.main_vlayout.setSpacing(6)
 
-        self.layout = QHBoxLayout()
-        self.layout.setContentsMargins(0, 0, 0, 0)
-        
+        # ── TOP ROW: Full-width Source ──
+        self.source_box = QWidget()
+        self.source_box.setStyleSheet("border: none; background: transparent;")
+        source_hlayout = QHBoxLayout(self.source_box)
+        source_hlayout.setContentsMargins(0, 0, 0, 0)
+        source_hlayout.setSpacing(6)
+
         self.type_combo = QComboBox()
         self.type_combo.addItems(["folder", "file", "selective"])
         self.type_combo.setCurrentText(link_type)
-        self.type_combo.setFixedWidth(100)
+        self.type_combo.setFixedWidth(96)
+        self.type_combo.setFixedHeight(28)
         self.type_combo.currentTextChanged.connect(self.update_combo_style)
         self.type_combo.currentTextChanged.connect(self._on_type_changed)
-        
+
         self.target_entry = QLineEdit(target)
         self.target_entry.setPlaceholderText("Source / Target Path")
-        
+        self.target_entry.setFixedHeight(28)
+        self.target_entry.setStyleSheet(f"""
+            QLineEdit {{
+                background-color: {CP_PANEL};
+                color: {CP_CYAN};
+                border: 1px solid #2b4f60;
+                padding: 4px 8px;
+            }}
+            QLineEdit:focus {{
+                border: 1px solid {CP_CYAN};
+            }}
+        """)
+
         target_btn = QPushButton("📂")
-        target_btn.setFixedSize(30, 26)
+        target_btn.setFixedSize(30, 28)
         target_btn.setToolTip("Browse Source Path")
         target_btn.setStyleSheet(f"""
             QPushButton {{
@@ -569,57 +597,17 @@ class ItemRow(QWidget):
             }}
         """)
         target_btn.clicked.connect(self.browse_target)
-        
-        self.fake_entry = QLineEdit(initial_fakes[0])
-        self.fake_entry.setPlaceholderText("Link Path")
-        
-        fake_btn = QPushButton("📂")
-        fake_btn.setFixedSize(30, 26)
-        fake_btn.setToolTip("Browse Link Path")
-        fake_btn.setStyleSheet(f"""
-            QPushButton {{
-                background-color: {CP_DIM};
-                border: 1px solid {CP_DIM};
-                color: white;
-                font-size: 10pt;
-                padding: 0px;
-            }}
-            QPushButton:hover {{
-                border: 1px solid {CP_CYAN};
-                color: {CP_CYAN};
-            }}
-        """)
-        fake_btn.clicked.connect(lambda: self.browse_fake(self.fake_entry))
 
-        # Add extra link destination button (one source -> multiple link locations)
-        self.add_fake_btn = QPushButton("+ Link")
-        self.add_fake_btn.setFixedSize(60, 26)
-        self.add_fake_btn.setToolTip("Add another link destination for this same source")
-        self.add_fake_btn.setStyleSheet(f"""
-            QPushButton {{
-                background-color: {CP_DIM};
-                border: 1px solid #9b59b6;
-                color: #c39bd3;
-                font-size: 8.5pt;
-                padding: 0px;
-            }}
-            QPushButton:hover {{
-                background-color: #9b59b6;
-                color: black;
-            }}
-        """)
-        self.add_fake_btn.clicked.connect(lambda: self.add_extra_fake(""))
-
-        # Select Files button (only visible for "selective" type)
+        # Selective files button (shown inline on source row when type == "selective")
         self.select_files_btn = QPushButton("📋 Select")
-        self.select_files_btn.setFixedSize(80, 26)
+        self.select_files_btn.setFixedHeight(28)
         self.select_files_btn.setStyleSheet(f"""
             QPushButton {{
-                background-color: {CP_DIM};
+                background-color: {CP_PANEL};
                 border: 1px solid {CP_CYAN};
                 color: {CP_CYAN};
-                font-size: 9pt;
-                padding: 0px;
+                font-size: 8.5pt;
+                padding: 0px 10px;
             }}
             QPushButton:hover {{
                 background-color: {CP_CYAN};
@@ -628,16 +616,17 @@ class ItemRow(QWidget):
         """)
         self.select_files_btn.clicked.connect(self.open_selective_dialog)
         self.select_files_btn.setVisible(link_type == "selective")
-        
-        self.remove_btn = QPushButton("❌")
-        self.remove_btn.setFixedSize(30, 26)
-        self.remove_btn.setToolTip("Remove Item")
+
+        self.remove_btn = QPushButton("✕")
+        self.remove_btn.setFixedSize(28, 28)
+        self.remove_btn.setToolTip("Remove entire item")
         self.remove_btn.setStyleSheet(f"""
             QPushButton {{
-                background-color: {CP_DIM};
+                background-color: #1c1013;
                 border: 1px solid {CP_RED};
                 color: {CP_RED};
-                font-size: 8pt;
+                font-size: 10pt;
+                font-weight: bold;
                 padding: 0px;
             }}
             QPushButton:hover {{
@@ -645,46 +634,91 @@ class ItemRow(QWidget):
                 color: white;
             }}
         """)
-        
-        self.layout.addWidget(self.type_combo)
-        self.layout.addWidget(self.target_entry)
-        self.layout.addWidget(target_btn)
-        self.layout.addWidget(self.fake_entry)
-        self.layout.addWidget(fake_btn)
-        self.layout.addWidget(self.add_fake_btn)
-        self.layout.addWidget(self.select_files_btn)
-        self.layout.addWidget(self.remove_btn)
-        self.outer_layout.addLayout(self.layout)
 
-        # Container for extra destination rows
-        self.extra_fakes_layout = QVBoxLayout()
-        self.extra_fakes_layout.setContentsMargins(0, 0, 0, 0)
-        self.extra_fakes_layout.setSpacing(3)
-        self.outer_layout.addLayout(self.extra_fakes_layout)
+        source_hlayout.addWidget(self.type_combo)
+        source_hlayout.addWidget(self.target_entry, stretch=1)
+        source_hlayout.addWidget(target_btn)
+        source_hlayout.addWidget(self.select_files_btn)
+        source_hlayout.addWidget(self.remove_btn)
+        self.main_vlayout.addWidget(self.source_box)
 
-        for extra_path in initial_fakes[1:]:
-            self.add_extra_fake(extra_path)
-        
+        # ── BELOW: Indented stack of full-width destination links with tree trunk ──
+        self.tree_indent = 42  # room for vertical trunk + horizontal branch + arrowhead
+        self.dests_container = QWidget()
+        self.dests_container.setStyleSheet("border: none; background: transparent;")
+        self.dests_layout = QVBoxLayout(self.dests_container)
+        self.dests_layout.setContentsMargins(self.tree_indent, 2, 0, 0)
+        self.dests_layout.setSpacing(6)
+        self.main_vlayout.addWidget(self.dests_container)
+
+        # Footer row aligned directly under destination inputs
+        footer_row = QHBoxLayout()
+        footer_row.setContentsMargins(self.tree_indent, 2, 0, 0)
+        footer_row.setSpacing(8)
+
+        self.add_fake_btn = QPushButton("+ Add Link")
+        self.add_fake_btn.setFixedHeight(22)
+        self.add_fake_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.add_fake_btn.setToolTip("Add another link destination for this same source")
+        self.add_fake_btn.setStyleSheet(f"""
+            QPushButton {{
+                background-color: transparent;
+                border: 1px dashed #6c4680;
+                color: #b78fd0;
+                font-size: 8.5pt;
+                font-weight: bold;
+                padding: 0px 10px;
+            }}
+            QPushButton:hover {{
+                background-color: #2b1d33;
+                border: 1px solid #9b59b6;
+                color: #e2c4f5;
+            }}
+        """)
+        self.add_fake_btn.clicked.connect(lambda: self.add_dest_row(""))
+
+        self.count_badge = QLabel("")
+        self.count_badge.setStyleSheet("color: #8b689f; font-size: 8pt; border: none;")
+
+        footer_row.addWidget(self.add_fake_btn)
+        footer_row.addWidget(self.count_badge)
+        footer_row.addStretch(1)
+        self.main_vlayout.addLayout(footer_row)
+
+        # Add all destination rows uniformly
+        for dest_path in initial_fakes:
+            self.add_dest_row(dest_path)
+
+        # Keep alias to first entry for convenience
+        self.fake_entry = self.dest_rows[0][1] if self.dest_rows else None
+
         # Set initial style
         self.update_combo_style(self.type_combo.currentText())
 
-    def add_extra_fake(self, path=""):
-        sub_widget = QWidget()
-        sub_layout = QHBoxLayout(sub_widget)
-        sub_layout.setContentsMargins(106, 0, 0, 0)
-        sub_layout.setSpacing(6)
-
-        spacer_lbl = QLabel("↳ Same source →")
-        spacer_lbl.setStyleSheet(f"color: #9b59b6; font-size: 8.5pt; border: none;")
-        spacer_lbl.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-        spacer_lbl.setFixedWidth(130)
+    def add_dest_row(self, path=""):
+        row_widget = QWidget()
+        row_widget.setStyleSheet("border: none; background: transparent;")
+        row_layout = QHBoxLayout(row_widget)
+        row_layout.setContentsMargins(0, 0, 0, 0)
+        row_layout.setSpacing(6)
 
         entry = QLineEdit(path)
-        entry.setPlaceholderText("Additional Link Path")
-        entry.setStyleSheet(f"border-color: #5b3a6e;")
+        entry.setPlaceholderText("Link Path")
+        entry.setFixedHeight(28)
+        entry.setStyleSheet(f"""
+            QLineEdit {{
+                background-color: {CP_PANEL};
+                color: {CP_CYAN};
+                border: 1px solid #5b3a6e;
+                padding: 4px 8px;
+            }}
+            QLineEdit:focus {{
+                border: 1px solid #c39bd3;
+            }}
+        """)
 
         browse_btn = QPushButton("📂")
-        browse_btn.setFixedSize(30, 26)
+        browse_btn.setFixedSize(30, 28)
         browse_btn.setToolTip("Browse Link Path")
         browse_btn.setStyleSheet(f"""
             QPushButton {{
@@ -696,47 +730,125 @@ class ItemRow(QWidget):
             }}
             QPushButton:hover {{
                 border: 1px solid #9b59b6;
-                color: #9b59b6;
+                color: #c39bd3;
             }}
         """)
         browse_btn.clicked.connect(lambda checked, e=entry: self.browse_fake(e))
 
         rm_btn = QPushButton("×")
-        rm_btn.setFixedSize(30, 26)
+        rm_btn.setFixedSize(28, 28)
         rm_btn.setToolTip("Remove this link destination")
         rm_btn.setStyleSheet(f"""
             QPushButton {{
-                background-color: {CP_DIM};
-                border: 1px solid {CP_RED};
+                background-color: {CP_PANEL};
+                border: 1px solid #4a2a30;
                 color: {CP_RED};
                 font-size: 11pt;
                 padding: 0px;
             }}
             QPushButton:hover {{
                 background-color: {CP_RED};
+                border-color: {CP_RED};
                 color: white;
             }}
+            QPushButton:disabled {{
+                color: #3a3a3a;
+                border-color: #252525;
+                background-color: transparent;
+            }}
         """)
-        rm_btn.clicked.connect(lambda checked, w=sub_widget: self.remove_extra_fake(w))
+        rm_btn.clicked.connect(lambda checked, w=row_widget, e=entry: self.remove_dest_row(w, e))
 
-        sub_layout.addStretch(1)
-        sub_layout.addWidget(spacer_lbl)
-        sub_layout.addWidget(entry, stretch=2)
-        sub_layout.addWidget(browse_btn)
-        sub_layout.addWidget(rm_btn)
+        row_layout.addWidget(entry, stretch=1)
+        row_layout.addWidget(browse_btn)
+        row_layout.addWidget(rm_btn)
 
-        self.extra_fakes_layout.addWidget(sub_widget)
-        self.extra_fake_rows.append((sub_widget, entry))
+        self.dests_layout.addWidget(row_widget)
+        self.dest_rows.append((row_widget, entry, rm_btn))
+        self._sync_dest_ui()
 
-    def remove_extra_fake(self, sub_widget):
-        self.extra_fake_rows = [(w, e) for (w, e) in self.extra_fake_rows if w is not sub_widget]
-        sub_widget.deleteLater()
+    def remove_dest_row(self, row_widget, entry):
+        if len(self.dest_rows) <= 1:
+            return
+        self.dest_rows = [(w, e, b) for (w, e, b) in self.dest_rows if e is not entry]
+        self.dests_layout.removeWidget(row_widget)
+        row_widget.deleteLater()
+        self.fake_entry = self.dest_rows[0][1] if self.dest_rows else None
+        self._sync_dest_ui()
+
+    def _sync_dest_ui(self):
+        count = len(self.dest_rows)
+        can_remove = count > 1
+        for _, _, rm_btn in self.dest_rows:
+            rm_btn.setEnabled(can_remove)
+        self.count_badge.setText(f"{count} link destinations" if count > 1 else "")
+        self.update()
+
+    def _center_y_in_self(self, w):
+        y = w.height() // 2
+        cur = w
+        while cur is not None and cur is not self:
+            y += cur.y()
+            cur = cur.parentWidget()
+        return y
+
+    def paintEvent(self, event):
+        super().paintEvent(event)
+        if not self.dest_rows:
+            return
+
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+
+        # Anchor under the left side of the source row (directly beneath type_combo)
+        src_bottom_y = self.source_box.y() + self.source_box.height()
+        trunk_x = self.dests_container.x() + 18
+        dest_left_x = self.dests_container.x() + self.tree_indent
+
+        dest_ys = [self._center_y_in_self(entry) for _, entry, _ in self.dest_rows]
+        if not dest_ys:
+            painter.end()
+            return
+
+        line_color = QColor("#9b59b6") if len(dest_ys) > 1 else QColor(CP_CYAN)
+        pen = QPen(line_color, 1.8)
+        pen.setCapStyle(Qt.PenCapStyle.SquareCap)
+        pen.setJoinStyle(Qt.PenJoinStyle.MiterJoin)
+        painter.setPen(pen)
+
+        # Vertical trunk dropping from bottom of source row to last destination
+        painter.drawLine(trunk_x, src_bottom_y, trunk_x, dest_ys[-1])
+
+        # Source anchor dot at bottom of source row
+        painter.setBrush(QColor(CP_CYAN))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.drawEllipse(QPoint(trunk_x, src_bottom_y), 3, 3)
+
+        # Horizontal branch + arrow into each destination input
+        arrow_tip_x = dest_left_x - 3
+        for dy in dest_ys:
+            painter.setPen(pen)
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.drawLine(trunk_x, dy, arrow_tip_x - 5, dy)
+
+            painter.setBrush(line_color)
+            painter.setPen(Qt.PenStyle.NoPen)
+            arrow = QPolygon([
+                QPoint(arrow_tip_x, dy),
+                QPoint(arrow_tip_x - 6, dy - 4),
+                QPoint(arrow_tip_x - 6, dy + 4),
+            ])
+            painter.drawPolygon(arrow)
+
+        painter.end()
 
     def _on_type_changed(self, text):
-        self.select_files_btn.setVisible(text == "selective")
-        if text != "selective":
+        is_sel = text == "selective"
+        self.select_files_btn.setVisible(is_sel)
+        if not is_sel:
             self.selected_files = None
             self.excluded_files = None
+        self.update()
 
     def update_combo_style(self, text):
         if text == "folder":
@@ -796,10 +908,7 @@ class ItemRow(QWidget):
 
     def get_data(self):
         fakes = []
-        primary = self.fake_entry.text().strip()
-        if primary:
-            fakes.append(primary)
-        for _, entry in self.extra_fake_rows:
+        for _, entry, _ in self.dest_rows:
             p = entry.text().strip()
             if p:
                 fakes.append(p)
@@ -2076,7 +2185,11 @@ class SymlinkManager(QMainWindow):
                     extra += f" <span style='color:#c39bd3;'>({len(fakes)} links)</span>"
                 paths_text += f"<span style='color:#3498db'>[{type_letter}] Target:</span> {item['target']}{extra}<br>"
                 for idx_f, fpath in enumerate(fakes):
-                    prefix = "↳ Link:" if len(fakes) > 1 else "Link:"
+                    if len(fakes) > 1:
+                        branch = "└─" if idx_f == len(fakes) - 1 else "├─"
+                        prefix = f"&nbsp;&nbsp;{branch} Link:"
+                    else:
+                        prefix = "Link:"
                     paths_text += f"<span style='color:#9b59b6'>{prefix}</span> {fpath}<br>"
             paths_text += "</html>"
             
