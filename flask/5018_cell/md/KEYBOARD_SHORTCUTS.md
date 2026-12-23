@@ -73,6 +73,7 @@ When the mouse is over rendered cell text and the cell is not being edited:
 - Use **Ctrl+C** to copy the selected source text, or **Ctrl+X** to copy and remove it from the cell.
 - Use **Ctrl+V** to replace the selected text with plain clipboard text, including newlines.
 - Use **Ctrl+Arrow** to expand the active F3 selection. At hidden Markdown markers (e.g. `**`), **Ctrl+Left** and **Ctrl+Right** step separately through the visible character, the hidden syntax, and the adjacent space/character.
+- Use **Ctrl+L** to select the complete raw Markdown line containing the active F3 selection; the line break is excluded.
 - Use plain **Arrow** keys to move a collapsed selection. For a selected range, **Left** contracts its right edge and **Right** contracts its left edge. Shift does not expand the virtual F3 selection.
 - The F3 selection indicator shows the selected source range in brackets, with nearby Markdown syntax visible; hover it for the raw Markdown context.
 - The blue preview highlight marks the selected visible text. If its extent looks different from the text that gets formatted, the raw source selection is still what the formatter applies; see [F3 Selection and Preview Highlight](F3_SELECTION_HIGHLIGHT.md).

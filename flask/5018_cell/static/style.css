@@ -45,8 +45,7 @@ body {
 }
 
 .sheet-tabs {
-    display: flex;
-    align-items: center;
+    display: block;
     gap: 10px;
     padding: 10px 20px;
     background-color: #f8f9fa;
@@ -3588,8 +3587,10 @@ td input::-moz-selection {
     align-items: center;
     gap: 1px;
     max-width: calc(100vw - 24px);
-    overflow: hidden;
-    white-space: pre;
+    overflow: auto;
+    max-height: min(35vh, 220px);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
     background: #202938;
     color: #ffffff;
     border: 1px solid rgba(255, 255, 255, 0.8);

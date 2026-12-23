@@ -1694,6 +1694,41 @@ function handleF10ActiveKey(e) {
         return moveF10SelectionVertical(1, e.ctrlKey);
     }
 
+    if (e.ctrlKey && !e.shiftKey && e.key.toLowerCase() === 'l') {
+        consume();
+        const value = input.value || '';
+        const position = Math.min(f10FormatterAnchor.start, value.length);
+        const lineStart = value.lastIndexOf('\n', Math.max(0, position - 1)) + 1;
+        const nextNewline = value.indexOf('\n', position);
+        const lineEnd = nextNewline === -1 ? value.length : nextNewline;
+        f10FormatterAnchor = {
+            ...f10FormatterAnchor,
+            input,
+            start: lineStart,
+            end: lineEnd,
+            syntaxBaseStart: lineStart,
+            syntaxBaseEnd: lineEnd,
+            selectedSyntaxRange: null,
+            rawText: value.substring(lineStart, lineEnd),
+            matches: null
+        };
+        const visibleLineText = getSyntaxVisibleText(value, lineStart, lineEnd);
+        if (visibleLineText) {
+            const visibleBeforeLine = getSyntaxVisibleText(value, 0, lineStart);
+            const occurrenceIndex = visibleBeforeLine.split(visibleLineText).length - 1;
+            const cell = input.closest('td[data-row][data-col]');
+            const preview = cell?.querySelector('.markdown-preview');
+            f10FormatterAnchor.previewRange = preview
+                ? findRenderedTextRangeByOccurrence(preview, visibleLineText, occurrenceIndex)
+                : null;
+        } else {
+            f10FormatterAnchor.previewRange = null;
+        }
+        showF10SelectionHighlight(f10FormatterAnchor);
+        updateF10ActiveIndicator();
+        return true;
+    }
+
     // Only Ctrl+Arrow is part of F3 selection navigation. Let other Ctrl
     // shortcuts retain their normal behavior.
     if (e.ctrlKey) return false;
