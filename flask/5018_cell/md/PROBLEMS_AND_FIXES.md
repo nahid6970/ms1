@@ -1,5 +1,26 @@
 # Problems & Fixes Log
 
+## [2026-12-23] - Wrong F3 Preview Highlight in Standard Markdown Cells (e.g. `Ctrl+L`)
+
+**Problem:** Pressing `Ctrl+L` in outside-edit F3 mode inside a Standard Markdown cell highlighted the wrong lines/text in `.markdown-preview` (for example, starting from earlier list items instead of the selected `Q90` line).
+
+**Root Cause:**
+1. `getPreviewRangeForRawSelection()` relied on `calculateVisibleToRawMap()`, which strips custom app syntax but does **not** strip Standard Markdown syntax rendered by `marked.js` (such as `* ` bullet markers, single `*italic*` markers, `# ` headings, or `> ` blockquotes).
+2. KaTeX math elements include hidden `.katex-mathml` DOM nodes whose text was counted alongside `.katex-html` when measuring preview offsets.
+
+Together these shifted the computed visible offset significantly (by ~626 characters before `Q90` in `Oct 2026` `R4C0`), causing `expectedText` matching to miss and fall back to the wrong range.
+
+**Solution:**
+1. Added `shouldSkipPreviewNode()` (skipping `.katex-mathml`) and `getPreviewVisibleTextFromRoot()` in `static/script.js`, and reused them across `getRenderedTextOffset()`, `getRenderedWordOccurrenceIndex()`, `createRangeFromVisibleOffsets()`, `findRenderedTextRange()`, and `findRenderedTextRangeByOccurrence()`.
+2. Added `getStandardMarkdownExpectedText()` using `marked.parse()` / `marked.parseInline()` plus `applyCustomColorSyntaxesForStandardMarkdown()` so expected text matches what `.standard-markdown-preview` actually renders.
+3. Updated `getPreviewRangeForRawSelection()` to match `.standard-markdown-preview` selections directly against the rendered preview text (using occurrence count when duplicated) before falling back to raw-to-visible mapping.
+
+**Files Modified:**
+- `static/script.js` — visible text traversal helpers, Standard Markdown expected-text matching, and `Ctrl+L` cleanup.
+- `md/F3_SELECTION_HIGHLIGHT.md` and `md/RECENT.md` — updated documentation.
+
+---
+
 ## [2026-12-22 18:32] - Refreshing Immediately After Save Breaks `data.json`
 
 **Problem:** Saving and refreshing the page immediately could leave the app blank or break `data.json`, requiring the JSON changes to be reverted.

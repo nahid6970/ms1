@@ -1,5 +1,20 @@
 # Recent Development Log
 
+## [2026-12-23] - Fix Standard Markdown F3 Highlight Alignment & Center Top Indicator
+
+**What Changed:**
+- Fixed misaligned outside-edit F3 preview highlights (including `Ctrl+L` line selection) in Standard Markdown cells containing `marked.js` syntax (`* ` bullets, `*italic*`, headings, blockquotes) and KaTeX math.
+- Added `shouldSkipPreviewNode()` (ignores `.katex-mathml`) and `getPreviewVisibleTextFromRoot()`, reused across preview offset/range helpers.
+- Added `getStandardMarkdownExpectedText()` and updated `getPreviewRangeForRawSelection()` to match `.standard-markdown-preview` selections directly against rendered preview text.
+- Centered `.f10-active-indicator` (`left: 50%; transform: translateX(-50%)`) with `width: max-content`, `box-sizing: border-box`, and wider side margins (`max-width: min(calc(100vw - 96px), 85vw)`).
+
+**Files Modified:**
+- `static/script.js` — Standard Markdown expected-text matching and consistent visible-text traversal excluding `.katex-mathml`.
+- `static/style.css` — centered `.f10-active-indicator` with increased left/right margins.
+- `md/F3_SELECTION_HIGHLIGHT.md`, `md/PROBLEMS_AND_FIXES.md`, and `md/RECENT.md` — updated documentation.
+
+---
+
 ## [2026-12-23] - Select the Active Markdown Line with Ctrl+L
 
 **What Changed:**
