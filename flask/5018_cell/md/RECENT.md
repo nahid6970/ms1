@@ -1,5 +1,18 @@
 # Recent Development Log
 
+## [2026-12-23] - Select the Active Markdown Line with Ctrl+L
+
+**What Changed:**
+- Outside-edit F3 selection now supports **Ctrl+L** to select the complete raw Markdown line containing the active selection, excluding its line break.
+- The F3 selection indicator and preview highlight update to reflect the selected line.
+- Long raw selection context can wrap and scroll within a bounded indicator area; sheet tabs use block layout.
+
+**Files Modified:**
+- `static/script.js` and `static/style.css` — implement line selection and adjust selection indicator and sheet tab styling.
+- `md/KEYBOARD_SHORTCUTS.md` and `md/RECENT.md` — document the shortcut and commit.
+
+---
+
 ## [2026-12-22] - Atomic JSON Saves to Prevent Refresh Corruption
 
 **What Changed:**

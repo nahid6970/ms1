@@ -656,6 +656,11 @@ function getRenderedWordOccurrenceIndex(root, visibleWord, targetOffset) {
 }
 
 function clearF10SelectionHighlight() {
+    // Remove cell highlight class from all cells
+    document.querySelectorAll('.f10-active-cell').forEach(cell => {
+        cell.classList.remove('f10-active-cell');
+    });
+
     if (f10HighlightOverlay && f10HighlightOverlay.isConnected) {
         f10HighlightOverlay.remove();
     }
@@ -739,6 +744,9 @@ function showF10SelectionHighlight(selection) {
         selection.previewRange.endContainer.isConnected) {
         const cell = liveInput.closest('td[data-row][data-col]');
         if (!cell) return;
+
+        // Highlight the main cell
+        cell.classList.add('f10-active-cell');
 
         const cellRect = cell.getBoundingClientRect();
         const overlay = document.createElement('div');
