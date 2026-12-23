@@ -441,6 +441,7 @@ function getRenderedTextOffset(root, targetNode, targetOffset) {
                 found = true;
                 return;
             }
+            if (shouldSkipPreviewNode(node)) return;
             if (node.nodeType === Node.TEXT_NODE) {
                 offset += node.textContent.replace(/\u200B/g, '').length;
                 return;
@@ -621,21 +622,46 @@ function getRenderedWordOccurrences(root, visibleWord) {
     return occurrences;
 }
 
-function getRenderedWordOccurrenceIndex(root, visibleWord, targetOffset) {
-    if (!root || !visibleWord) return -1;
-    let renderedText = '';
-    const appendText = node => {
+function shouldSkipPreviewNode(node) {
+    return node.nodeType === Node.ELEMENT_NODE &&
+        node.classList?.contains('katex-mathml');
+}
+
+function getPreviewVisibleTextFromRoot(root) {
+    let text = '';
+    const walk = node => {
+        if (shouldSkipPreviewNode(node)) return;
         if (node.nodeType === Node.TEXT_NODE) {
-            renderedText += (node.textContent || '').replace(/\u200B/g, '');
+            text += (node.textContent || '').replace(/\u200B/g, '');
             return;
         }
         if (node.nodeName === 'BR') {
-            renderedText += '\n';
+            text += '\n';
             return;
         }
-        for (const child of node.childNodes) appendText(child);
+        for (const child of node.childNodes) walk(child);
     };
-    appendText(root);
+    walk(root);
+    return text;
+}
+
+function getStandardMarkdownExpectedText(rawText, atLineStart = true) {
+    if (!rawText) return '';
+    if (!window.marked) return String(rawText);
+    const temp = document.createElement('div');
+    let html = atLineStart
+        ? window.marked.parse(String(rawText), { breaks: true, gfm: true })
+        : window.marked.parseInline(String(rawText), { breaks: true, gfm: true });
+    if (typeof applyCustomColorSyntaxesForStandardMarkdown === 'function') {
+        html = applyCustomColorSyntaxesForStandardMarkdown(html);
+    }
+    temp.innerHTML = html;
+    return getPreviewVisibleTextFromRoot(temp).replace(/^\n+|\n+$/g, '');
+}
+
+function getRenderedWordOccurrenceIndex(root, visibleWord, targetOffset) {
+    if (!root || !visibleWord) return -1;
+    const renderedText = getPreviewVisibleTextFromRoot(root);
 
     const isBoundaryChar = char => !char || !/[a-zA-Z0-9\u0980-\u09FF]/.test(char);
     const offsets = [];
@@ -1206,7 +1232,7 @@ function createRangeFromVisibleOffsets(root, startOffset, endOffset) {
     };
 
     const walk = (node) => {
-        if (endSet) return;
+        if (endSet || shouldSkipPreviewNode(node)) return;
 
         if (node.nodeType === Node.TEXT_NODE) {
             const text = node.textContent;
@@ -1277,19 +1303,7 @@ function getSyntaxVisibleText(rawText, rawStart = 0, rawEnd = null) {
 function findRenderedTextRange(root, targetText, approximateOffset = 0) {
     if (!root || !targetText) return null;
 
-    let renderedText = '';
-    const walk = node => {
-        if (node.nodeType === Node.TEXT_NODE) {
-            renderedText += node.textContent.replace(/\u200B/g, '');
-            return;
-        }
-        if (node.nodeName === 'BR') {
-            renderedText += '\n';
-            return;
-        }
-        for (const child of node.childNodes) walk(child);
-    };
-    walk(root);
+    const renderedText = getPreviewVisibleTextFromRoot(root);
 
     let bestOffset = -1;
     let bestDistance = Infinity;
@@ -1312,19 +1326,7 @@ function findRenderedTextRange(root, targetText, approximateOffset = 0) {
 
 function findRenderedTextRangeByOccurrence(root, targetText, occurrenceIndex) {
     if (!root || !targetText || occurrenceIndex < 0) return null;
-    let renderedText = '';
-    const appendText = node => {
-        if (node.nodeType === Node.TEXT_NODE) {
-            renderedText += (node.textContent || '').replace(/\u200B/g, '');
-            return;
-        }
-        if (node.nodeName === 'BR') {
-            renderedText += '\n';
-            return;
-        }
-        for (const child of node.childNodes) appendText(child);
-    };
-    appendText(root);
+    const renderedText = getPreviewVisibleTextFromRoot(root);
 
     let from = 0;
     for (let index = 0; index <= occurrenceIndex; index++) {
@@ -1346,6 +1348,26 @@ function getPreviewRangeForRawSelection(input, start, end) {
     if (!preview || preview.classList.contains('editing')) return null;
 
     const raw = input.value || '';
+    const isStandardMarkdown = preview.classList.contains('standard-markdown-preview');
+    if (isStandardMarkdown && start < end) {
+        const atLineStart = start === 0 || raw[start - 1] === '\n';
+        const expectedText = getStandardMarkdownExpectedText(raw.slice(start, end), atLineStart);
+        if (expectedText) {
+            const renderedText = getPreviewVisibleTextFromRoot(preview);
+            const firstMatch = renderedText.indexOf(expectedText);
+            if (firstMatch !== -1) {
+                if (renderedText.indexOf(expectedText, firstMatch + 1) === -1) {
+                    return createRangeFromVisibleOffsets(preview, firstMatch, firstMatch + expectedText.length);
+                }
+                const visibleBefore = getStandardMarkdownExpectedText(raw.slice(0, start), true);
+                const occurrenceIndex = visibleBefore.split(expectedText).length - 1;
+                const exactOccurrence = findRenderedTextRangeByOccurrence(preview, expectedText, occurrenceIndex);
+                if (exactOccurrence) return exactOccurrence;
+                return createRangeFromVisibleOffsets(preview, firstMatch, firstMatch + expectedText.length);
+            }
+        }
+    }
+
     const visibleStart = findVisibleOffsetFromRaw(raw, start);
     const visibleEnd = findVisibleOffsetFromRaw(raw, end);
     const range = createRangeFromVisibleOffsets(preview, visibleStart, Math.max(visibleStart, visibleEnd));
@@ -1709,6 +1731,7 @@ function handleF10ActiveKey(e) {
         const lineStart = value.lastIndexOf('\n', Math.max(0, position - 1)) + 1;
         const nextNewline = value.indexOf('\n', position);
         const lineEnd = nextNewline === -1 ? value.length : nextNewline;
+
         f10FormatterAnchor = {
             ...f10FormatterAnchor,
             input,
@@ -1718,20 +1741,12 @@ function handleF10ActiveKey(e) {
             syntaxBaseEnd: lineEnd,
             selectedSyntaxRange: null,
             rawText: value.substring(lineStart, lineEnd),
-            matches: null
+            matches: null,
+            visibleStart: findVisibleOffsetFromRaw(value, lineStart),
+            visibleEnd: findVisibleOffsetFromRaw(value, lineEnd),
+            previewRange: getPreviewRangeForRawSelection(input, lineStart, lineEnd)
         };
-        const visibleLineText = getSyntaxVisibleText(value, lineStart, lineEnd);
-        if (visibleLineText) {
-            const visibleBeforeLine = getSyntaxVisibleText(value, 0, lineStart);
-            const occurrenceIndex = visibleBeforeLine.split(visibleLineText).length - 1;
-            const cell = input.closest('td[data-row][data-col]');
-            const preview = cell?.querySelector('.markdown-preview');
-            f10FormatterAnchor.previewRange = preview
-                ? findRenderedTextRangeByOccurrence(preview, visibleLineText, occurrenceIndex)
-                : null;
-        } else {
-            f10FormatterAnchor.previewRange = null;
-        }
+
         showF10SelectionHighlight(f10FormatterAnchor);
         updateF10ActiveIndicator();
         return true;
