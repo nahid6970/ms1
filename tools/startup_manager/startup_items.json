@@ -15,7 +15,11 @@
     "id": "e7bbfe3d17ea464db13a148c32f611d4",
     "working_dir": "",
     "delay_seconds": 0,
-    "custom_ps1_enabled": false
+    "custom_ps1_enabled": false,
+    "skip_if_running": false,
+    "log_output": false,
+    "group": "",
+    "order": 100
   },
   {
     "Command": "C:\\@delta\\ms1\\test_project\\ollama-chat-app\\server.py",
@@ -34,7 +38,11 @@
     "working_dir": "",
     "hide_terminal": true,
     "delay_seconds": 0,
-    "custom_ps1_enabled": false
+    "custom_ps1_enabled": false,
+    "skip_if_running": false,
+    "log_output": false,
+    "group": "",
+    "order": 100
   },
   {
     "Command": "C:\\@delta\\ms1\\flask\\5001_share_text\\share_text.py",
@@ -52,7 +60,11 @@
     "delay_seconds": 0,
     "script_enabled": false,
     "custom_ps1_enabled": false,
-    "ps1_command": ""
+    "ps1_command": "",
+    "skip_if_running": false,
+    "log_output": false,
+    "group": "",
+    "order": 100
   },
   {
     "name": "Flask - 5002 - Share File",
@@ -65,12 +77,16 @@
     "ExecutableType": "ahk_v2",
     "run_as_admin": false,
     "hide_terminal": true,
-    "script_enabled": false,
+    "script_enabled": true,
     "added_at": 1784182568.68742,
     "id": "aa31b6550eee4e74bbff8184d3e58dee",
     "working_dir": "",
     "delay_seconds": 0,
-    "custom_ps1_enabled": false
+    "custom_ps1_enabled": false,
+    "skip_if_running": false,
+    "log_output": false,
+    "group": "",
+    "order": 100
   },
   {
     "name": "Flask - 5003 - Browse Files",
@@ -88,7 +104,11 @@
     "id": "8b7b58c988194f348d4b0dac5e2fb91a",
     "working_dir": "",
     "delay_seconds": 0,
-    "custom_ps1_enabled": false
+    "custom_ps1_enabled": false,
+    "skip_if_running": false,
+    "log_output": false,
+    "group": "",
+    "order": 100
   },
   {
     "Command": "C:\\@delta\\ms1\\flask\\5005_GameARR\\GameARR.py",
@@ -106,7 +126,11 @@
     "delay_seconds": 0,
     "script_enabled": false,
     "custom_ps1_enabled": false,
-    "ps1_command": ""
+    "ps1_command": "",
+    "skip_if_running": false,
+    "log_output": false,
+    "group": "",
+    "order": 100
   },
   {
     "Command": "C:\\@delta\\ms1\\flask\\5006_Run_Commands\\Run_Commands.py",
@@ -124,7 +148,11 @@
     "delay_seconds": 0,
     "script_enabled": false,
     "custom_ps1_enabled": false,
-    "ps1_command": ""
+    "ps1_command": "",
+    "skip_if_running": false,
+    "log_output": false,
+    "group": "",
+    "order": 100
   },
   {
     "name": "Flask - 5007 - ControlBy Android",
@@ -137,12 +165,16 @@
     "ExecutableType": "ahk_v2",
     "run_as_admin": false,
     "hide_terminal": true,
-    "script_enabled": false,
+    "script_enabled": true,
     "added_at": 1786859621.5566843,
     "id": "0fd5b4c97d9340f3918c751c13d37b59",
     "working_dir": "",
     "delay_seconds": 0,
-    "custom_ps1_enabled": false
+    "custom_ps1_enabled": false,
+    "skip_if_running": false,
+    "log_output": false,
+    "group": "",
+    "order": 100
   },
   {
     "Command": "C:\\@delta\\ms1\\flask\\5008_esports_scheduler\\Esports_Match_Schedule.py",
@@ -160,7 +192,11 @@
     "delay_seconds": 0,
     "script_enabled": false,
     "custom_ps1_enabled": false,
-    "ps1_command": ""
+    "ps1_command": "",
+    "skip_if_running": false,
+    "log_output": false,
+    "group": "",
+    "order": 100
   },
   {
     "Command": "C:\\@delta\\ms1\\flask\\5009_MCQ\\app.py",
@@ -178,7 +214,11 @@
     "delay_seconds": 0,
     "script_enabled": false,
     "custom_ps1_enabled": false,
-    "ps1_command": ""
+    "ps1_command": "",
+    "skip_if_running": false,
+    "log_output": false,
+    "group": "",
+    "order": 100
   },
   {
     "Command": "C:\\@delta\\ms1\\flask\\5010_coc\\Clash_of_Clans.py",
@@ -196,7 +236,11 @@
     "delay_seconds": 0,
     "script_enabled": false,
     "custom_ps1_enabled": false,
-    "ps1_command": ""
+    "ps1_command": "",
+    "skip_if_running": false,
+    "log_output": false,
+    "group": "",
+    "order": 100
   },
   {
     "Command": "C:\\@delta\\ms1\\scripts\\clipboard.py",
@@ -214,7 +258,11 @@
     "delay_seconds": 0,
     "custom_ps1_enabled": false,
     "ps1_command": "",
-    "ExecutableType": "other"
+    "ExecutableType": "other",
+    "skip_if_running": false,
+    "log_output": false,
+    "group": "",
+    "order": 100
   },
   {
     "Command": "",
@@ -232,10 +280,14 @@
     "script_enabled": false,
     "custom_ps1_enabled": false,
     "ps1_command": "",
-    "ExecutableType": "other"
+    "ExecutableType": "other",
+    "skip_if_running": false,
+    "log_output": false,
+    "group": "",
+    "order": 100
   },
   {
-    "name": "mypygui",
+    "name": "Statusbar",
     "type": "Command",
     "paths": [
       "pythonw.exe"
@@ -245,12 +297,16 @@
     "ExecutableType": "ahk_v2",
     "run_as_admin": false,
     "hide_terminal": false,
-    "script_enabled": false,
+    "script_enabled": true,
     "added_at": 1794043987.2751982,
     "id": "a4f68eb1c97c486e814986c99d3ba838",
     "working_dir": "",
     "delay_seconds": 0,
-    "custom_ps1_enabled": false
+    "custom_ps1_enabled": false,
+    "skip_if_running": false,
+    "log_output": false,
+    "group": "",
+    "order": 100
   },
   {
     "Command": "",
@@ -268,7 +324,11 @@
     "script_enabled": false,
     "custom_ps1_enabled": false,
     "ps1_command": "",
-    "ExecutableType": "other"
+    "ExecutableType": "other",
+    "skip_if_running": false,
+    "log_output": false,
+    "group": "",
+    "order": 100
   },
   {
     "Command": "",
@@ -286,7 +346,11 @@
     "script_enabled": false,
     "custom_ps1_enabled": false,
     "ps1_command": "",
-    "ExecutableType": "other"
+    "ExecutableType": "other",
+    "skip_if_running": false,
+    "log_output": false,
+    "group": "",
+    "order": 100
   },
   {
     "Command": "",
@@ -304,7 +368,11 @@
     "script_enabled": false,
     "custom_ps1_enabled": false,
     "ps1_command": "",
-    "ExecutableType": "other"
+    "ExecutableType": "other",
+    "skip_if_running": false,
+    "log_output": false,
+    "group": "",
+    "order": 100
   },
   {
     "Command": "",
@@ -322,7 +390,11 @@
     "script_enabled": false,
     "custom_ps1_enabled": false,
     "ps1_command": "",
-    "ExecutableType": "other"
+    "ExecutableType": "other",
+    "skip_if_running": false,
+    "log_output": false,
+    "group": "",
+    "order": 100
   },
   {
     "Command": "",
@@ -340,7 +412,11 @@
     "script_enabled": false,
     "custom_ps1_enabled": false,
     "ps1_command": "",
-    "ExecutableType": "other"
+    "ExecutableType": "other",
+    "skip_if_running": false,
+    "log_output": false,
+    "group": "",
+    "order": 100
   },
   {
     "Command": "",
@@ -358,7 +434,11 @@
     "script_enabled": false,
     "custom_ps1_enabled": false,
     "ps1_command": "",
-    "ExecutableType": "other"
+    "ExecutableType": "other",
+    "skip_if_running": false,
+    "log_output": false,
+    "group": "",
+    "order": 100
   },
   {
     "Command": "",
@@ -376,7 +456,11 @@
     "script_enabled": false,
     "custom_ps1_enabled": false,
     "ps1_command": "",
-    "ExecutableType": "other"
+    "ExecutableType": "other",
+    "skip_if_running": false,
+    "log_output": false,
+    "group": "",
+    "order": 100
   },
   {
     "Command": "",
@@ -394,7 +478,11 @@
     "delay_seconds": 0,
     "custom_ps1_enabled": false,
     "ps1_command": "",
-    "ExecutableType": "other"
+    "ExecutableType": "other",
+    "skip_if_running": false,
+    "log_output": false,
+    "group": "",
+    "order": 100
   },
   {
     "Command": "",
@@ -412,7 +500,11 @@
     "delay_seconds": 0,
     "custom_ps1_enabled": false,
     "ps1_command": "",
-    "ExecutableType": "other"
+    "ExecutableType": "other",
+    "skip_if_running": false,
+    "log_output": false,
+    "group": "",
+    "order": 100
   },
   {
     "Command": "",
@@ -430,7 +522,11 @@
     "script_enabled": false,
     "custom_ps1_enabled": false,
     "ps1_command": "",
-    "ExecutableType": "other"
+    "ExecutableType": "other",
+    "skip_if_running": false,
+    "log_output": false,
+    "group": "",
+    "order": 100
   },
   {
     "Command": "",
@@ -448,7 +544,11 @@
     "script_enabled": false,
     "custom_ps1_enabled": false,
     "ps1_command": "",
-    "ExecutableType": "other"
+    "ExecutableType": "other",
+    "skip_if_running": false,
+    "log_output": false,
+    "group": "",
+    "order": 100
   },
   {
     "Command": "",
@@ -466,7 +566,11 @@
     "script_enabled": false,
     "custom_ps1_enabled": false,
     "ps1_command": "",
-    "ExecutableType": "other"
+    "ExecutableType": "other",
+    "skip_if_running": false,
+    "log_output": false,
+    "group": "",
+    "order": 100
   },
   {
     "Command": "",
@@ -484,7 +588,11 @@
     "script_enabled": false,
     "custom_ps1_enabled": false,
     "ps1_command": "",
-    "ExecutableType": "other"
+    "ExecutableType": "other",
+    "skip_if_running": false,
+    "log_output": false,
+    "group": "",
+    "order": 100
   },
   {
     "Command": "",
@@ -499,10 +607,14 @@
     "hide_terminal": false,
     "run_as_admin": false,
     "delay_seconds": 0,
-    "script_enabled": false,
+    "script_enabled": true,
     "custom_ps1_enabled": false,
     "ps1_command": "",
-    "ExecutableType": "other"
+    "ExecutableType": "other",
+    "skip_if_running": false,
+    "log_output": false,
+    "group": "",
+    "order": 100
   },
   {
     "Command": "",
@@ -520,7 +632,11 @@
     "script_enabled": false,
     "custom_ps1_enabled": false,
     "ps1_command": "",
-    "ExecutableType": "other"
+    "ExecutableType": "other",
+    "skip_if_running": false,
+    "log_output": false,
+    "group": "",
+    "order": 100
   },
   {
     "Command": "--hidden",
@@ -538,7 +654,11 @@
     "script_enabled": false,
     "custom_ps1_enabled": false,
     "ps1_command": "",
-    "ExecutableType": "other"
+    "ExecutableType": "other",
+    "skip_if_running": false,
+    "log_output": false,
+    "group": "",
+    "order": 100
   },
   {
     "Command": "",
@@ -556,7 +676,11 @@
     "script_enabled": false,
     "custom_ps1_enabled": false,
     "ps1_command": "",
-    "ExecutableType": "other"
+    "ExecutableType": "other",
+    "skip_if_running": false,
+    "log_output": false,
+    "group": "",
+    "order": 100
   },
   {
     "Command": "",
@@ -574,7 +698,11 @@
     "delay_seconds": 0,
     "script_enabled": false,
     "custom_ps1_enabled": false,
-    "ps1_command": ""
+    "ps1_command": "",
+    "skip_if_running": false,
+    "log_output": false,
+    "group": "",
+    "order": 100
   },
   {
     "Command": "\"--profile=\" \"--configuration=\"",
@@ -592,7 +720,11 @@
     "script_enabled": false,
     "custom_ps1_enabled": false,
     "ps1_command": "",
-    "ExecutableType": "other"
+    "ExecutableType": "other",
+    "skip_if_running": false,
+    "log_output": false,
+    "group": "",
+    "order": 100
   },
   {
     "Command": "",
@@ -610,7 +742,11 @@
     "script_enabled": false,
     "custom_ps1_enabled": false,
     "ps1_command": "",
-    "ExecutableType": "other"
+    "ExecutableType": "other",
+    "skip_if_running": false,
+    "log_output": false,
+    "group": "",
+    "order": 100
   },
   {
     "Command": "",
@@ -628,7 +764,11 @@
     "script_enabled": false,
     "custom_ps1_enabled": false,
     "ps1_command": "",
-    "ExecutableType": "other"
+    "ExecutableType": "other",
+    "skip_if_running": false,
+    "log_output": false,
+    "group": "",
+    "order": 100
   },
   {
     "Command": "",
@@ -646,7 +786,11 @@
     "script_enabled": false,
     "custom_ps1_enabled": false,
     "ps1_command": "",
-    "ExecutableType": "other"
+    "ExecutableType": "other",
+    "skip_if_running": false,
+    "log_output": false,
+    "group": "",
+    "order": 100
   },
   {
     "Command": "",
@@ -664,7 +808,11 @@
     "script_enabled": false,
     "custom_ps1_enabled": false,
     "ps1_command": "",
-    "ExecutableType": "other"
+    "ExecutableType": "other",
+    "skip_if_running": false,
+    "log_output": false,
+    "group": "",
+    "order": 100
   },
   {
     "Command": "--no-startup-window /prefetch:5",
@@ -682,7 +830,11 @@
     "script_enabled": false,
     "custom_ps1_enabled": false,
     "ps1_command": "",
-    "ExecutableType": "other"
+    "ExecutableType": "other",
+    "skip_if_running": false,
+    "log_output": false,
+    "group": "",
+    "order": 100
   },
   {
     "Command": "--no-startup-window --win-session-start",
@@ -700,7 +852,11 @@
     "script_enabled": false,
     "custom_ps1_enabled": false,
     "ps1_command": "",
-    "ExecutableType": "other"
+    "ExecutableType": "other",
+    "skip_if_running": false,
+    "log_output": false,
+    "group": "",
+    "order": 100
   },
   {
     "Command": "C:\\@delta\\ms1\\flask\\5000_myhome\\app.py",
@@ -718,7 +874,11 @@
     "delay_seconds": 0,
     "script_enabled": false,
     "custom_ps1_enabled": false,
-    "ps1_command": ""
+    "ps1_command": "",
+    "skip_if_running": false,
+    "log_output": false,
+    "group": "",
+    "order": 100
   },
   {
     "Command": "",
@@ -736,7 +896,11 @@
     "delay_seconds": 0,
     "script_enabled": false,
     "custom_ps1_enabled": false,
-    "ps1_command": ""
+    "ps1_command": "",
+    "skip_if_running": false,
+    "log_output": false,
+    "group": "",
+    "order": 100
   },
   {
     "name": "Flask - 5011 - TV Show",
@@ -749,12 +913,16 @@
     "ExecutableType": "ahk_v2",
     "run_as_admin": false,
     "hide_terminal": true,
-    "script_enabled": false,
+    "script_enabled": true,
     "added_at": 1784204330.5752656,
     "id": "966a1d05b60d41a3bcf08b7f5f3bb6f4",
     "working_dir": "",
     "delay_seconds": 0,
-    "custom_ps1_enabled": false
+    "custom_ps1_enabled": false,
+    "skip_if_running": false,
+    "log_output": false,
+    "group": "",
+    "order": 100
   },
   {
     "Command": "C:\\@delta\\ms1\\flask\\5015_job\\job_tracker\\app.py",
@@ -772,7 +940,11 @@
     "delay_seconds": 0,
     "script_enabled": false,
     "custom_ps1_enabled": false,
-    "ps1_command": ""
+    "ps1_command": "",
+    "skip_if_running": false,
+    "log_output": false,
+    "group": "",
+    "order": 100
   },
   {
     "name": "Flask - 5013 - Movies",
@@ -790,7 +962,11 @@
     "id": "457bf8c019dd4f468e989743bb85c76f",
     "working_dir": "",
     "delay_seconds": 0,
-    "custom_ps1_enabled": false
+    "custom_ps1_enabled": false,
+    "skip_if_running": false,
+    "log_output": false,
+    "group": "",
+    "order": 100
   },
   {
     "Command": "",
@@ -808,7 +984,11 @@
     "delay_seconds": 0,
     "script_enabled": false,
     "custom_ps1_enabled": false,
-    "ps1_command": ""
+    "ps1_command": "",
+    "skip_if_running": false,
+    "log_output": false,
+    "group": "",
+    "order": 100
   },
   {
     "name": "Flask - 5016 - Sync W Android",
@@ -821,12 +1001,16 @@
     "ExecutableType": "ahk_v2",
     "run_as_admin": false,
     "hide_terminal": false,
-    "script_enabled": false,
+    "script_enabled": true,
     "added_at": 1784170289.994019,
     "id": "b8825e70d1f1474aa379f725f4879859",
     "working_dir": "",
     "delay_seconds": 0,
-    "custom_ps1_enabled": false
+    "custom_ps1_enabled": false,
+    "skip_if_running": false,
+    "log_output": false,
+    "group": "",
+    "order": 100
   },
   {
     "Command": "C:\\@delta\\ms1\\flask\\5012_share_images\\share_images.py",
@@ -844,7 +1028,11 @@
     "delay_seconds": 0,
     "script_enabled": false,
     "custom_ps1_enabled": false,
-    "ps1_command": ""
+    "ps1_command": "",
+    "skip_if_running": false,
+    "log_output": false,
+    "group": "",
+    "order": 100
   },
   {
     "Command": "",
@@ -862,7 +1050,11 @@
     "delay_seconds": 0,
     "script_enabled": false,
     "custom_ps1_enabled": false,
-    "ps1_command": ""
+    "ps1_command": "",
+    "skip_if_running": false,
+    "log_output": false,
+    "group": "",
+    "order": 100
   },
   {
     "name": "Tailscale",
@@ -880,7 +1072,11 @@
     "id": "681362c1f62443b7af65fa81bebb70ef",
     "working_dir": "",
     "delay_seconds": 0,
-    "custom_ps1_enabled": false
+    "custom_ps1_enabled": false,
+    "skip_if_running": false,
+    "log_output": false,
+    "group": "",
+    "order": 100
   },
   {
     "Command": "",
@@ -898,7 +1094,11 @@
     "delay_seconds": 0,
     "script_enabled": false,
     "custom_ps1_enabled": false,
-    "ps1_command": ""
+    "ps1_command": "",
+    "skip_if_running": false,
+    "log_output": false,
+    "group": "",
+    "order": 100
   },
   {
     "Command": "C:\\@delta\\ms1\\flask\\4999_startup\\app.py",
@@ -916,7 +1116,11 @@
     "delay_seconds": 0,
     "script_enabled": false,
     "custom_ps1_enabled": false,
-    "ps1_command": ""
+    "ps1_command": "",
+    "skip_if_running": false,
+    "log_output": false,
+    "group": "",
+    "order": 100
   },
   {
     "Command": "C:\\@delta\\ms1\\flask\\4998_Applist\\applist_app.py",
@@ -934,7 +1138,11 @@
     "delay_seconds": 0,
     "script_enabled": false,
     "custom_ps1_enabled": false,
-    "ps1_command": ""
+    "ps1_command": "",
+    "skip_if_running": false,
+    "log_output": false,
+    "group": "",
+    "order": 100
   },
   {
     "Command": "C:\\@delta\\ms1\\flask\\5555_terminal\\myterminal.py",
@@ -952,7 +1160,11 @@
     "delay_seconds": 0,
     "script_enabled": false,
     "custom_ps1_enabled": false,
-    "ps1_command": ""
+    "ps1_command": "",
+    "skip_if_running": false,
+    "log_output": false,
+    "group": "",
+    "order": 100
   },
   {
     "Command": "/autorun",
@@ -970,7 +1182,11 @@
     "delay_seconds": 0,
     "script_enabled": false,
     "custom_ps1_enabled": false,
-    "ps1_command": ""
+    "ps1_command": "",
+    "skip_if_running": false,
+    "log_output": false,
+    "group": "",
+    "order": 100
   },
   {
     "Command": "as-cmd --bind=192.168.0.101",
@@ -988,7 +1204,11 @@
     "run_as_admin": false,
     "delay_seconds": 0,
     "custom_ps1_enabled": false,
-    "ps1_command": ""
+    "ps1_command": "",
+    "skip_if_running": false,
+    "log_output": false,
+    "group": "",
+    "order": 100
   },
   {
     "Command": "",
@@ -1006,7 +1226,11 @@
     "delay_seconds": 0,
     "script_enabled": false,
     "custom_ps1_enabled": false,
-    "ps1_command": ""
+    "ps1_command": "",
+    "skip_if_running": false,
+    "log_output": false,
+    "group": "",
+    "order": 100
   },
   {
     "Command": "C:\\@delta\\ms1\\flask\\5017_audio_stream\\app.py",
@@ -1024,7 +1248,11 @@
     "delay_seconds": 0,
     "script_enabled": false,
     "custom_ps1_enabled": false,
-    "ps1_command": ""
+    "ps1_command": "",
+    "skip_if_running": false,
+    "log_output": false,
+    "group": "",
+    "order": 100
   },
   {
     "Command": "",
@@ -1042,7 +1270,11 @@
     "delay_seconds": 0,
     "script_enabled": false,
     "custom_ps1_enabled": false,
-    "ps1_command": ""
+    "ps1_command": "",
+    "skip_if_running": false,
+    "log_output": false,
+    "group": "",
+    "order": 100
   },
   {
     "Command": "--tray",
@@ -1060,7 +1292,11 @@
     "delay_seconds": 0,
     "script_enabled": false,
     "custom_ps1_enabled": false,
-    "ps1_command": ""
+    "ps1_command": "",
+    "skip_if_running": false,
+    "log_output": false,
+    "group": "",
+    "order": 100
   },
   {
     "Command": "",
@@ -1078,7 +1314,11 @@
     "delay_seconds": 0,
     "script_enabled": false,
     "custom_ps1_enabled": false,
-    "ps1_command": ""
+    "ps1_command": "",
+    "skip_if_running": false,
+    "log_output": false,
+    "group": "",
+    "order": 100
   },
   {
     "name": "Flask - 5018 - Excelly",
@@ -1091,12 +1331,16 @@
     "ExecutableType": "ahk_v2",
     "run_as_admin": false,
     "hide_terminal": true,
-    "script_enabled": false,
+    "script_enabled": true,
     "added_at": 1784168118.3995082,
     "id": "db9f36c38ba94cbea9642712bd0d8db5",
     "working_dir": "",
     "delay_seconds": 0,
-    "custom_ps1_enabled": false
+    "custom_ps1_enabled": false,
+    "skip_if_running": false,
+    "log_output": false,
+    "group": "",
+    "order": 100
   },
   {
     "Command": "C:\\@delta\\ms1\\scripts\\Autohtokey\\Command\\n8n.ahk",
@@ -1114,7 +1358,11 @@
     "hide_terminal": false,
     "run_as_admin": false,
     "delay_seconds": 0,
-    "custom_ps1_enabled": false
+    "custom_ps1_enabled": false,
+    "skip_if_running": false,
+    "log_output": false,
+    "group": "",
+    "order": 100
   },
   {
     "Command": "C:\\@delta\\ms1\\web_host.py",
@@ -1132,7 +1380,11 @@
     "delay_seconds": 0,
     "script_enabled": false,
     "custom_ps1_enabled": false,
-    "ps1_command": ""
+    "ps1_command": "",
+    "skip_if_running": false,
+    "log_output": false,
+    "group": "",
+    "order": 100
   },
   {
     "Command": "C:\\@delta\\ms1\\flask\\5004 paint\\app.py",
@@ -1150,7 +1402,11 @@
     "delay_seconds": 0,
     "script_enabled": false,
     "custom_ps1_enabled": false,
-    "ps1_command": ""
+    "ps1_command": "",
+    "skip_if_running": false,
+    "log_output": false,
+    "group": "",
+    "order": 100
   },
   {
     "Command": "",
@@ -1168,7 +1424,11 @@
     "delay_seconds": 0,
     "script_enabled": false,
     "custom_ps1_enabled": false,
-    "ps1_command": ""
+    "ps1_command": "",
+    "skip_if_running": false,
+    "log_output": false,
+    "group": "",
+    "order": 100
   },
   {
     "Command": "--daemon",
@@ -1186,7 +1446,11 @@
     "hide_terminal": false,
     "run_as_admin": false,
     "delay_seconds": 0,
-    "custom_ps1_enabled": false
+    "custom_ps1_enabled": false,
+    "skip_if_running": false,
+    "log_output": false,
+    "group": "",
+    "order": 100
   },
   {
     "Command": "",
@@ -1204,7 +1468,11 @@
     "run_as_admin": false,
     "delay_seconds": 0,
     "script_enabled": false,
-    "custom_ps1_enabled": false
+    "custom_ps1_enabled": false,
+    "skip_if_running": false,
+    "log_output": false,
+    "group": "",
+    "order": 100
   },
   {
     "Command": "",
@@ -1222,7 +1490,11 @@
     "run_as_admin": false,
     "delay_seconds": 0,
     "script_enabled": false,
-    "custom_ps1_enabled": false
+    "custom_ps1_enabled": false,
+    "skip_if_running": false,
+    "log_output": false,
+    "group": "",
+    "order": 100
   },
   {
     "Command": "-controlservice -slave",
@@ -1240,7 +1512,11 @@
     "run_as_admin": false,
     "delay_seconds": 0,
     "script_enabled": false,
-    "custom_ps1_enabled": false
+    "custom_ps1_enabled": false,
+    "skip_if_running": false,
+    "log_output": false,
+    "group": "",
+    "order": 100
   },
   {
     "Command": "",
@@ -1260,7 +1536,11 @@
     "run_as_admin": false,
     "delay_seconds": 0,
     "script_enabled": false,
-    "custom_ps1_enabled": false
+    "custom_ps1_enabled": false,
+    "skip_if_running": false,
+    "log_output": false,
+    "group": "",
+    "order": 100
   },
   {
     "Command": "--startup",
@@ -1278,7 +1558,11 @@
     "run_as_admin": false,
     "delay_seconds": 0,
     "script_enabled": false,
-    "custom_ps1_enabled": false
+    "custom_ps1_enabled": false,
+    "skip_if_running": false,
+    "log_output": false,
+    "group": "",
+    "order": 100
   },
   {
     "Command": "C:\\@delta\\ms1\\tools\\chrome_ext_manager\\extension_manager.py",
@@ -1296,7 +1580,11 @@
     "hide_terminal": false,
     "run_as_admin": false,
     "delay_seconds": 0,
-    "custom_ps1_enabled": false
+    "custom_ps1_enabled": false,
+    "skip_if_running": false,
+    "log_output": false,
+    "group": "",
+    "order": 100
   },
   {
     "Command": "C:\\@delta\\ms1\\@Status-Bar\\RCLONE\\Rclone-Status.py",
@@ -1314,7 +1602,11 @@
     "hide_terminal": false,
     "run_as_admin": false,
     "delay_seconds": 0,
-    "custom_ps1_enabled": false
+    "custom_ps1_enabled": false,
+    "skip_if_running": false,
+    "log_output": false,
+    "group": "",
+    "order": 100
   },
   {
     "name": "Komorebi Tray Status",
@@ -1332,7 +1624,11 @@
     "id": "fa70a96d720845f187e048507398ce7a",
     "working_dir": "",
     "delay_seconds": 0,
-    "custom_ps1_enabled": false
+    "custom_ps1_enabled": false,
+    "skip_if_running": false,
+    "log_output": false,
+    "group": "",
+    "order": 100
   },
   {
     "Command": "C:\\@delta\\msBackups\\bazarr\\bazarr.py",
@@ -1350,7 +1646,11 @@
     "hide_terminal": false,
     "run_as_admin": false,
     "delay_seconds": 0,
-    "custom_ps1_enabled": false
+    "custom_ps1_enabled": false,
+    "skip_if_running": false,
+    "log_output": false,
+    "group": "",
+    "order": 100
   },
   {
     "name": "CPU FAN Check",
@@ -1368,7 +1668,11 @@
     "id": "1f2a90c08767404590e143bdf067345f",
     "working_dir": "",
     "delay_seconds": 0,
-    "custom_ps1_enabled": false
+    "custom_ps1_enabled": false,
+    "skip_if_running": false,
+    "log_output": false,
+    "group": "",
+    "order": 100
   },
   {
     "name": "NETWORK-SPEED",
@@ -1386,7 +1690,11 @@
     "id": "6b3cffd4524746c2a2f3443722ec39c4",
     "working_dir": "",
     "delay_seconds": 0,
-    "custom_ps1_enabled": false
+    "custom_ps1_enabled": false,
+    "skip_if_running": false,
+    "log_output": false,
+    "group": "",
+    "order": 100
   },
   {
     "Command": "-hide",
@@ -1404,7 +1712,11 @@
     "run_as_admin": false,
     "delay_seconds": 0,
     "script_enabled": false,
-    "custom_ps1_enabled": false
+    "custom_ps1_enabled": false,
+    "skip_if_running": false,
+    "log_output": false,
+    "group": "",
+    "order": 100
   },
   {
     "Command": "--start_hidden",
@@ -1422,7 +1734,11 @@
     "run_as_admin": false,
     "delay_seconds": 0,
     "script_enabled": false,
-    "custom_ps1_enabled": false
+    "custom_ps1_enabled": false,
+    "skip_if_running": false,
+    "log_output": false,
+    "group": "",
+    "order": 100
   },
   {
     "Command": "\"C:\\Users\\nahid\\scoop\\persist\\nodejs-lts\\bin\\node_modules\\pm2-windows-startup\\invisible.vbs\" \"C:\\Users\\nahid\\scoop\\persist\\nodejs-lts\\bin\\node_modules\\pm2-windows-startup\\pm2_resurrect.cmd\"",
@@ -1440,25 +1756,11 @@
     "run_as_admin": false,
     "delay_seconds": 0,
     "script_enabled": false,
-    "custom_ps1_enabled": false
-  },
-  {
-    "Command": "--daemon",
-    "ExecutableType": "other",
-    "added_at": 1777271065.4152653,
-    "name": "WingetUI",
-    "paths": [
-      "C:\\Users\\nahid\\AppData\\Local\\Programs\\UniGetUI\\UniGetUI.exe"
-    ],
-    "ps1_command": "Start-Process -FilePath \"C:\\Users\\nahid\\AppData\\Local\\Programs\\UniGetUI\\UniGetUI.exe\" -ArgumentList \"--daemon\"",
-    "type": "App",
-    "id": "e6ba3b0f73eb4bcd9906bcd45c402540",
-    "working_dir": "",
-    "hide_terminal": false,
-    "run_as_admin": false,
-    "delay_seconds": 0,
-    "script_enabled": false,
-    "custom_ps1_enabled": false
+    "custom_ps1_enabled": false,
+    "skip_if_running": false,
+    "log_output": false,
+    "group": "",
+    "order": 100
   },
   {
     "Command": "--wake",
@@ -1476,7 +1778,11 @@
     "run_as_admin": false,
     "delay_seconds": 0,
     "script_enabled": false,
-    "custom_ps1_enabled": false
+    "custom_ps1_enabled": false,
+    "skip_if_running": false,
+    "log_output": false,
+    "group": "",
+    "order": 100
   },
   {
     "Command": "--msedgewebview --delete-old-versions --system-level --verbose-logging --on-logon",
@@ -1494,7 +1800,11 @@
     "run_as_admin": false,
     "delay_seconds": 0,
     "script_enabled": false,
-    "custom_ps1_enabled": false
+    "custom_ps1_enabled": false,
+    "skip_if_running": false,
+    "log_output": false,
+    "group": "",
+    "order": 100
   },
   {
     "Command": "C:\\@delta\\ms1\\flask\\5555_terminal\\xxxx\\start_terminal.ahk",
@@ -1512,7 +1822,11 @@
     "working_dir": "",
     "hide_terminal": false,
     "delay_seconds": 0,
-    "custom_ps1_enabled": false
+    "custom_ps1_enabled": false,
+    "skip_if_running": false,
+    "log_output": false,
+    "group": "",
+    "order": 100
   },
   {
     "name": "File Explorer Folder Tab Merger",
@@ -1530,7 +1844,11 @@
     "id": "03cada06e14e4bf5994c83db7b40cb89",
     "working_dir": "",
     "delay_seconds": 0,
-    "custom_ps1_enabled": false
+    "custom_ps1_enabled": false,
+    "skip_if_running": false,
+    "log_output": false,
+    "group": "",
+    "order": 100
   },
   {
     "Command": "",
@@ -1548,7 +1866,11 @@
     "working_dir": "",
     "hide_terminal": false,
     "delay_seconds": 0,
-    "custom_ps1_enabled": false
+    "custom_ps1_enabled": false,
+    "skip_if_running": false,
+    "log_output": false,
+    "group": "",
+    "order": 100
   },
   {
     "Command": "",
@@ -1567,7 +1889,11 @@
     "working_dir": "",
     "hide_terminal": true,
     "delay_seconds": 0,
-    "custom_ps1_enabled": false
+    "custom_ps1_enabled": false,
+    "skip_if_running": false,
+    "log_output": false,
+    "group": "",
+    "order": 100
   },
   {
     "name": "AI Task Complete Notification",
@@ -1580,12 +1906,16 @@
     "ExecutableType": "ahk_v2",
     "run_as_admin": false,
     "hide_terminal": true,
-    "script_enabled": false,
+    "script_enabled": true,
     "added_at": 1792208749.511553,
     "id": "83de20b2d09e4cad9a8ecdea08613247",
     "working_dir": "",
     "delay_seconds": 0,
-    "custom_ps1_enabled": false
+    "custom_ps1_enabled": false,
+    "skip_if_running": false,
+    "log_output": false,
+    "group": "",
+    "order": 100
   },
   {
     "name": "RobloxPlayerBeta",
@@ -1603,7 +1933,11 @@
     "script_enabled": false,
     "custom_ps1_enabled": false,
     "ps1_command": "",
-    "ExecutableType": "other"
+    "ExecutableType": "other",
+    "skip_if_running": false,
+    "log_output": false,
+    "group": "",
+    "order": 100
   },
   {
     "name": "Flask - 5577 - Terminal-TUI",
@@ -1616,12 +1950,16 @@
     "ExecutableType": "ahk_v2",
     "run_as_admin": false,
     "hide_terminal": true,
-    "script_enabled": false,
+    "script_enabled": true,
     "added_at": 1784688152.8692079,
     "id": "e9d5b71c2ed547f68183077ed60cb4b2",
     "working_dir": "",
     "delay_seconds": 0,
-    "custom_ps1_enabled": false
+    "custom_ps1_enabled": false,
+    "skip_if_running": false,
+    "log_output": false,
+    "group": "",
+    "order": 100
   },
   {
     "name": "Cleanuparr",
@@ -1639,7 +1977,11 @@
     "id": "8da6dedf1eb649ed89c189cf8e9a2d10",
     "working_dir": "",
     "delay_seconds": 0,
-    "custom_ps1_enabled": false
+    "custom_ps1_enabled": false,
+    "skip_if_running": false,
+    "log_output": false,
+    "group": "",
+    "order": 100
   },
   {
     "name": "netbird",
@@ -1659,7 +2001,11 @@
     "script_enabled": false,
     "custom_ps1_enabled": false,
     "ps1_command": "",
-    "ExecutableType": "other"
+    "ExecutableType": "other",
+    "skip_if_running": false,
+    "log_output": false,
+    "group": "",
+    "order": 100
   },
   {
     "name": "ggproxy",
@@ -1672,12 +2018,16 @@
     "ExecutableType": "ahk_v2",
     "run_as_admin": false,
     "hide_terminal": true,
-    "script_enabled": false,
+    "script_enabled": true,
     "added_at": 1792934191.936769,
     "id": "cd5031a76b3c44e0b7dbb7a427df25a4",
     "working_dir": "",
     "delay_seconds": 0,
-    "custom_ps1_enabled": false
+    "custom_ps1_enabled": false,
+    "skip_if_running": false,
+    "log_output": false,
+    "group": "",
+    "order": 100
   },
   {
     "name": "Microsoft Defender",
@@ -1695,7 +2045,11 @@
     "id": "58ecfb65e9d840448b0e4207fc1f2fa8",
     "working_dir": "",
     "delay_seconds": 0,
-    "custom_ps1_enabled": false
+    "custom_ps1_enabled": false,
+    "skip_if_running": false,
+    "log_output": false,
+    "group": "",
+    "order": 100
   },
   {
     "name": "RSS",
@@ -1713,7 +2067,11 @@
     "working_dir": "",
     "delay_seconds": 0,
     "custom_ps1_enabled": false,
-    "added_at": 1798486103.6556923
+    "added_at": 1798486103.6556923,
+    "skip_if_running": false,
+    "log_output": false,
+    "group": "",
+    "order": 100
   },
   {
     "name": "T3Code",
@@ -1731,6 +2089,10 @@
     "id": "a71d1f53ad144a3fa3f04271019d8a6f",
     "working_dir": "",
     "delay_seconds": 0,
-    "custom_ps1_enabled": false
+    "custom_ps1_enabled": false,
+    "skip_if_running": false,
+    "log_output": false,
+    "group": "",
+    "order": 100
   }
 ]

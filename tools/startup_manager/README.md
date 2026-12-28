@@ -1,50 +1,98 @@
-# STARTUP // MANAGER v3.0 (PowerShell Startup)
+# STARTUP // CONTROL (PS1 v3)
 
-A cyberpunk-themed PyQt6 GUI for managing Windows startup items through **generated PowerShell scripts**, while keeping Windows Registry, Startup Folders, and Task Scheduler available as **importers**.
+A dark cyberdeck-themed PyQt6 GUI for managing Windows startup entries through **generated PowerShell scripts**, with live process monitoring, Python/Flask reliability helpers, Gemini command review, and importers for legacy Windows startup sources.
+
+---
 
 ## How Startup Works
 
-Startup Manager generates **two** PowerShell scripts (UTF-8 with BOM for Windows PowerShell 5.1):
+Startup Manager generates **two** PowerShell scripts (UTF-8 with BOM for Windows PowerShell 5.1, atomic writes):
 
-| Script | Purpose | Trigger |
+| Script | Purpose | Logon Task Trigger |
 |---|---|---|
-| `myStartup.ps1` | Standard (non-admin) apps & servers | `StartupManager_User` Scheduled Task (`AtLogOn`, limited) |
-| `myStartup_admin.ps1` | Items marked **RUN AS ADMIN** | `StartupManager_Admin` Scheduled Task (`AtLogOn`, highest — no UAC prompt) |
+| `myStartup.ps1` | Standard (non-admin) apps & servers | `StartupManager_User` (`AtLogOn`, limited) |
+| `myStartup_admin.ps1` | Items marked **Run as Admin** | `StartupManager_Admin` (`AtLogOn`, highest — no UAC prompt) |
 
-Both scripts are triggered headlessly via `conhost.exe --headless powershell.exe -NoProfile -ExecutionPolicy Bypass -File ...` and log every launch attempt to `startup.log` next to `myStartup.ps1`.
+Both tasks launch headlessly via:
+```text
+conhost.exe --headless powershell.exe -NoProfile -ExecutionPolicy Bypass -File "<script>"
+```
 
-Open **BOOT TASKS** in the toolbar to register, update, run, or remove either logon task and view `startup.log`.
+Open **Boot Tasks** in the header bar to register, update, run, or remove either task. The header button automatically detects **`READY`**, **`DISABLED`**, **`MISSING`**, and **`STALE`** (when a task's `-File` path no longer matches your current `PS1 PATH`).
 
-## Key Features
+---
 
-### Single Source of Truth
-- Each entry is stored with a stable `id` in `startup_items.json` (atomic writes with `.bak` backup).
-- PowerShell invocations are generated safely from `path`, `Command` (args), `working_dir`, `hide_terminal`, `delay_seconds`, and `run_as_admin`.
-- A **USE CUSTOM PS1 OVERRIDE** checkbox is available when you explicitly want to use a raw `ps1_command`.
-- Editing or deleting an entry preserves metadata, cleans up legacy wrapper files, and immediately regenerates both scripts.
+## UI Overview
 
-### Live Badges & Context Menu
-- Badges show: `ADMIN`, `CUSTOM`, `+Xs` (startup delay), `MISSING` (broken path/script/working dir), and external source warnings (`REG:*`, `REG:BLOCKED`, `LNK`, `LNK:BLOCKED`, `TASK`).
-- Right-click any entry to: **EXECUTE PROTOCOL**, **EXECUTE AS ADMIN**, **EDIT CONFIG**, **OPEN LOCATION**, **DISABLE EXTERNAL SOURCE(S)**, or **PURGE ENTRY**.
+### Top Header Bar
+- **Unified Filter & KPI Pills:** `ALL`, `ACTIVE`, `RUNNING`, `INACTIVE`, `ADMIN`, `ALERTS` — show live counts and highlight the active filter.
+- **Boot Tasks Button:** Live status of `StartupManager_User` / `StartupManager_Admin` (checked asynchronously off the UI thread).
 
-### Importers (Read-Only by Default)
-| Button | What it scans |
-|---|---|
-| `IMPORT_DIR` | `%ProgramData%` and `%APPDATA%` Startup folders + `StartupApproved` state |
-| `IMPORT_REG` | `HKCU`/`HKLM`/`Wow6432Node` `Run` & `RunOnce` + `StartupApproved` state |
-| `IMPORT_TASKS` | Non-Microsoft Scheduled Tasks with `Logon` or `Boot` triggers |
+### Action Bar & Shortcuts
+- **Search (`Ctrl+F`):** Debounced filtering across `name`, `path`, `Command` (args), `working_dir`, and `group`.
+- **`Import ▾`:**
+  - Import from Startup Folders (`%ProgramData%` / `%APPDATA%`)
+  - Import from Registry `Run` / `RunOnce` (`HKCU`, `HKLM`, `Wow6432Node`)
+  - Import from Scheduled Tasks (`Logon` / `Boot` triggers)
+  - Open Startup Folders, Copy `HKCU\...\Run` path, Prune Matching Shortcuts (backed up to `disabled_startup_backups/`)
+- **`Tools ▾`:**
+  - View `startup.log`
+  - **Apply Safe Defaults to All Python/Flask Items...**
+  - Change PS1 Output Path (prompts to update Boot Tasks if registered)
+  - Refresh All (`F5`)
+  - Gemini AI Settings
+- **`Generate PS1`** — Rebuilds both `.ps1` scripts immediately.
+- **`New Entry` (`Ctrl+N`)** — Opens the item editor.
+- **Sort Strip:** Visible entry count + sort by **`Order`**, **`Name`**, or **`Date`** (`↑ ASC` / `↓ DESC`).
 
-Each import dialog lets you optionally remove/backup/disable the original Windows entry to prevent double-launching.
+### Item Cards
+- **Toggle Switch:** Enables/disables the entry in `myStartup.ps1` or `myStartup_admin.ps1` (rolls back automatically if script generation fails).
+- **Live Badges:**
+  - `● LIVE` / `● LIVE ×N` (currently running, with PID tooltip)
+  - Group tag & `#order` (when non-default `!= 100`)
+  - `ADMIN`, `GUARD` (`skip_if_running`), `LOG` (`log_output`), `CUSTOM` (`custom_ps1_enabled`), `+Ns` (cumulative delay)
+  - `DUP` (another JSON item targets the same executable/script path)
+  - `MISSING` (path, script, working dir, or custom PS1 target not found)
+  - External source warnings: `REG:HKCU`, `REG:HKLM`, `REG:BLOCKED`, `LNK`, `LNK:BLOCKED`, `TASK`
+- **Inline Buttons:** `▶` Run Now / `■` Stop (swaps when running), `✎` Edit, `⋯` More actions menu.
+- **Context Menu:** `Stop Process (PID ...)` & `Restart` (when running), `Run Now`, `Run as Admin`, `Edit Config`, `Relocate Missing File...` (when missing), `Open File Location`, `View Output Logs (stdout + stderr)` (when `LOG` is enabled), `Apply Safe Python/Flask Defaults` (for Python entries), `Disable External Source(s)`, `Delete Entry`.
 
-### Gemini Integration
-- **GEMINI** opens API and model settings (API key stored in Windows Credential Manager).
-- **GEMINI // ANALYZE** in the item dialog reviews path, arguments, working directory, and PowerShell syntax and shows suggestions for review before applying.
+---
+
+## Python / Flask Reliability Features
+
+- **Auto-swap `pythonw` → `python.exe` (+ `-Hidden`)** when `log_output` is enabled, because `pythonw.exe` is a GUI-subsystem binary that causes `sys.stdout is None` crashes and unreliable log redirection.
+- **Environment defaults** set in generated scripts: `PYTHONUNBUFFERED=1` (instant log flushing) and `PYTHONIOENCODING=utf-8` (avoids `UnicodeEncodeError` in redirected logs).
+- **Per-item logs:** Stored in `logs\<name>_<id6>.out.log` and `.err.log`; viewer displays combined **`STDERR`** + **`STDOUT`** tails.
+- **Smarter `GUARD` (`skip_if_running`):** Checks `Win32_Process` restricted to interpreter processes so having `app.py` open in an editor never tricks Startup Manager into skipping Flask.
+- **1-Click Defaults:** Available per item or in bulk via **Tools → Apply Safe Defaults to All Python/Flask Items...** (switches `pythonw → python.exe`, enables `Hide Terminal`, `LOG`, and `GUARD`).
+
+---
+
+## Importers & External Source Detection
+
+- Scans Startup Folders, Registry `Run`/`RunOnce`, and `Logon`/`Boot` Scheduled Tasks, respecting Windows **`StartupApproved`** disabled states.
+- Import dialogs use elided card rows (no right-edge clipping) and let you optionally remove/backup/disable the original Windows entry to prevent double-launching.
+- Disabling `HKLM` or elevated tasks batches permission-denied items into a **single UAC prompt**.
+- *Note:* Internal `DUP` badges match by normalized target path/script; external source badges (`REG:*`, `LNK`, `TASK`) currently match by exact case-insensitive name.
+
+---
+
+## Gemini Integration
+
+- **Tools → Gemini AI Settings** manages your API key in **Windows Credential Manager** (`gemini_credentials.py`) and tests text-generation models (`gemini_support.py`, skipping non-text models and using `max_output_tokens=256` for thinking models).
+- **Analyze with Gemini** in the item editor inspects path, arguments, working directory, `hide_terminal`, `run_as_admin`, and PowerShell syntax. Suggested changes are shown side-by-side before applying; if `ps1_command` changes, **Use custom PowerShell command override** is enabled automatically.
+
+---
 
 ## Data Files
-| File | Purpose |
+
+| File / Folder | Purpose |
 |---|---|
-| `startup_items.json` | Startup item definitions (with `.bak` backup on save) |
+| `startup_items.json` | Startup item definitions (stable `id`, atomic writes, `.bak` backup) |
+| `startup_items.json.bak` | Automatic backup written before each save |
 | `~/Desktop/myStartup.ps1` | Generated non-admin startup script (configurable via `PS1 PATH`) |
 | `~/Desktop/myStartup_admin.ps1` | Generated elevated startup script |
-| `~/Desktop/startup.log` | Execution log from logon and manual runs |
+| `~/Desktop/startup.log` | Runner execution log (auto-trimmed to last 500 lines when > 1 MB) |
+| `~/Desktop/logs/` | Per-item stdout/stderr logs (`*.out.log`, `*.err.log`) |
 | `disabled_startup_backups/` | Backups of pruned/disabled Startup folder shortcuts |

@@ -1775,38 +1775,53 @@ class CyberInput(QLineEdit):
 
 
 class StatPill(QPushButton):
-    """Clickable header KPI counter pill."""
+    """Clickable header filter pill displaying live counts and selected state."""
 
     def __init__(self, label: str, accent: str = CP_CYAN, parent=None):
         super().__init__(parent)
         self.label_text = label
         self.accent = accent
+        self._count = 0
+        self._selected = False
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setFixedHeight(28)
-        self.setFont(QFont(FONT_MONO, 9, QFont.Weight.Bold))
-        self.set_value(0)
+        self.setFont(QFont(FONT_MONO, 8, QFont.Weight.Bold))
+        self.set_state(0, selected=False)
 
     def set_value(self, value: int, *, active_style: bool = False):
+        self.set_state(value, selected=self._selected, tinted=active_style)
+
+    def set_state(self, value: int, *, selected: bool = False, tinted: bool = False):
+        self._count = value
+        self._selected = selected
         self.setText(f"{self.label_text}  {value}")
-        if active_style or value > 0 and self.accent in (CP_RED, CP_ORANGE):
-            bg = f"rgba({QColor(self.accent).red()}, {QColor(self.accent).green()}, {QColor(self.accent).blue()}, 0.14)"
-            border = self.accent
+        qcol = QColor(self.accent)
+        rgb = f"{qcol.red()}, {qcol.green()}, {qcol.blue()}"
+        if selected:
+            bg = f"rgba({rgb}, 0.22)"
+            border = f"1px solid {self.accent}"
+            fg = self.accent
+        elif tinted or (value > 0 and self.accent in (CP_RED, CP_ORANGE, CP_GREEN)):
+            bg = f"rgba({rgb}, 0.08)"
+            border = f"1px solid rgba({rgb}, 0.35)"
             fg = self.accent
         else:
             bg = CP_SURFACE_ALT
-            border = CP_BORDER
+            border = f"1px solid {CP_BORDER}"
             fg = CP_TEXT_DIM
         self.setStyleSheet(f"""
             QPushButton {{
                 background-color: {bg};
                 color: {fg};
-                border: 1px solid {border};
+                border: {border};
                 border-radius: 14px;
-                padding: 0px 12px;
+                padding: 0px 10px;
                 font-family: '{FONT_MONO}';
-                font-size: 10px;
+                font-size: 9px;
+                font-weight: bold;
             }}
             QPushButton:hover {{
+                background-color: rgba({rgb}, 0.16);
                 border-color: {self.accent};
                 color: {self.accent};
             }}
@@ -3480,19 +3495,27 @@ class MainWindow(QMainWindow):
         brand_col.addWidget(self.subtitle_lbl)
         header_layout.addLayout(brand_col, stretch=1)
 
-        # Compact KPI pills
-        self.stat_total = StatPill("TOTAL", CP_CYAN)
-        self.stat_total.clicked.connect(lambda: self.set_filter("all"))
+        # Unified filter + live KPI pills
+        self.stat_total = StatPill("ALL", CP_CYAN)
         self.stat_active = StatPill("ACTIVE", CP_YELLOW)
-        self.stat_active.clicked.connect(lambda: self.set_filter("active"))
         self.stat_running = StatPill("RUNNING", CP_GREEN)
-        self.stat_running.clicked.connect(lambda: self.set_filter("running"))
+        self.stat_inactive = StatPill("INACTIVE", CP_TEXT_DIM)
         self.stat_admin = StatPill("ADMIN", CP_RED)
-        self.stat_admin.clicked.connect(lambda: self.set_filter("admin"))
         self.stat_alerts = StatPill("ALERTS", CP_ORANGE)
-        self.stat_alerts.clicked.connect(lambda: self.set_filter("warnings"))
-        for pill in (self.stat_total, self.stat_active, self.stat_running, self.stat_admin, self.stat_alerts):
-            header_layout.addWidget(pill)
+        self.filter_pills: dict[str, StatPill] = {
+            "all": self.stat_total,
+            "active": self.stat_active,
+            "running": self.stat_running,
+            "inactive": self.stat_inactive,
+            "admin": self.stat_admin,
+            "warnings": self.stat_alerts,
+        }
+        pills_row = QHBoxLayout()
+        pills_row.setSpacing(5)
+        for key, pill in self.filter_pills.items():
+            pill.clicked.connect(lambda _, k=key: self.set_filter(k))
+            pills_row.addWidget(pill)
+        header_layout.addLayout(pills_row)
 
         # Single crisp boot tasks status button
         self.tasks_setup_btn = CyberButton("● Boot Tasks", variant="secondary", height=32)
@@ -3607,38 +3630,19 @@ class MainWindow(QMainWindow):
 
         body_layout.addLayout(action_bar)
 
-        # ---- Filter Pills + Sort Strip ----
-        filter_strip = QHBoxLayout()
-        filter_strip.setSpacing(6)
-        self.filter_buttons: dict[str, QPushButton] = {}
-        for key, label in (
-            ("all", "All"),
-            ("active", "Active"),
-            ("running", "Running"),
-            ("inactive", "Inactive"),
-            ("admin", "Admin"),
-            ("warnings", "Alerts"),
-        ):
-            btn = QPushButton(label)
-            btn.setCursor(Qt.CursorShape.PointingHandCursor)
-            btn.setFixedHeight(26)
-            btn.setFont(QFont(FONT_UI, 9, QFont.Weight.DemiBold))
-            btn.clicked.connect(lambda _, k=key: self.set_filter(k))
-            self.filter_buttons[key] = btn
-            filter_strip.addWidget(btn)
-        self._refresh_filter_pills()
-
-        filter_strip.addStretch()
-
+        # ---- Sort & Count Strip ----
+        meta_strip = QHBoxLayout()
+        meta_strip.setSpacing(6)
         self.visible_count_lbl = QLabel("")
         self.visible_count_lbl.setFont(QFont(FONT_MONO, 8))
-        self.visible_count_lbl.setStyleSheet(f"color: {CP_MUTED}; padding-right: 8px;")
-        filter_strip.addWidget(self.visible_count_lbl)
+        self.visible_count_lbl.setStyleSheet(f"color: {CP_MUTED};")
+        meta_strip.addWidget(self.visible_count_lbl)
+        meta_strip.addStretch()
 
         sort_lbl = QLabel("Sort")
         sort_lbl.setFont(QFont(FONT_UI, 9))
         sort_lbl.setStyleSheet(f"color: {CP_MUTED};")
-        filter_strip.addWidget(sort_lbl)
+        meta_strip.addWidget(sort_lbl)
 
         self.sort_combo = QComboBox()
         self.sort_combo.addItems(["Order", "Name", "Date"])
@@ -3646,14 +3650,15 @@ class MainWindow(QMainWindow):
         self.sort_combo.setFixedSize(88, 26)
         self.sort_combo.setStyleSheet(COMBO_STYLE)
         self.sort_combo.currentTextChanged.connect(self.change_sort)
-        filter_strip.addWidget(self.sort_combo)
+        meta_strip.addWidget(self.sort_combo)
 
         self.order_btn = CyberButton("↑ ASC" if self.sort_order == "ASC" else "↓ DESC", variant="secondary", height=26)
         self.order_btn.setFixedWidth(72)
         self.order_btn.clicked.connect(self.toggle_sort_order)
-        filter_strip.addWidget(self.order_btn)
+        meta_strip.addWidget(self.order_btn)
 
-        body_layout.addLayout(filter_strip)
+        body_layout.addLayout(meta_strip)
+        self._refresh_filter_pills()
 
         # ---- Two-Column Card Lists ----
         splitter = QSplitter(Qt.Orientation.Horizontal)
@@ -3760,36 +3765,12 @@ class MainWindow(QMainWindow):
         self.filter_items(self.search_input.text())
 
     def _refresh_filter_pills(self):
-        for key, btn in self.filter_buttons.items():
-            if key == self.active_filter:
-                accent = (
-                    CP_RED if key == "admin"
-                    else (CP_ORANGE if key == "warnings" else (CP_GREEN if key == "running" else CP_CYAN))
-                )
-                qcol = QColor(accent)
-                btn.setStyleSheet(f"""
-                    QPushButton {{
-                        background-color: rgba({qcol.red()}, {qcol.green()}, {qcol.blue()}, 0.14);
-                        color: {accent};
-                        border: 1px solid rgba({qcol.red()}, {qcol.green()}, {qcol.blue()}, 0.5);
-                        border-radius: 13px;
-                        padding: 0px 12px;
-                    }}
-                """)
-            else:
-                btn.setStyleSheet(f"""
-                    QPushButton {{
-                        background-color: transparent;
-                        color: {CP_TEXT_DIM};
-                        border: 1px solid transparent;
-                        border-radius: 13px;
-                        padding: 0px 12px;
-                    }}
-                    QPushButton:hover {{
-                        background-color: {CP_SURFACE_ALT};
-                        color: {CP_TEXT};
-                    }}
-                """)
+        for key, pill in self.filter_pills.items():
+            pill.set_state(
+                pill._count,
+                selected=(key == self.active_filter),
+                tinted=(key == "active" and pill._count > 0),
+            )
 
     def _rebuild_missing_cache(self):
         which_cache: dict[str, bool] = {}
@@ -3825,15 +3806,17 @@ class MainWindow(QMainWindow):
     def update_stats(self):
         total = len(self.items)
         active = sum(1 for i in self.items if i.get("script_enabled"))
+        inactive = total - active
         running = sum(1 for i in self.items if self._running_pids.get(i["id"]))
         admin = sum(1 for i in self.items if i.get("script_enabled") and i.get("run_as_admin"))
         alerts = sum(1 for i in self.items if self._item_has_warning(i))
 
-        self.stat_total.set_value(total)
-        self.stat_active.set_value(active, active_style=active > 0)
-        self.stat_running.set_value(running, active_style=running > 0)
-        self.stat_admin.set_value(admin, active_style=admin > 0)
-        self.stat_alerts.set_value(alerts, active_style=alerts > 0)
+        self.stat_total.set_state(total, selected=(self.active_filter == "all"))
+        self.stat_active.set_state(active, selected=(self.active_filter == "active"), tinted=(active > 0))
+        self.stat_running.set_state(running, selected=(self.active_filter == "running"), tinted=(running > 0))
+        self.stat_inactive.set_state(inactive, selected=(self.active_filter == "inactive"))
+        self.stat_admin.set_state(admin, selected=(self.active_filter == "admin"), tinted=(admin > 0))
+        self.stat_alerts.set_state(alerts, selected=(self.active_filter == "warnings"), tinted=(alerts > 0))
 
         cmds = [i for i in self.items if i.get("type") == "Command"]
         apps = [i for i in self.items if i.get("type") != "Command"]
