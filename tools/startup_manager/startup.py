@@ -20,6 +20,7 @@ import sys
 import tempfile
 import time
 import uuid
+import xml.etree.ElementTree as ET
 
 
 DEPENDENCIES = (
@@ -756,8 +757,16 @@ def build_ps1_invocation(
         if delay > 0:
             lines.append(f"Start-Sleep -Seconds {delay}")
         lines.append("try {")
-        lines.append(f"    {custom_cmd}")
-        lines.append(f"    Write-StartupLog ('OK (custom): ' + {ps_quote(name)})")
+        if force_runas:
+            inner_b64 = encode_ps_command(custom_cmd)
+            lines.append(
+                f"    Start-Process -FilePath 'powershell.exe' -Verb RunAs "
+                f"-ArgumentList '-NoProfile -ExecutionPolicy Bypass -EncodedCommand {inner_b64}' -ErrorAction Stop"
+            )
+            lines.append(f"    Write-StartupLog ('OK (custom, RunAs): ' + {ps_quote(name)})")
+        else:
+            lines.append(f"    {custom_cmd}")
+            lines.append(f"    Write-StartupLog ('OK (custom): ' + {ps_quote(name)})")
         lines.append("} catch {")
         lines.append(f"    Write-StartupLog ('FAIL (custom): ' + {ps_quote(name)} + ' - ' + $_.Exception.Message)")
         lines.append("}")
@@ -1014,25 +1023,84 @@ def scan_startup_folder_sources() -> list[dict]:
     return entries
 
 
-def query_scheduled_task_state(task_name: str) -> str:
-    """Return 'READY', 'DISABLED', 'RUNNING', or 'MISSING' via schtasks.exe."""
+def query_scheduled_task_state(task_name: str, expected_ps1_path: str = "") -> str:
+    """Return 'READY', 'DISABLED', 'STALE', or 'MISSING' via schtasks.exe /XML."""
     try:
         res = subprocess.run(
-            ["schtasks", "/Query", "/TN", task_name, "/FO", "CSV", "/NH"],
+            ["schtasks", "/Query", "/TN", task_name, "/XML"],
             capture_output=True,
             text=True,
+            encoding="utf-8",
+            errors="replace",
             creationflags=subprocess.CREATE_NO_WINDOW,
             timeout=5,
         )
         if res.returncode != 0 or not res.stdout.strip():
             return "MISSING"
-        line = res.stdout.strip().splitlines()[0]
-        parts = [p.strip().strip('"') for p in line.split('","')]
-        if len(parts) >= 3:
-            return parts[2].upper()
+        root = ET.fromstring(res.stdout)
+
+        enabled_text = "true"
+        args_texts: list[str] = []
+        for elem in root.iter():
+            tag = elem.tag.split("}")[-1] if "}" in elem.tag else elem.tag
+            if tag == "Settings":
+                for child in elem:
+                    ctag = child.tag.split("}")[-1] if "}" in child.tag else child.tag
+                    if ctag == "Enabled" and child.text is not None:
+                        enabled_text = child.text.strip().lower()
+                        break
+            elif tag == "Arguments" and elem.text:
+                args_texts.append(elem.text)
+
+        if enabled_text == "false":
+            return "DISABLED"
+
+        if expected_ps1_path:
+            expected_norm = os.path.normcase(os.path.normpath(os.path.expandvars(expected_ps1_path)))
+            combined = " ".join(args_texts)
+            match = re.search(r'-File\s+(?:"([^"]+)"|\'([^\']+)\'|(\S+))', combined, flags=re.IGNORECASE)
+            if not match:
+                return "STALE"
+            actual = (match.group(1) or match.group(2) or match.group(3) or "").strip()
+            actual_norm = os.path.normcase(os.path.normpath(os.path.expandvars(actual)))
+            if actual_norm != expected_norm:
+                return "STALE"
+
         return "READY"
     except Exception:
         return "MISSING"
+
+
+def run_ps_script(script: str, *, elevated: bool = False, timeout: int = 120) -> tuple[bool, str]:
+    """Run an encoded PowerShell script, optionally requesting UAC elevation."""
+    encoded = encode_ps_command(script)
+    try:
+        if elevated and not is_process_admin():
+            outer = (
+                f"$p = Start-Process -FilePath 'powershell.exe' -Verb RunAs -Wait -PassThru "
+                f"-ArgumentList '-NoProfile -ExecutionPolicy Bypass -EncodedCommand {encoded}'; "
+                f"exit $p.ExitCode"
+            )
+            res = subprocess.run(
+                ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", outer],
+                capture_output=True,
+                text=True,
+                creationflags=subprocess.CREATE_NO_WINDOW,
+                timeout=timeout,
+            )
+        else:
+            res = subprocess.run(
+                ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-EncodedCommand", encoded],
+                capture_output=True,
+                text=True,
+                creationflags=subprocess.CREATE_NO_WINDOW,
+                timeout=min(timeout, 30),
+            )
+        if res.returncode == 0:
+            return True, (res.stdout or "").strip()
+        return False, (res.stderr or res.stdout or f"Exit code {res.returncode}").strip()
+    except Exception as exc:
+        return False, str(exc)
 
 
 def register_bootstrap_task(task_name: str, ps1_path: str, *, elevated: bool) -> tuple[bool, str]:
@@ -1115,6 +1183,28 @@ def remove_bootstrap_task(task_name: str, *, elevated: bool) -> tuple[bool, str]
         return False, str(exc)
 
 
+def _is_access_denied_error(msg: str) -> bool:
+    low = msg.lower()
+    return any(tok in low for tok in ("access is denied", "permission denied", "permissiondenied", "unauthorized"))
+
+
+def build_disable_source_ps_statement(src: dict) -> str:
+    kind = src.get("kind")
+    if kind == "registry":
+        hive = "HKLM:" if src.get("hive") == "HKLM" else "HKCU:"
+        ps_key = f"{hive}\\{src['key_path']}"
+        return (
+            f"if (Get-ItemProperty -LiteralPath {ps_quote(ps_key)} -Name {ps_quote(src['name'])} -ErrorAction SilentlyContinue) "
+            f"{{ Remove-ItemProperty -LiteralPath {ps_quote(ps_key)} -Name {ps_quote(src['name'])} -ErrorAction Stop }}"
+        )
+    if kind == "task":
+        return (
+            f"Disable-ScheduledTask -TaskName {ps_quote(src['task_name'])} "
+            f"-TaskPath {ps_quote(src.get('task_path', '\\\\'))} -ErrorAction Stop | Out-Null"
+        )
+    return ""
+
+
 def delete_registry_entry(hive_name: str, key_path: str, value_name: str) -> tuple[bool, str]:
     hkey = winreg.HKEY_LOCAL_MACHINE if hive_name == "HKLM" else winreg.HKEY_CURRENT_USER
     try:
@@ -1147,19 +1237,8 @@ def disable_scheduled_task_entry(task_name: str, task_path: str = "\\") -> tuple
         f"$ErrorActionPreference = 'Stop'; "
         f"Disable-ScheduledTask -TaskName {ps_quote(task_name)} -TaskPath {ps_quote(task_path)} | Out-Null"
     )
-    try:
-        res = subprocess.run(
-            ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-EncodedCommand", encode_ps_command(script)],
-            capture_output=True,
-            text=True,
-            creationflags=subprocess.CREATE_NO_WINDOW,
-            timeout=20,
-        )
-        if res.returncode == 0:
-            return True, f"Disabled task '{task_name}'"
-        return False, (res.stderr or res.stdout or f"Exit code {res.returncode}").strip()
-    except Exception as exc:
-        return False, str(exc)
+    ok, msg = run_ps_script(script, elevated=False, timeout=20)
+    return (True, f"Disabled task '{task_name}'") if ok else (False, msg)
 
 
 def cleanup_legacy_wrappers(item_name: str) -> None:
@@ -1684,12 +1763,17 @@ class GeminiAnalysisWorker(QThread):
 
 
 class BootstrapStatusWorker(QThread):
-    """Check bootstrap Scheduled Task states off the UI thread."""
+    """Check bootstrap Scheduled Task states and target script paths off the UI thread."""
     completed = pyqtSignal(str, str)
 
+    def __init__(self, user_ps1_path: str = "", admin_ps1_path: str = "", parent=None):
+        super().__init__(parent)
+        self.user_ps1_path = user_ps1_path
+        self.admin_ps1_path = admin_ps1_path
+
     def run(self):
-        user_state = query_scheduled_task_state(USER_TASK_NAME)
-        admin_state = query_scheduled_task_state(ADMIN_TASK_NAME)
+        user_state = query_scheduled_task_state(USER_TASK_NAME, self.user_ps1_path)
+        admin_state = query_scheduled_task_state(ADMIN_TASK_NAME, self.admin_ps1_path)
         self.completed.emit(user_state, admin_state)
 
 
@@ -2200,10 +2284,16 @@ class BootstrapTasksDialog(QDialog):
             if state == "UNKNOWN":
                 box["status"].setText("○ CHECKING...")
                 box["status"].setStyleSheet(f"color: {CP_MUTED};")
+                box["status"].setToolTip("")
+            elif state == "STALE":
+                box["status"].setText("● STALE (OLD PATH)")
+                box["status"].setStyleSheet(f"color: {CP_ORANGE};")
+                box["status"].setToolTip("Task exists but points to a different PS1 file. Click Register / Update to fix.")
             else:
                 color = CP_GREEN if state in ("READY", "RUNNING") else (CP_ORANGE if state == "DISABLED" else CP_RED)
                 box["status"].setText(f"● {state}")
                 box["status"].setStyleSheet(f"color: {color};")
+                box["status"].setToolTip("")
 
     def _on_status_ready(self, user_state: str, admin_state: str):
         self._apply_states(user_state, admin_state)
@@ -2220,7 +2310,9 @@ class BootstrapTasksDialog(QDialog):
     def refresh_status(self):
         if self._status_worker and self._status_worker.isRunning():
             return
-        worker = BootstrapStatusWorker(self)
+        user_ps1 = self.main_window.ps1_file_path
+        admin_ps1 = get_admin_ps1_path(user_ps1)
+        worker = BootstrapStatusWorker(user_ps1, admin_ps1, self)
         self._status_worker = worker
         worker.completed.connect(self._on_status_ready)
         worker.finished.connect(worker.deleteLater)
@@ -3003,11 +3095,59 @@ class ScanResultsDialog(QDialog):
             path_val = get_item_path(item)
             args = item.get("Command", "")
             approved = item.get("_approved_enabled", True)
-            approved_note = "" if approved else "  [DISABLED IN WINDOWS]"
             detail = f"{path_val} {args}".strip()
-            cb = QCheckBox(f"{item['name']}{approved_note}\n{detail}")
+
+            row = QFrame()
+            row.setObjectName("scanRow")
+            row.setMinimumWidth(0)
+            row.setCursor(Qt.CursorShape.PointingHandCursor)
+            row.setStyleSheet(f"""
+                QFrame#scanRow {{
+                    background-color: {CP_SURFACE};
+                    border: 1px solid {CP_BORDER};
+                    border-radius: 6px;
+                }}
+                QFrame#scanRow:hover {{
+                    border-color: {CP_BORDER_HI};
+                    background-color: {CP_SURFACE_ALT};
+                }}
+            """)
+            rlay = QHBoxLayout(row)
+            rlay.setContentsMargins(10, 8, 12, 8)
+            rlay.setSpacing(10)
+
+            cb = QCheckBox()
+            cb.setStyleSheet("QCheckBox { background: transparent; border: none; padding: 0px; }")
             cb.setChecked(bool(approved))
-            vbox.addWidget(cb)
+            rlay.addWidget(cb)
+
+            text_col = QVBoxLayout()
+            text_col.setSpacing(2)
+            name_row = QHBoxLayout()
+            name_row.setSpacing(6)
+            name_lbl = ElidedLabel(item["name"], elide_mode=Qt.TextElideMode.ElideRight, snug=True)
+            name_lbl.setFont(QFont(FONT_UI, 10, QFont.Weight.DemiBold))
+            name_lbl.set_color(CP_TEXT if approved else CP_TEXT_DIM)
+            name_row.addWidget(name_lbl)
+            if not approved:
+                badge = QLabel("DISABLED IN WINDOWS")
+                badge.setFont(QFont(FONT_MONO, 7, QFont.Weight.Bold))
+                badge.setStyleSheet(
+                    f"color: {CP_ORANGE}; background-color: rgba(245, 166, 35, 0.12); "
+                    f"border: 1px solid rgba(245, 166, 35, 0.35); border-radius: 4px; padding: 1px 5px;"
+                )
+                name_row.addWidget(badge)
+            name_row.addStretch()
+            text_col.addLayout(name_row)
+
+            detail_lbl = ElidedLabel(detail, elide_mode=Qt.TextElideMode.ElideMiddle)
+            detail_lbl.setFont(QFont(FONT_MONO, 8))
+            detail_lbl.set_color(CP_MUTED)
+            text_col.addWidget(detail_lbl)
+            rlay.addLayout(text_col, stretch=1)
+
+            row.mousePressEvent = lambda ev, box=cb: box.toggle()
+            vbox.addWidget(row)
             self.checkboxes.append((cb, item))
         vbox.addStretch()
         scroll.setWidget(container)
@@ -3077,7 +3217,9 @@ class MainWindow(QMainWindow):
         self._search_timer.setInterval(60)
         self._search_timer.timeout.connect(lambda: self.filter_items(self.search_input.text()))
         self._task_worker = None
+        self._scan_tasks_worker = None
         self._bootstrap_worker = None
+        self._closing = False
 
         self.settings = QSettings("nahid6970", "StartupManager")
         self.ps1_file_path = os.path.normpath(str(self.settings.value("ps1_file_path", DEFAULT_PS1)))
@@ -3604,6 +3746,8 @@ class MainWindow(QMainWindow):
         self._task_worker.start()
 
     def _on_task_cache_ready(self, entries: list, error: str):
+        if self._closing:
+            return
         if not error:
             self._cached_tasks = entries
             self.refresh_external_sources_sync()
@@ -3613,21 +3757,32 @@ class MainWindow(QMainWindow):
         has_user = self._user_task_state in ("READY", "RUNNING")
         has_admin = self._admin_task_state in ("READY", "RUNNING")
         needs_admin = any(i.get("script_enabled") and i.get("run_as_admin") for i in self.items)
+        stale = self._user_task_state == "STALE" or (needs_admin and self._admin_task_state == "STALE")
         if self._user_task_state == "UNKNOWN":
             self.tasks_setup_btn.setText("○ Boot Tasks...")
             self.tasks_setup_btn.variant = "secondary"
+            self.tasks_setup_btn.setToolTip("Checking logon Scheduled Tasks...")
+        elif stale:
+            self.tasks_setup_btn.setText("● Boot Tasks Outdated")
+            self.tasks_setup_btn.variant = "danger"
+            self.tasks_setup_btn.setToolTip("One or more logon tasks point to an old PS1 path — click to update.")
         elif has_user and (has_admin or not needs_admin):
             self.tasks_setup_btn.setText("● Boot Tasks Ready")
             self.tasks_setup_btn.variant = "green"
+            self.tasks_setup_btn.setToolTip("Logon Scheduled Task(s) point to your current PS1 scripts.")
         elif has_user and needs_admin and not has_admin:
             self.tasks_setup_btn.setText("● Admin Task Needed")
             self.tasks_setup_btn.variant = "cyan"
+            self.tasks_setup_btn.setToolTip("Enabled admin items exist, but StartupManager_Admin task is missing.")
         else:
             self.tasks_setup_btn.setText("● Setup Boot Tasks")
             self.tasks_setup_btn.variant = "danger"
+            self.tasks_setup_btn.setToolTip("Register StartupManager_User (and Admin if needed) to run on sign-in.")
         self.tasks_setup_btn.update_style()
 
     def _on_bootstrap_status_ready(self, user_state: str, admin_state: str):
+        if self._closing:
+            return
         self._user_task_state = user_state
         self._admin_task_state = admin_state
         self._apply_bootstrap_button_ui()
@@ -3636,9 +3791,14 @@ class MainWindow(QMainWindow):
         self._apply_bootstrap_button_ui()
         if self._bootstrap_worker and self._bootstrap_worker.isRunning():
             return
-        self._bootstrap_worker = BootstrapStatusWorker(self)
-        self._bootstrap_worker.completed.connect(self._on_bootstrap_status_ready)
-        self._bootstrap_worker.start()
+        worker = BootstrapStatusWorker(
+            self.ps1_file_path,
+            get_admin_ps1_path(self.ps1_file_path),
+            self,
+        )
+        self._bootstrap_worker = worker
+        worker.completed.connect(self._on_bootstrap_status_ready)
+        worker.start()
 
     # ------------------------------------------------------------------
     # List rendering & sorting/filtering
@@ -3781,7 +3941,10 @@ class MainWindow(QMainWindow):
         if not self.save_items():
             item["script_enabled"] = current_state
             return
-        self.generate_ps1()
+        if not self.generate_ps1():
+            item["script_enabled"] = current_state
+            self.save_items()
+            return
         widget = self.widgets_map.get(item["id"])
         if widget:
             widget.set_active(item["script_enabled"])
@@ -3875,6 +4038,7 @@ class MainWindow(QMainWindow):
 
     def _disable_source_records(self, sources: list[dict]) -> list[str]:
         errors = []
+        needs_elevation: list[dict] = []
         for src in sources:
             kind = src.get("kind")
             if kind == "registry":
@@ -3886,7 +4050,31 @@ class MainWindow(QMainWindow):
             else:
                 continue
             if not ok:
-                errors.append(msg)
+                if kind in ("registry", "task") and _is_access_denied_error(msg) and not is_process_admin():
+                    needs_elevation.append(src)
+                else:
+                    errors.append(msg)
+
+        if needs_elevation:
+            reply = QMessageBox.question(
+                self,
+                "Administrator Privileges Required",
+                f"{len(needs_elevation)} external startup entry(ies) require elevation to disable/remove.\n\n"
+                "Retry in a single elevated UAC prompt?",
+            )
+            if reply == QMessageBox.StandardButton.Yes:
+                stmts = ["$ErrorActionPreference = 'Stop'"]
+                for src in needs_elevation:
+                    stmt = build_disable_source_ps_statement(src)
+                    if stmt:
+                        stmts.append(stmt)
+                ok, msg = run_ps_script("\n".join(stmts), elevated=True, timeout=120)
+                if not ok:
+                    errors.append(f"Elevated cleanup failed: {msg}")
+            else:
+                for src in needs_elevation:
+                    label = src.get("name") or src.get("task_name") or "entry"
+                    errors.append(f"Skipped (needs Admin): {label}")
         return errors
 
     def handle_open_location(self, item: dict):
@@ -4119,6 +4307,8 @@ class MainWindow(QMainWindow):
         worker.start()
 
     def _finish_scan_tasks(self, entries: list, error: str):
+        if self._closing:
+            return
         if error:
             self.update_status(f"TASK SCAN FAILED: {error}", is_error=True)
             return
@@ -4202,9 +4392,10 @@ class MainWindow(QMainWindow):
             self.subtitle_lbl.setText(self.ps1_file_path)
             self.settings.setValue("ps1_file_path", self.ps1_file_path)
             self.generate_ps1(notify=True)
+            self.update_bootstrap_button_status()
             has_task = (
-                self._user_task_state in ("READY", "RUNNING")
-                or self._admin_task_state in ("READY", "RUNNING")
+                self._user_task_state in ("READY", "RUNNING", "STALE")
+                or self._admin_task_state in ("READY", "RUNNING", "STALE")
             )
             if has_task:
                 reply = QMessageBox.question(
@@ -4215,6 +4406,21 @@ class MainWindow(QMainWindow):
                 )
                 if reply == QMessageBox.StandardButton.Yes:
                     self.open_bootstrap_tasks()
+
+    def closeEvent(self, event):
+        self._closing = True
+        self._status_timer.stop()
+        self._search_timer.stop()
+        for worker in self.findChildren(QThread):
+            if worker.isRunning():
+                try:
+                    worker.blockSignals(True)
+                except Exception:
+                    pass
+                if not worker.wait(1500):
+                    worker.terminate()
+                    worker.wait(500)
+        super().closeEvent(event)
 
     def open_gemini_settings(self):
         GeminiSettingsDialog(self.settings, self).exec()
