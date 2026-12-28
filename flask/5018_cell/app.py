@@ -285,6 +285,68 @@ def add_column():
     save_data(data)
     return jsonify({'success': True})
 
+def reindex_sheet_after_delete(sheet, index, axis):
+    """Reindex cellStyles and mergedCells after deleting a row or column."""
+    is_row = axis == 'row'
+    span_key = 'rowspan' if is_row else 'colspan'
+    other_span_key = 'colspan' if is_row else 'rowspan'
+    main_key = 'mainRow' if is_row else 'mainCol'
+
+    cell_styles = sheet.get('cellStyles')
+    if isinstance(cell_styles, dict):
+        new_styles = {}
+        for key, style in cell_styles.items():
+            parts = key.split('-')
+            if len(parts) == 2 and parts[0].isdigit() and parts[1].isdigit():
+                r, c = int(parts[0]), int(parts[1])
+                coord = r if is_row else c
+                if coord == index:
+                    continue
+                if coord > index:
+                    if is_row:
+                        r -= 1
+                    else:
+                        c -= 1
+                new_styles[f"{r}-{c}"] = style
+            else:
+                new_styles[key] = style
+        sheet['cellStyles'] = new_styles
+
+    merged_cells = sheet.get('mergedCells')
+    if isinstance(merged_cells, dict):
+        new_merges = {}
+        for key, info in merged_cells.items():
+            parts = key.split('-')
+            if not (len(parts) == 2 and parts[0].isdigit() and parts[1].isdigit()) or not isinstance(info, dict):
+                new_merges[key] = info
+                continue
+            r, c = int(parts[0]), int(parts[1])
+            coord = r if is_row else c
+            if coord == index:
+                continue
+            updated = dict(info)
+            if updated.get('hidden'):
+                main_coord = updated.get(main_key)
+                if main_coord == index:
+                    continue
+                if isinstance(main_coord, int) and main_coord > index:
+                    updated[main_key] = main_coord - 1
+            elif span_key in updated:
+                span = int(updated.get(span_key) or 1)
+                if coord < index < coord + span:
+                    span -= 1
+                    other_span = int(updated.get(other_span_key) or 1)
+                    if span <= 1 and other_span <= 1:
+                        continue
+                    updated[span_key] = span
+            if coord > index:
+                if is_row:
+                    r -= 1
+                else:
+                    c -= 1
+            new_merges[f"{r}-{c}"] = updated
+        sheet['mergedCells'] = new_merges
+
 @app.route('/api/columns/<int:sheet_index>/<int:col_index>', methods=['DELETE'])
 def delete_column(sheet_index, col_index):
     data = load_data()
@@ -294,6 +356,7 @@ def delete_column(sheet_index, col_index):
         for row in sheet['rows']:
             if len(row) > col_index:
                 row.pop(col_index)
+        reindex_sheet_after_delete(sheet, col_index, 'col')
         save_data(data)
     return jsonify({'success': True})
 
@@ -303,11 +366,17 @@ def add_row():
     req_json = request.json or {}
     sheet_index = req_json.get('sheetIndex', data['activeSheet'])
     position = req_json.get('position', 'top')
+    try:
+        count = int(req_json.get('count', 1))
+    except (TypeError, ValueError):
+        return jsonify({'success': False, 'error': 'count must be a positive integer'}), 400
+    if count < 1:
+        return jsonify({'success': False, 'error': 'count must be at least 1'}), 400
     sheet = data['sheets'][sheet_index]
     
-    new_row = ['' for _ in sheet['columns']]
+    new_rows = [['' for _ in sheet['columns']] for _ in range(count)]
     if position == 'top':
-        # Shift cellStyles keys down by 1 row
+        # Shift cellStyles keys down by count rows
         cell_styles = sheet.get('cellStyles', {})
         if cell_styles:
             new_cell_styles = {}
@@ -315,17 +384,33 @@ def add_row():
                 parts = key.split('-')
                 if len(parts) == 2 and parts[0].isdigit() and parts[1].isdigit():
                     r, c = int(parts[0]), int(parts[1])
-                    new_cell_styles[f"{r + 1}-{c}"] = style
+                    new_cell_styles[f"{r + count}-{c}"] = style
                 else:
                     new_cell_styles[key] = style
             sheet['cellStyles'] = new_cell_styles
+
+        # Shift mergedCells keys and hidden mainRow references down by count rows
+        merged_cells = sheet.get('mergedCells', {})
+        if merged_cells:
+            new_merged_cells = {}
+            for key, info in merged_cells.items():
+                parts = key.split('-')
+                if len(parts) == 2 and parts[0].isdigit() and parts[1].isdigit() and isinstance(info, dict):
+                    r, c = int(parts[0]), int(parts[1])
+                    updated = dict(info)
+                    if isinstance(updated.get('mainRow'), int):
+                        updated['mainRow'] += count
+                    new_merged_cells[f"{r + count}-{c}"] = updated
+                else:
+                    new_merged_cells[key] = info
+            sheet['mergedCells'] = new_merged_cells
         
-        sheet['rows'].insert(0, new_row)
+        sheet['rows'] = new_rows + sheet['rows']
     else:
-        sheet['rows'].append(new_row)
+        sheet['rows'].extend(new_rows)
         
     save_data(data)
-    return jsonify({'success': True})
+    return jsonify({'success': True, 'count': count})
 
 @app.route('/api/rows/<int:sheet_index>/<int:row_index>', methods=['DELETE'])
 def delete_row(sheet_index, row_index):
@@ -333,6 +418,7 @@ def delete_row(sheet_index, row_index):
     sheet = data['sheets'][sheet_index]
     if 0 <= row_index < len(sheet['rows']):
         sheet['rows'].pop(row_index)
+        reindex_sheet_after_delete(sheet, row_index, 'row')
         save_data(data)
     return jsonify({'success': True})
 

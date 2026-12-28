@@ -192,6 +192,23 @@ function initializeApp() {
     localStorage.removeItem('actionsWidth');
     localStorage.removeItem('rownumWidth');
 
+    // Restore panel visibility states before initial render
+    const savedToolbarDisplay = localStorage.getItem('toolbarDisplay');
+    const toolbarEl = document.querySelector('.toolbar');
+    if (savedToolbarDisplay && toolbarEl) {
+        toolbarEl.style.display = savedToolbarDisplay;
+    }
+    const savedSheetTabsDisplay = localStorage.getItem('sheetTabsDisplay');
+    const sheetTabsEl = document.querySelector('.sheet-tabs');
+    if (savedSheetTabsDisplay && sheetTabsEl) {
+        sheetTabsEl.style.display = savedSheetTabsDisplay;
+    }
+    const savedSubsheetBarDisplay = localStorage.getItem('subsheetBarDisplay');
+    const subsheetBarEl = document.querySelector('.subsheet-bar');
+    if (savedSubsheetBarDisplay && subsheetBarEl) {
+        subsheetBarEl.style.display = savedSubsheetBarDisplay;
+    }
+
     // Load initial data
     loadData();
     pollCellAiProposals();
@@ -2822,7 +2839,7 @@ function moveLines(activeElement, direction) {
     activeElement.dispatchEvent(changeEvent);
 
     // Auto-resize if wrap enabled
-    if (activeElement.tagName === 'TEXTAREA' && localStorage.getItem('rowWrapEnabled') === 'true') {
+    if (activeElement.tagName === 'TEXTAREA' && localStorage.getItem('rowWrapEnabled') !== 'false') {
         autoResizeTextarea(activeElement);
     }
 }
@@ -3138,6 +3155,67 @@ async function handleRenameFormSubmit(e) {
     }
 }
 
+function reindexCellMapsAfterDelete(sheet, index, axis) {
+    const isRow = axis === 'row';
+    const spanKey = isRow ? 'rowspan' : 'colspan';
+    const otherSpanKey = isRow ? 'colspan' : 'rowspan';
+    const mainKey = isRow ? 'mainRow' : 'mainCol';
+
+    if (sheet.cellStyles) {
+        const newStyles = {};
+        Object.keys(sheet.cellStyles).forEach(key => {
+            let [r, c] = key.split('-').map(Number);
+            if (isNaN(r) || isNaN(c)) {
+                newStyles[key] = sheet.cellStyles[key];
+                return;
+            }
+            const coord = isRow ? r : c;
+            if (coord === index) return;
+            if (coord > index) {
+                if (isRow) r--;
+                else c--;
+            }
+            newStyles[`${r}-${c}`] = sheet.cellStyles[key];
+        });
+        sheet.cellStyles = newStyles;
+    }
+
+    if (sheet.mergedCells) {
+        const newMerges = {};
+        Object.keys(sheet.mergedCells).forEach(key => {
+            let [r, c] = key.split('-').map(Number);
+            const info = sheet.mergedCells[key];
+            if (isNaN(r) || isNaN(c) || !info) {
+                newMerges[key] = info;
+                return;
+            }
+            const coord = isRow ? r : c;
+            if (coord === index) return;
+            const updated = { ...info };
+            if (updated.hidden) {
+                if (updated[mainKey] === index) return;
+                if (typeof updated[mainKey] === 'number' && updated[mainKey] > index) {
+                    updated[mainKey]--;
+                }
+            } else if (updated[spanKey]) {
+                let span = updated[spanKey];
+                if (coord < index && index < coord + span) {
+                    span--;
+                    const otherSpan = updated[otherSpanKey] || 1;
+                    if (span <= 1 && otherSpan <= 1) return;
+                    updated[spanKey] = span;
+                }
+            }
+            if (coord > index) {
+                if (isRow) r--;
+                else c--;
+            }
+            newMerges[`${r}-${c}`] = updated;
+        });
+        sheet.mergedCells = newMerges;
+    }
+}
+
 async function deleteColumn(index) {
     if (!confirm('Delete this column?')) return;
 
@@ -3147,6 +3225,7 @@ async function deleteColumn(index) {
             const sheet = tableData.sheets[currentSheet];
             sheet.columns.splice(index, 1);
             sheet.rows.forEach(row => row.splice(index, 1));
+            reindexCellMapsAfterDelete(sheet, index, 'col');
             renderTable();
         }
     } catch (error) {
@@ -3158,7 +3237,16 @@ async function addRow(count = 1) {
     try {
         const sheet = tableData.sheets[currentSheet];
         const insertAtTop = localStorage.getItem('rowInsertAtTop') !== 'false'; // Default true
+        const position = insertAtTop ? 'top' : 'bottom';
 
+        const response = await fetch('/api/rows', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ sheetIndex: currentSheet, position, count })
+        });
+        if (!response.ok) return;
+
+        const newRows = Array.from({ length: count }, () => new Array(sheet.columns.length).fill(''));
         if (insertAtTop) {
             // Shift existing cellStyles keys down by count rows
             if (sheet.cellStyles) {
@@ -3180,29 +3268,33 @@ async function addRow(count = 1) {
                 sheet.cellStyles = newCellStyles;
             }
 
-            // Add all rows at once via API
-            for (let i = 0; i < count; i++) {
-                const response = await fetch('/api/rows', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ sheetIndex: currentSheet, position: 'top' })
-                });
-                if (response.ok) {
-                    sheet.rows.unshift(new Array(sheet.columns.length).fill(''));
+            // Shift existing mergedCells keys and hidden mainRow references down by count rows
+            if (sheet.mergedCells) {
+                const newMergedCells = {};
+                for (const [key, info] of Object.entries(sheet.mergedCells)) {
+                    const parts = key.split('-');
+                    if (parts.length === 2 && info && typeof info === 'object') {
+                        const r = parseInt(parts[0], 10);
+                        const c = parseInt(parts[1], 10);
+                        if (!isNaN(r) && !isNaN(c)) {
+                            const updated = { ...info };
+                            if (typeof updated.mainRow === 'number') {
+                                updated.mainRow += count;
+                            }
+                            newMergedCells[`${r + count}-${c}`] = updated;
+                        } else {
+                            newMergedCells[key] = info;
+                        }
+                    } else {
+                        newMergedCells[key] = info;
+                    }
                 }
+                sheet.mergedCells = newMergedCells;
             }
+
+            sheet.rows.unshift(...newRows);
         } else {
-            // Add all rows at once at the bottom via API
-            for (let i = 0; i < count; i++) {
-                const response = await fetch('/api/rows', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ sheetIndex: currentSheet, position: 'bottom' })
-                });
-                if (response.ok) {
-                    sheet.rows.push(new Array(sheet.columns.length).fill(''));
-                }
-            }
+            sheet.rows.push(...newRows);
         }
 
         renderTable();
@@ -3261,7 +3353,9 @@ async function deleteRow(index) {
     try {
         const response = await fetch(`/api/rows/${currentSheet}/${index}`, { method: 'DELETE' });
         if (response.ok) {
-            tableData.sheets[currentSheet].rows.splice(index, 1);
+            const sheet = tableData.sheets[currentSheet];
+            sheet.rows.splice(index, 1);
+            reindexCellMapsAfterDelete(sheet, index, 'row');
             renderTable();
             updateRowCountDisplay();
         }
@@ -6817,14 +6911,7 @@ function parseMarkdownInline(text, cellStyle = {}) {
         return `<span style="font-weight: bold; -webkit-text-stroke: 2px black; text-stroke: 2px black; paint-order: stroke fill; -webkit-text-fill-color: currentColor;">${text}</span>`;
     });
 
-    // Text Stroke: ŝŝthickness:text ŝŝ or ŝŝtext ŝŝ -> text with stroke outline
-    formatted = formatted.replace(/ŝŝ([\d.]+):(.+?) ŝŝ/g, (match, thickness, text) => {
-        return `<span style="-webkit-text-stroke: ${thickness}px #000000; text-stroke: ${thickness}px #000000; font-weight: bold; paint-order: stroke fill; -webkit-text-fill-color: currentColor;">${text}</span>`;
-    });
-    // Text Stroke (default 2px): ŝŝtext ŝŝ
-    formatted = formatted.replace(/ŝŝ(.+?) ŝŝ/g, (match, text) => {
-        return `<span style="-webkit-text-stroke: 2px #000000; text-stroke: 2px #000000; font-weight: bold; paint-order: stroke fill; -webkit-text-fill-color: currentColor;">${text}</span>`;
-    });
+
 
     // Bold: **text** -> <strong>text</strong>
     formatted = formatted.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
@@ -9863,7 +9950,6 @@ async function addSheet() {
             const newSheet = getDefaultSheetConfig(sheetName);
             tableData.sheets.push(newSheet);
             currentSheet = result.sheetIndex;
-            await saveData();
 
             // Auto-assign to current category if one is selected
             if (currentCategory !== null) {
@@ -9871,6 +9957,8 @@ async function addSheet() {
                 tableData.sheetCategories[currentSheet] = currentCategory;
                 await saveData();
                 showToast(`Sheet added to "${currentCategory}" category`, 'success');
+            } else {
+                await autoSaveActiveSheet();
             }
 
             renderSidebar();
@@ -11206,6 +11294,11 @@ function renderCategoryTabs() {
 }
 
 async function deleteCategory(categoryName) {
+    if (categoryName === 'Uncategorized') {
+        alert('Cannot delete the Uncategorized category.');
+        return;
+    }
+
     const count = Object.values(tableData.sheetCategories).filter(c => c === categoryName).length;
 
     if (!confirm(`Delete category "${categoryName}"?\n\n${count} sheet(s) will be moved to Uncategorized.`)) {
@@ -11820,11 +11913,7 @@ function createTextHighlightOverlay(cell, input, searchTerm) {
 }
 
 // Helper to escape HTML
-function escapeHtml(text) {
-    const div = document.createElement('div');
-    div.textContent = text;
-    return div.innerHTML;
-}
+
 
 function renderMarkdownLink(url, text) {
     const safeUrl = escapeHtml(url);
@@ -12894,7 +12983,7 @@ function renderTable(preserveScroll = true) {
     });
 
     updateCellAiStickyOffset();
-    const wrapEnabled = localStorage.getItem('rowWrapEnabled') === 'true';
+    const wrapEnabled = localStorage.getItem('rowWrapEnabled') !== 'false';
 
     // Determine which rows to render based on Single Row Mode
     let rowsToRender, rowIndexOffset;
@@ -13251,7 +13340,7 @@ function renderTable(preserveScroll = true) {
     // Auto-resize textareas (if wrap enabled OR if it contains markdown)
     const textareas = tableBody.querySelectorAll('textarea:not(.merged-cell textarea)');
     textareas.forEach(textarea => {
-        if (localStorage.getItem('rowWrapEnabled') === 'true' || textarea.classList.contains('has-markdown')) {
+        if (localStorage.getItem('rowWrapEnabled') !== 'false' || textarea.classList.contains('has-markdown')) {
             autoResizeTextarea(textarea);
         }
     });
@@ -14577,85 +14666,7 @@ function editSearchExtraText(event) {
     return false; // Prevent context menu
 }
 
-function linesToComma(event) {
-    if (!quickFormatterTarget) return;
 
-    const input = quickFormatterTarget;
-    const start = quickFormatterSelection.start;
-    const end = quickFormatterSelection.end;
-    const selectedText = input.value.substring(start, end);
-
-    if (!selectedText) {
-        showToast('No text selected', 'warning');
-        return;
-    }
-
-    // Split into lines, remove leading dashes and trim, filter empty lines
-    const lines = selectedText.split('\n')
-        .map(line => line.replace(/^[-–—•]\s*/, '').trim())
-        .filter(line => line.length > 0);
-
-    // Join with comma and space
-    const commaText = lines.join(', ');
-
-    // Replace the selected text
-    const newText = input.value.substring(0, start) +
-        commaText +
-        input.value.substring(end);
-
-    input.value = newText;
-
-    // Trigger change event to update cell
-    const changeEvent = new Event('input', { bubbles: true });
-    input.dispatchEvent(changeEvent);
-
-    // Select the result
-    input.setSelectionRange(start, start + commaText.length);
-    input.focus();
-
-    closeQuickFormatter();
-    showToast(`Converted ${lines.length} lines to comma-separated`, 'success');
-}
-
-function commaToLines(event) {
-    if (!quickFormatterTarget) return;
-
-    const input = quickFormatterTarget;
-    const start = quickFormatterSelection.start;
-    const end = quickFormatterSelection.end;
-    const selectedText = input.value.substring(start, end);
-
-    if (!selectedText) {
-        showToast('No text selected', 'warning');
-        return;
-    }
-
-    // Split by comma, trim each item, filter empty items
-    const items = selectedText.split(',')
-        .map(item => item.trim())
-        .filter(item => item.length > 0);
-
-    // Join with newlines
-    const linesText = items.join('\n');
-
-    // Replace the selected text
-    const newText = input.value.substring(0, start) +
-        linesText +
-        input.value.substring(end);
-
-    input.value = newText;
-
-    // Trigger change event to update cell
-    const changeEvent = new Event('input', { bubbles: true });
-    input.dispatchEvent(changeEvent);
-
-    // Select the result
-    input.setSelectionRange(start, start + linesText.length);
-    input.focus();
-
-    closeQuickFormatter();
-    showToast(`Converted to ${items.length} lines`, 'success');
-}
 
 // Helper function to calculate visual width of text (handles Unicode/Bangla properly)
 function getVisualTextWidth(text) {
@@ -18507,33 +18518,7 @@ function toggleTopRibbons() {
     localStorage.setItem('sheetTabsDisplay', sheetTabs.style.display);
 }
 
-// Restore visibility states on page load
-window.addEventListener('load', () => {
-    const toolbar = document.querySelector('.toolbar');
-    const sheetTabs = document.querySelector('.sheet-tabs');
-    const subsheetBar = document.querySelector('.subsheet-bar');
 
-    // Restore Toolbar
-    const savedToolbarDisplay = localStorage.getItem('toolbarDisplay');
-    if (savedToolbarDisplay) {
-        toolbar.style.display = savedToolbarDisplay;
-    }
-
-    // Restore Sheet Tabs
-    const savedSheetTabsDisplay = localStorage.getItem('sheetTabsDisplay');
-    if (savedSheetTabsDisplay) {
-        sheetTabs.style.display = savedSheetTabsDisplay;
-    }
-
-    // Restore Subsheet Bar
-    const savedSubsheetBarDisplay = localStorage.getItem('subsheetBarDisplay');
-    if (savedSubsheetBarDisplay && subsheetBar) {
-        subsheetBar.style.display = savedSubsheetBarDisplay;
-    }
-
-    // Re-render table to update button active classes in the header
-    renderTable();
-});
 
 
 // Adjust cell height to fit both markdown preview and raw text
@@ -19045,7 +19030,7 @@ async function showAddSheetToCategory(category) {
             } else {
                 // Explicitly set to Uncategorized (remove from map if exists, though it shouldn't)
                 delete tableData.sheetCategories[newIndex];
-                await saveData();
+                await autoSaveActiveSheet();
             }
 
             renderSidebar();
@@ -19057,33 +19042,7 @@ async function showAddSheetToCategory(category) {
     }
 }
 
-async function deleteCategory(categoryName) {
-    if (categoryName === 'Uncategorized') {
-        alert('Cannot delete the Uncategorized category.');
-        return;
-    }
 
-    if (!confirm(`Delete category "${categoryName}"? Sheets in this category will be moved to Uncategorized.`)) {
-        return;
-    }
-
-    // Remove category from list
-    const index = tableData.categories.indexOf(categoryName);
-    if (index > -1) {
-        tableData.categories.splice(index, 1);
-    }
-
-    // Move sheets to Uncategorized
-    Object.keys(tableData.sheetCategories).forEach(key => {
-        if (tableData.sheetCategories[key] === categoryName) {
-            delete tableData.sheetCategories[key];
-        }
-    });
-
-    await saveData();
-    renderSidebar();
-    showToast('Category deleted', 'success');
-}
 
 
 // ==================== CUSTOM COLOR SYNTAX ====================
@@ -19957,8 +19916,8 @@ function saveQuickText(event) {
     // Render custom syntax buttons in F3 formatter
     renderCustomSyntaxButtons();
     await loadQuickTexts();
-    // Re-render table after syntaxes are loaded
-    if (typeof renderTable === 'function') {
+    // Re-render table after syntaxes are loaded (only if data is already present)
+    if (typeof renderTable === 'function' && tableData.sheets && tableData.sheets.length > 0) {
         renderTable();
     }
 })();
@@ -20058,15 +20017,7 @@ function closeSettingsModal() {
     }
 }
 
-function toggleVrindaFont(enabled) {
-    const table = document.getElementById('dataTable');
-    if (enabled) {
-        table.classList.remove('disable-vrinda');
-    } else {
-        table.classList.add('disable-vrinda');
-    }
-    localStorage.setItem('vrindaFontEnabled', enabled);
-}
+
 
 
 
@@ -22848,7 +22799,7 @@ function loadLineHeightSettings() {
                 const input = document.getElementById('markdownPreviewLineHeight');
                 if (input) input.value = settings.markdownPreviewLineHeight;
             }
-            if (typeof renderTable === 'function') renderTable();
+            if (typeof renderTable === 'function' && tableData.sheets && tableData.sheets.length > 0) renderTable();
         })
         .catch(console.error);
 }

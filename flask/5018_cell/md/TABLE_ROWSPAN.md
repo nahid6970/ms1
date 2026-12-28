@@ -75,6 +75,10 @@ Example: If columns 3-4 span rows 1-3, then **all cells** in rows 1-3 (including
 5. The content of `^^` cells is ignored (they're hidden)
 6. Spanning cells get black top/bottom borders for visual clarity
 
+## Row and Column Changes
+
+Adding rows at the top shifts merged-cell anchors and hidden-cell references together with cell styles. The row-add API accepts a `count` so multiple rows are inserted in one request; bottom insertion appends the requested number without shifting existing coordinates. Deleting a row or column reindexes cell styles and merged-cell metadata, reduces spans that cross the deleted coordinate, and removes a merge if it collapses to a single cell.
+
 ## How Chaining Works
 
 When you have multiple `^^` in the same column:

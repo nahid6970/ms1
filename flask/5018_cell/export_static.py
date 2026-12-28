@@ -127,7 +127,6 @@ def generate_static_html(data, custom_syntaxes):
             border-bottom: 1px solid #ddd;
             flex-wrap: nowrap;
             overflow-x: auto;
-            overflow-x: auto;
             overflow-y: visible;
         }
 
@@ -855,7 +854,6 @@ def generate_static_html(data, custom_syntaxes):
             .sheet-tabs {
                 padding: 8px 10px;
                 gap: 5px;
-                flex-wrap: nowrap;
                 flex-wrap: nowrap;
                 overflow-x: auto;
             }
@@ -1660,7 +1658,6 @@ def generate_static_html(data, custom_syntaxes):
             color: #666;
             margin-top: 8px;
         }
-        }
         
         /* F1 Modal Styles */
         .f1-modal {
@@ -1805,7 +1802,7 @@ def generate_static_html(data, custom_syntaxes):
         .katex-html { overflow-x: visible !important; }
     </style>
     <script>
-        let tableData = ''' + json.dumps(data) + ''';
+        let tableData = ''' + json.dumps(data).replace('</', '<\\/') + ''';
         let currentSheet = parseInt(localStorage.getItem('staticExportActiveSheet')) || ''' + str(active_sheet) + ''';
         
         // Validate the sheet index
@@ -2278,7 +2275,11 @@ def generate_static_html(data, custom_syntaxes):
                         cellValue.match(/:::(?:[A-Za-z0-9_#.-]+:::)?.*?:::/) ||
                         cellValue.match(/\\[\\d+(?:-[A-Z]+)?\\]\\S+/) ||
                         (cellValue.includes('|') && cellValue.split('|').length >= 2) ||
-                        (typeof customColorSyntaxes !== 'undefined' && customColorSyntaxes.some(syntax => cellValue.includes(syntax.marker)));
+                        (typeof customColorSyntaxes !== 'undefined' && customColorSyntaxes.some(syntax => {
+                            const prefix = syntax.type === 'prefixSuffix' ? syntax.prefix : syntax.marker;
+                            const suffix = syntax.type === 'prefixSuffix' ? syntax.suffix : syntax.marker;
+                            return prefix && suffix && cellValue.includes(prefix) && cellValue.includes(suffix);
+                        }));
                     
                     if (cellStyle.standardMarkdown && window.marked) {
                         // Standard Markdown mode: render with marked.js (uses KaTeX for math)
@@ -2374,10 +2375,8 @@ def generate_static_html(data, custom_syntaxes):
 
             // Remove custom color syntax markers
             customColorSyntaxes.forEach(syntax => {
-                if (!syntax.marker) return;
-                const escapedMarker = syntax.marker.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&');
-                const regex = new RegExp(escapedMarker + '(.+?)' + escapedMarker, 'g');
-                stripped = stripped.replace(regex, '$1');
+                const regex = getExportCustomSyntaxRegex(syntax);
+                if (regex) stripped = stripped.replace(regex, '$1');
             });
 
             // Remove zero-width spaces (\u200B) used for line maintenance
@@ -2428,9 +2427,13 @@ def generate_static_html(data, custom_syntaxes):
                 // Add custom color syntax markers
                 if (typeof customColorSyntaxes !== 'undefined') {
                     customColorSyntaxes.forEach(syntax => {
-                        if (syntax.marker && !delimiters.includes(syntax.marker)) {
-                            delimiters.push(syntax.marker);
-                        }
+                        const prefix = syntax.type === 'prefixSuffix' ? syntax.prefix : syntax.marker;
+                        const suffix = syntax.type === 'prefixSuffix' ? syntax.suffix : syntax.marker;
+                        [prefix, suffix].filter(Boolean).forEach(delimiter => {
+                            if (!delimiters.includes(delimiter)) {
+                                delimiters.push(delimiter);
+                            }
+                        });
                     });
                 }
                 
@@ -4358,7 +4361,7 @@ def generate_static_html(data, custom_syntaxes):
         });
 
         // ==================== CUSTOM COLOR SYNTAX ====================
-        let customColorSyntaxes = ''' + json.dumps(custom_syntaxes) + ''';
+        let customColorSyntaxes = ''' + json.dumps(custom_syntaxes).replace('</', '<\\/') + ''';
 
         function loadCustomColorSyntaxes() {
             // Syntaxes are embedded from JSON file during export

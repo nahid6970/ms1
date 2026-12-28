@@ -555,7 +555,7 @@
             <div class="settings-shell">
                 <button type="button" class="settings-close" aria-label="Close settings" onclick="closeSettingsModal()">&times;</button>
                 <aside class="settings-sidebar" aria-label="Settings categories">
-                    <label class="settings-search"><span>⌕</span><input type="search" placeholder="Search settings" oninput="searchSettings(this.value)" aria-label="Search settings"></label>
+                    <label class="settings-search"><span>⌕</span><input id="settingsSearch" type="search" placeholder="Search settings" oninput="searchSettings(this.value)" aria-label="Search settings"></label>
                     <button class="settings-nav-item active" data-target="view" onclick="showSettingsCategory('view', this)"><span>◫</span> View</button>
                     <button class="settings-nav-item" data-target="markdown" onclick="showSettingsCategory('markdown', this)"><span>✎</span> Markdown</button>
                     <button class="settings-nav-item" data-target="shortcuts" onclick="showSettingsCategory('shortcuts', this)"><span>⌨</span> Shortcuts</button>
@@ -1648,10 +1648,7 @@
         </div>
     </div>
 
-    <!-- Recent Edits Popup (Moved to body to avoid overflow clipping) -->
-    <div id="lastEditedPopup" class="recent-edits-popup">
-        <!-- Content injected via JS -->
-    </div>
+
 
     <!-- Quick Text Add Popup -->
     <div id="quickTextPopup" style="display:none; position:fixed; z-index:25000; background:#fff; border:1px solid #ccc; border-radius:6px; box-shadow:0 4px 16px rgba(0,0,0,0.18); padding:14px 16px; width:240px;">
@@ -1864,7 +1861,7 @@
             }
         });
     </script>
+    <script src="{{ url_for('static', filename='convex_image_uploads.js') }}"></script>
 </body>
 
-    <script src="{{ url_for('static', filename='convex_image_uploads.js') }}"></script>
 </html>
