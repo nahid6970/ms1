@@ -204,7 +204,14 @@ SVGS = {
 }
 
 
+_ICON_CACHE: dict[tuple[str, str, int], QIcon] = {}
+
+
 def render_svg_icon(svg_data: str, color: str, size: int = 16) -> QIcon:
+    cache_key = (svg_data, color, size)
+    cached = _ICON_CACHE.get(cache_key)
+    if cached is not None:
+        return cached
     colored_svg = svg_data.replace("currentColor", color)
     renderer = QSvgRenderer(QByteArray(colored_svg.encode("utf-8")))
     pix = QPixmap(size, size)
@@ -213,7 +220,9 @@ def render_svg_icon(svg_data: str, color: str, size: int = 16) -> QIcon:
     painter.setRenderHint(QPainter.RenderHint.Antialiasing)
     renderer.render(painter)
     painter.end()
-    return QIcon(pix)
+    icon = QIcon(pix)
+    _ICON_CACHE[cache_key] = icon
+    return icon
 
 
 MENU_STYLE = f"""
@@ -341,6 +350,9 @@ GLOBAL_APP_STYLE = f"""
     QWidget {{
         color: {CP_TEXT};
         font-family: '{FONT_UI}';
+    }}
+    QLabel {{
+        background-color: transparent;
     }}
     QToolTip {{
         background-color: {CP_SURFACE_HI};
@@ -521,7 +533,7 @@ def infer_working_dir(item: dict) -> str:
     return ""
 
 
-def resolve_path_exists(path: str) -> bool:
+def resolve_path_exists(path: str, which_cache: dict[str, bool] | None = None) -> bool:
     if not path:
         return False
     if URI_SCHEME_RE.match(path):
@@ -530,15 +542,21 @@ def resolve_path_exists(path: str) -> bool:
     if os.path.exists(expanded):
         return True
     if os.sep not in expanded and "/" not in expanded:
-        return shutil.which(expanded) is not None
+        key = expanded.lower()
+        if which_cache is not None and key in which_cache:
+            return which_cache[key]
+        found = shutil.which(expanded) is not None
+        if which_cache is not None:
+            which_cache[key] = found
+        return found
     return False
 
 
-def check_item_missing_reason(item: dict) -> str:
+def check_item_missing_reason(item: dict, which_cache: dict[str, bool] | None = None) -> str:
     path = get_item_path(item)
     if not path:
         return "Empty executable path"
-    if not resolve_path_exists(path):
+    if not resolve_path_exists(path, which_cache=which_cache):
         return f"Path not found: {path}"
     if is_interpreter_path(path):
         script_path = extract_script_path_from_args(item.get("Command", ""))
@@ -1280,20 +1298,26 @@ class ElidedLabel(QLabel):
     def __init__(self, text: str = "", parent=None):
         super().__init__(parent)
         self._full_text = text
+        self._cached_width = -1
+        self._cached_elided = text
         self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         self.setToolTip(text)
 
     def setText(self, text: str):
         self._full_text = text
+        self._cached_width = -1
         self.setToolTip(text)
         self.update()
 
     def paintEvent(self, event):
+        width = max(0, self.width() - 2)
+        if width != self._cached_width:
+            metrics = QFontMetrics(self.font())
+            self._cached_elided = metrics.elidedText(self._full_text, Qt.TextElideMode.ElideMiddle, width)
+            self._cached_width = width
         painter = QPainter(self)
-        metrics = QFontMetrics(self.font())
-        elided = metrics.elidedText(self._full_text, Qt.TextElideMode.ElideMiddle, max(0, self.width() - 2))
         painter.setPen(self.palette().color(self.foregroundRole()))
-        painter.drawText(self.rect(), int(self.alignment() | Qt.AlignmentFlag.AlignVCenter), elided)
+        painter.drawText(self.rect(), int(self.alignment() | Qt.AlignmentFlag.AlignVCenter), self._cached_elided)
         painter.end()
 
 
@@ -1417,6 +1441,16 @@ class GeminiAnalysisWorker(QThread):
             self.completed.emit(result, "")
         except Exception as exc:
             self.completed.emit(None, str(exc))
+
+
+class BootstrapStatusWorker(QThread):
+    """Check bootstrap Scheduled Task states off the UI thread."""
+    completed = pyqtSignal(str, str)
+
+    def run(self):
+        user_state = query_scheduled_task_state(USER_TASK_NAME)
+        admin_state = query_scheduled_task_state(ADMIN_TASK_NAME)
+        self.completed.emit(user_state, admin_state)
 
 
 class TaskScanWorker(QThread):
@@ -1947,6 +1981,12 @@ class StartupItemWidget(QFrame):
         self.is_active = is_active
         self.external_sources = external_sources or []
         self.missing_reason = missing_reason
+        self._search_haystack = " ".join([
+            item.get("name", ""),
+            get_item_path(item),
+            item.get("Command", ""),
+            item.get("working_dir", ""),
+        ]).lower()
         self.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.customContextMenuRequested.connect(self.show_context_menu)
         self.setup_ui()
@@ -2540,13 +2580,21 @@ class MainWindow(QMainWindow):
         self._cached_tasks: list[dict] = []
         self._load_failed = False
         self.active_filter = "all"
+        self._missing_reason_cache: dict[str, str] = {}
+        self._user_task_state = "UNKNOWN"
+        self._admin_task_state = "UNKNOWN"
         self._status_timer = QTimer(self)
         self._status_timer.setSingleShot(True)
         self._status_timer.timeout.connect(self._reset_status_label)
+        self._search_timer = QTimer(self)
+        self._search_timer.setSingleShot(True)
+        self._search_timer.setInterval(60)
+        self._search_timer.timeout.connect(lambda: self.filter_items(self.search_input.text()))
         self._task_worker = None
+        self._bootstrap_worker = None
 
         self.settings = QSettings("nahid6970", "StartupManager")
-        self.ps1_file_path = str(self.settings.value("ps1_file_path", DEFAULT_PS1))
+        self.ps1_file_path = os.path.normpath(str(self.settings.value("ps1_file_path", DEFAULT_PS1)))
         self.sort_by = str(self.settings.value("sort_by", "Name"))
         self.sort_order = str(self.settings.value("sort_order", "ASC"))
 
@@ -2554,7 +2602,9 @@ class MainWindow(QMainWindow):
         self.setup_ui()
         self._setup_shortcuts()
         self.refresh_external_sources_sync()
+        self._rebuild_missing_cache()
         self.populate_lists()
+        self._apply_bootstrap_button_ui()
         self.update_bootstrap_button_status()
         self._kick_task_cache_refresh()
 
@@ -2565,7 +2615,8 @@ class MainWindow(QMainWindow):
 
     def setup_ui(self):
         central_widget = QWidget()
-        central_widget.setStyleSheet(f"background-color: {CP_BG};")
+        central_widget.setObjectName("centralRoot")
+        central_widget.setStyleSheet(f"QWidget#centralRoot {{ background-color: {CP_BG}; }}")
         self.setCentralWidget(central_widget)
 
         root = QVBoxLayout(central_widget)
@@ -2664,7 +2715,7 @@ class MainWindow(QMainWindow):
         self.search_input.setStyleSheet(
             f"QLineEdit {{ background: transparent; border: none; color: {CP_TEXT}; padding: 0px; }}"
         )
-        self.search_input.textChanged.connect(self.filter_items)
+        self.search_input.textChanged.connect(lambda _: self._search_timer.start())
         sw_layout.addWidget(self.search_input, stretch=1)
         action_bar.addWidget(search_wrap, stretch=1)
 
@@ -2786,8 +2837,8 @@ class MainWindow(QMainWindow):
                 border-left: 2px solid #00E5FF;
             }
         """)
-        self.cmd_container, self.cmd_count_lbl = self.create_column_box("COMMANDS & SCRIPTS", splitter)
-        self.app_container, self.app_count_lbl = self.create_column_box("APPLICATIONS", splitter)
+        self.cmd_container, self.cmd_count_lbl, self.cmd_scroll = self.create_column_box("COMMANDS & SCRIPTS", splitter)
+        self.app_container, self.app_count_lbl, self.app_scroll = self.create_column_box("APPLICATIONS", splitter)
         splitter.setSizes([600, 600])
         body_layout.addWidget(splitter, stretch=1)
 
@@ -2861,7 +2912,7 @@ class MainWindow(QMainWindow):
         scroll.setWidget(container)
         layout.addWidget(scroll, stretch=1)
         splitter.addWidget(wrapper)
-        return vbox, count_lbl
+        return vbox, count_lbl, scroll
 
     # ------------------------------------------------------------------
     # Filter & KPI updates
@@ -2901,8 +2952,15 @@ class MainWindow(QMainWindow):
                     }}
                 """)
 
+    def _rebuild_missing_cache(self):
+        which_cache: dict[str, bool] = {}
+        self._missing_reason_cache = {
+            item["id"]: check_item_missing_reason(item, which_cache=which_cache)
+            for item in self.items
+        }
+
     def _item_has_warning(self, item: dict) -> bool:
-        if check_item_missing_reason(item):
+        if self._missing_reason_cache.get(item["id"]):
             return True
         if item.get("script_enabled"):
             ext = self.external_sources_map.get(item["name"].lower(), [])
@@ -3035,13 +3093,14 @@ class MainWindow(QMainWindow):
             self.refresh_external_sources_sync()
             self.populate_lists()
 
-    def update_bootstrap_button_status(self):
-        user_state = query_scheduled_task_state(USER_TASK_NAME)
-        admin_state = query_scheduled_task_state(ADMIN_TASK_NAME)
-        has_user = user_state in ("READY", "RUNNING")
-        has_admin = admin_state in ("READY", "RUNNING")
+    def _apply_bootstrap_button_ui(self):
+        has_user = self._user_task_state in ("READY", "RUNNING")
+        has_admin = self._admin_task_state in ("READY", "RUNNING")
         needs_admin = any(i.get("script_enabled") and i.get("run_as_admin") for i in self.items)
-        if has_user and (has_admin or not needs_admin):
+        if self._user_task_state == "UNKNOWN":
+            self.tasks_setup_btn.setText("○ Boot Tasks...")
+            self.tasks_setup_btn.variant = "secondary"
+        elif has_user and (has_admin or not needs_admin):
             self.tasks_setup_btn.setText("● Boot Tasks Ready")
             self.tasks_setup_btn.variant = "green"
         elif has_user and needs_admin and not has_admin:
@@ -3051,6 +3110,19 @@ class MainWindow(QMainWindow):
             self.tasks_setup_btn.setText("● Setup Boot Tasks")
             self.tasks_setup_btn.variant = "danger"
         self.tasks_setup_btn.update_style()
+
+    def _on_bootstrap_status_ready(self, user_state: str, admin_state: str):
+        self._user_task_state = user_state
+        self._admin_task_state = admin_state
+        self._apply_bootstrap_button_ui()
+
+    def update_bootstrap_button_status(self):
+        self._apply_bootstrap_button_ui()
+        if self._bootstrap_worker and self._bootstrap_worker.isRunning():
+            return
+        self._bootstrap_worker = BootstrapStatusWorker(self)
+        self._bootstrap_worker.completed.connect(self._on_bootstrap_status_ready)
+        self._bootstrap_worker.start()
 
     # ------------------------------------------------------------------
     # List rendering & sorting/filtering
@@ -3068,84 +3140,87 @@ class MainWindow(QMainWindow):
         self.populate_lists()
 
     def populate_lists(self):
-        for layout in (self.cmd_container, self.app_container):
-            while layout.count():
-                child = layout.takeAt(0)
-                if child.widget():
-                    child.widget().deleteLater()
-        self.widgets_map.clear()
+        self.cmd_scroll.setUpdatesEnabled(False)
+        self.app_scroll.setUpdatesEnabled(False)
+        try:
+            for layout in (self.cmd_container, self.app_container):
+                while layout.count():
+                    child = layout.takeAt(0)
+                    if child.widget():
+                        child.widget().deleteLater()
+            self.widgets_map.clear()
 
-        active_list, inactive_list = [], []
-        for item in self.items:
-            is_active = bool(item.get("script_enabled", False))
-            (active_list if is_active else inactive_list).append((item, is_active))
+            active_list, inactive_list = [], []
+            for item in self.items:
+                is_active = bool(item.get("script_enabled", False))
+                (active_list if is_active else inactive_list).append((item, is_active))
 
-        key_fn = (
-            (lambda x: x[0]["name"].lower())
-            if self.sort_by == "Name"
-            else (lambda x: x[0].get("added_at", 0))
-        )
-        is_rev = self.sort_order == "DESC"
-        active_list.sort(key=key_fn, reverse=is_rev)
-        inactive_list.sort(key=key_fn, reverse=is_rev)
-
-        for item, is_active in active_list + inactive_list:
-            ext_sources = self.external_sources_map.get(item["name"].lower(), [])
-            missing_reason = check_item_missing_reason(item)
-            widget = StartupItemWidget(
-                item,
-                is_active=is_active,
-                external_sources=ext_sources,
-                missing_reason=missing_reason,
+            key_fn = (
+                (lambda x: x[0]["name"].lower())
+                if self.sort_by == "Name"
+                else (lambda x: x[0].get("added_at", 0))
             )
-            widget.toggled.connect(self.handle_toggle)
-            widget.launched.connect(self.handle_launch)
-            widget.edited.connect(self.handle_edit)
-            widget.deleted.connect(self.handle_delete)
-            widget.disable_external_requested.connect(self.handle_disable_external)
-            widget.open_location_requested.connect(self.handle_open_location)
-            self.widgets_map[item["id"]] = widget
-            target_col = self.cmd_container if item.get("type") == "Command" else self.app_container
-            target_col.addWidget(widget)
+            is_rev = self.sort_order == "DESC"
+            active_list.sort(key=key_fn, reverse=is_rev)
+            inactive_list.sort(key=key_fn, reverse=is_rev)
 
-        self.update_stats()
-        self.filter_items(self.search_input.text())
+            for item, is_active in active_list + inactive_list:
+                ext_sources = self.external_sources_map.get(item["name"].lower(), [])
+                missing_reason = self._missing_reason_cache.get(item["id"], "")
+                widget = StartupItemWidget(
+                    item,
+                    is_active=is_active,
+                    external_sources=ext_sources,
+                    missing_reason=missing_reason,
+                )
+                widget.toggled.connect(self.handle_toggle)
+                widget.launched.connect(self.handle_launch)
+                widget.edited.connect(self.handle_edit)
+                widget.deleted.connect(self.handle_delete)
+                widget.disable_external_requested.connect(self.handle_disable_external)
+                widget.open_location_requested.connect(self.handle_open_location)
+                self.widgets_map[item["id"]] = widget
+                target_col = self.cmd_container if item.get("type") == "Command" else self.app_container
+                target_col.addWidget(widget)
+
+            self.update_stats()
+            self.filter_items(self.search_input.text())
+        finally:
+            self.cmd_scroll.setUpdatesEnabled(True)
+            self.app_scroll.setUpdatesEnabled(True)
 
     def filter_items(self, text: str):
         needle = text.strip().lower()
         shown = 0
         total = len(self.widgets_map)
-        for widget in self.widgets_map.values():
-            item = widget.item
-            if self.active_filter == "active" and not widget.is_active:
-                widget.setVisible(False)
-                continue
-            if self.active_filter == "inactive" and widget.is_active:
-                widget.setVisible(False)
-                continue
-            if self.active_filter == "admin" and not item.get("run_as_admin"):
-                widget.setVisible(False)
-                continue
-            if self.active_filter == "warnings" and not self._item_has_warning(item):
-                widget.setVisible(False)
-                continue
+        self.cmd_scroll.setUpdatesEnabled(False)
+        self.app_scroll.setUpdatesEnabled(False)
+        try:
+            for widget in self.widgets_map.values():
+                item = widget.item
+                visible = True
+                if self.active_filter == "active" and not widget.is_active:
+                    visible = False
+                elif self.active_filter == "inactive" and widget.is_active:
+                    visible = False
+                elif self.active_filter == "admin" and not item.get("run_as_admin"):
+                    visible = False
+                elif self.active_filter == "warnings" and not self._item_has_warning(item):
+                    visible = False
+                elif needle and needle not in widget._search_haystack:
+                    visible = False
 
-            if not needle:
-                match = True
-            else:
-                haystack = " ".join([
-                    item.get("name", ""),
-                    get_item_path(item),
-                    item.get("Command", ""),
-                    item.get("working_dir", ""),
-                ]).lower()
-                match = needle in haystack
+                if widget.isVisible() != visible:
+                    widget.setVisible(visible)
+                if visible:
+                    shown += 1
+        finally:
+            self.cmd_scroll.setUpdatesEnabled(True)
+            self.app_scroll.setUpdatesEnabled(True)
 
-            widget.setVisible(match)
-            if match:
-                shown += 1
-
-        self.visible_count_lbl.setText(f"Showing {shown} of {total}" if (needle or self.active_filter != "all") else f"{total} entries")
+        self.visible_count_lbl.setText(
+            f"Showing {shown} of {total}" if (needle or self.active_filter != "all") else f"{total} entries"
+        )
 
     # ------------------------------------------------------------------
     # PowerShell generation (myStartup.ps1 + myStartup_admin.ps1)
@@ -3163,7 +3238,7 @@ class MainWindow(QMainWindow):
             # UTF-8 with BOM (utf-8-sig) is required for Windows PowerShell 5.1 Unicode support
             write_text_atomic(self.ps1_file_path, user_content, encoding="utf-8-sig")
             write_text_atomic(admin_path, admin_content, encoding="utf-8-sig")
-            self.update_bootstrap_button_status()
+            self._apply_bootstrap_button_ui()
             if notify:
                 self.update_status(f"GENERATED PS1 ({len(user_items)} user, {len(admin_items)} admin)")
             return True
@@ -3227,6 +3302,7 @@ class MainWindow(QMainWindow):
                 cleanup_legacy_wrappers(old_name)
             self.save_items()
             self.generate_ps1()
+            self._missing_reason_cache[dlg.result_data["id"]] = check_item_missing_reason(dlg.result_data)
             self.refresh_external_sources_sync()
             self.populate_lists()
 
@@ -3239,6 +3315,7 @@ class MainWindow(QMainWindow):
         if QMessageBox.question(self, "Confirm Delete", prompt) != QMessageBox.StandardButton.Yes:
             return
         self.items = [i for i in self.items if i["id"] != item["id"]]
+        self._missing_reason_cache.pop(item["id"], None)
         cleanup_legacy_wrappers(item["name"])
         self.save_items()
         self.generate_ps1()
@@ -3308,6 +3385,7 @@ class MainWindow(QMainWindow):
         if dlg.exec() and dlg.result_data:
             dlg.result_data["added_at"] = time.time()
             self.items.append(dlg.result_data)
+            self._missing_reason_cache[dlg.result_data["id"]] = check_item_missing_reason(dlg.result_data)
             self.save_items()
             self.generate_ps1()
             self.refresh_external_sources_sync()
@@ -3316,6 +3394,7 @@ class MainWindow(QMainWindow):
     def refresh_items(self):
         self.load_items()
         self.refresh_external_sources_sync()
+        self._rebuild_missing_cache()
         self.populate_lists()
         self.update_bootstrap_button_status()
         self._kick_task_cache_refresh()
@@ -3358,6 +3437,7 @@ class MainWindow(QMainWindow):
         self.items.extend(to_add)
         self.save_items()
         self.generate_ps1()
+        self._rebuild_missing_cache()
         self.refresh_external_sources_sync()
         self._kick_task_cache_refresh()
         self.populate_lists()
