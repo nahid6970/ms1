@@ -275,6 +275,12 @@ SCROLL_STYLE = f"""
     QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical {{
         background: none;
     }}
+    QScrollBar:horizontal {{
+        height: 0px;
+        max-height: 0px;
+        border: none;
+        background: transparent;
+    }}
 """
 
 COMBO_STYLE = f"""
@@ -1293,27 +1299,47 @@ class CyberToggle(QPushButton):
 
 
 class ElidedLabel(QLabel):
-    """Label that cleanly elides long paths in the middle without expanding layouts."""
+    """Label that cleanly elides long text without forcing horizontal overflow."""
 
-    def __init__(self, text: str = "", parent=None):
+    def __init__(
+        self,
+        text: str = "",
+        parent=None,
+        elide_mode: Qt.TextElideMode = Qt.TextElideMode.ElideMiddle,
+        snug: bool = False,
+    ):
         super().__init__(parent)
         self._full_text = text
+        self._elide_mode = elide_mode
+        self._snug = snug
         self._cached_width = -1
         self._cached_elided = text
-        self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        if snug:
+            self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Preferred)
+        else:
+            self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         self.setToolTip(text)
+
+    def sizeHint(self) -> QSize:
+        metrics = QFontMetrics(self.font())
+        return QSize(metrics.horizontalAdvance(self._full_text) + 2, metrics.height())
+
+    def minimumSizeHint(self) -> QSize:
+        metrics = QFontMetrics(self.font())
+        return QSize(0, metrics.height())
 
     def setText(self, text: str):
         self._full_text = text
         self._cached_width = -1
         self.setToolTip(text)
+        self.updateGeometry()
         self.update()
 
     def paintEvent(self, event):
         width = max(0, self.width() - 2)
         if width != self._cached_width:
             metrics = QFontMetrics(self.font())
-            self._cached_elided = metrics.elidedText(self._full_text, Qt.TextElideMode.ElideMiddle, width)
+            self._cached_elided = metrics.elidedText(self._full_text, self._elide_mode, width)
             self._cached_width = width
         painter = QPainter(self)
         painter.setPen(self.palette().color(self.foregroundRole()))
@@ -2022,9 +2048,14 @@ class StartupItemWidget(QFrame):
         info_layout = QVBoxLayout()
         info_layout.setSpacing(3)
 
+        self.setMinimumWidth(0)
         title_row = QHBoxLayout()
         title_row.setSpacing(6)
-        name_label = QLabel(self.item["name"])
+        name_label = ElidedLabel(
+            self.item["name"],
+            elide_mode=Qt.TextElideMode.ElideRight,
+            snug=True,
+        )
         name_label.setFont(QFont(FONT_UI, 10, QFont.Weight.DemiBold))
         name_label.setStyleSheet(f"color: {CP_TEXT if self.is_active else '#B5C1D2'};")
         title_row.addWidget(name_label)
@@ -2507,9 +2538,12 @@ class ScanResultsDialog(QDialog):
 
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         scroll.setStyleSheet(SCROLL_STYLE)
         container = QWidget()
-        container.setStyleSheet("background: transparent;")
+        container.setMinimumWidth(0)
+        container.setObjectName("scanListContainer")
+        container.setStyleSheet("QWidget#scanListContainer { background: transparent; }")
         vbox = QVBoxLayout(container)
         vbox.setContentsMargins(0, 0, 6, 0)
         vbox.setSpacing(6)
@@ -2870,6 +2904,7 @@ class MainWindow(QMainWindow):
 
     def create_column_box(self, title: str, splitter: QSplitter):
         wrapper = QWidget()
+        wrapper.setMinimumWidth(0)
         wrapper.setStyleSheet("background: transparent;")
         layout = QVBoxLayout(wrapper)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -2902,9 +2937,12 @@ class MainWindow(QMainWindow):
 
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         scroll.setStyleSheet(SCROLL_STYLE)
         container = QWidget()
-        container.setStyleSheet("background: transparent;")
+        container.setMinimumWidth(0)
+        container.setObjectName("columnListContainer")
+        container.setStyleSheet("QWidget#columnListContainer { background: transparent; }")
         vbox = QVBoxLayout(container)
         vbox.setContentsMargins(0, 2, 6, 8)
         vbox.setAlignment(Qt.AlignmentFlag.AlignTop)
