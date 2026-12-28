@@ -1,1 +1,5 @@
 ahk_wrappers/
+vbs/
+disabled_startup_backups/
+startup.log
+*.bak
