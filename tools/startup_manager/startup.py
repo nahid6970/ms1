@@ -63,8 +63,18 @@ if os.path.isdir(qt_plugin_path):
     os.environ["QT_QPA_PLATFORM_PLUGIN_PATH"] = qt_plugin_path
 
 import winreg
-from PyQt6.QtCore import QByteArray, QSettings, QSize, Qt, QThread, QTimer, pyqtSignal
-from PyQt6.QtGui import QAction, QFont, QIcon, QPainter, QPixmap
+from PyQt6.QtCore import QByteArray, QRectF, QSettings, QSize, Qt, QThread, QTimer, pyqtSignal
+from PyQt6.QtGui import (
+    QAction,
+    QColor,
+    QFont,
+    QFontMetrics,
+    QIcon,
+    QKeySequence,
+    QPainter,
+    QPixmap,
+    QShortcut,
+)
 from PyQt6.QtSvg import QSvgRenderer
 from PyQt6.QtWidgets import (
     QApplication,
@@ -86,10 +96,12 @@ from PyQt6.QtWidgets import (
     QPushButton,
     QRadioButton,
     QScrollArea,
+    QSizePolicy,
     QSpinBox,
     QSplitter,
     QTableWidget,
     QTableWidgetItem,
+    QToolButton,
     QVBoxLayout,
     QWidget,
 )
@@ -156,65 +168,204 @@ UNQUOTED_SCRIPT_ARG_RE = re.compile(
 URI_SCHEME_RE = re.compile(r"^[a-zA-Z][a-zA-Z0-9+.-]*:$")
 INVALID_FILENAME_RE = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
 
-# Cyberpunk Palette
-CP_BG = "#050505"           # Main Background (almost black)
-CP_PANEL = "#111111"        # Panel Background
-CP_YELLOW = "#FCEE0A"       # Cyber Yellow (Primary Accent)
-CP_CYAN = "#00F0FF"         # Neon Cyan (Secondary Accent)
-CP_RED = "#FF003C"          # Neon Red (Error/Delete)
-CP_ORANGE = "#FFA500"       # Warning / Delayed
-CP_DIM = "#3a3a3a"          # Dimmed/Inactive
-CP_TEXT = "#E0E0E0"         # Main Text
-CP_SUBTEXT = "#808080"      # Sub Text
-CP_GREEN = "#00FF88"        # Neon Green (OK)
+# Refined Cyberdeck Palette
+CP_BG = "#080A0E"           # Deep obsidian-slate canvas
+CP_SURFACE = "#0E1219"      # Elevated panel / card surface
+CP_SURFACE_ALT = "#141A24"  # Hover / input / button surface
+CP_SURFACE_HI = "#1B2331"   # Pressed / raised surface
+CP_BORDER = "#1F2837"       # Subtle hairline border
+CP_BORDER_HI = "#303D52"    # Hover border
+
+CP_YELLOW = "#F5E619"       # Primary cyber accent
+CP_CYAN = "#00E5FF"         # Focus / info accent
+CP_GREEN = "#22E58B"        # Ready / OK
+CP_ORANGE = "#F5A623"       # Warning / delay / external
+CP_RED = "#FF3B6B"          # Danger / admin / missing
+CP_TEXT = "#EDF2F7"         # Primary text
+CP_TEXT_DIM = "#8E9CB2"     # Secondary text
+CP_MUTED = "#556275"        # Muted text
+
+FONT_UI = "Segoe UI"
+FONT_MONO = "Consolas"
 
 SVGS = {
-    "PLUS": '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>',
+    "PLUS": '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>',
     "REFRESH": '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>',
-    "FOLDER": '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>',
     "TERMINAL": '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"></polyline><line x1="12" y1="19" x2="20" y2="19"></line></svg>',
-    "MONITOR": '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect><line x1="8" y1="21" x2="16" y2="21"></line><line x1="12" y1="17" x2="12" y2="21"></line></svg>',
-    "KEY": '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="5.5"></circle><path d="M21 2l-9.6 9.6"></path><path d="M15.5 7.5l2 2 3.5-3.5"></path></svg>',
-    "CLOCK": '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>',
-    "TRASH": '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>',
+    "DOWNLOAD": '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>',
+    "SLIDERS": '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"></line><line x1="4" y1="10" x2="4" y2="3"></line><line x1="12" y1="21" x2="12" y2="12"></line><line x1="12" y1="8" x2="12" y2="3"></line><line x1="20" y1="21" x2="20" y2="16"></line><line x1="20" y1="12" x2="20" y2="3"></line><line x1="1" y1="14" x2="7" y2="14"></line><line x1="9" y1="8" x2="15" y2="8"></line><line x1="17" y1="16" x2="23" y2="16"></line></svg>',
+    "PLAY": '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>',
+    "EDIT": '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>',
+    "MORE": '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"></circle><circle cx="12" cy="12" r="2"></circle><circle cx="19" cy="12" r="2"></circle></svg>',
+    "FOLDER": '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>',
+    "SEARCH": '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>',
+    "SPARKLES": '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3L12 3z"></path></svg>',
     "LAYERS": '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 17 12 22 22 17"></polyline><polyline points="2 12 12 17 22 12"></polyline></svg>',
-    "COPY": '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>',
 }
 
-DIALOG_STYLE = f"""
-    QDialog {{ background-color: {CP_BG}; border: 1px solid {CP_DIM}; }}
-    QLabel {{ color: {CP_CYAN}; font-family: 'Consolas'; }}
-    QPlainTextEdit, QListWidget, QTableWidget {{
-        background-color: {CP_PANEL};
+
+def render_svg_icon(svg_data: str, color: str, size: int = 16) -> QIcon:
+    colored_svg = svg_data.replace("currentColor", color)
+    renderer = QSvgRenderer(QByteArray(colored_svg.encode("utf-8")))
+    pix = QPixmap(size, size)
+    pix.fill(Qt.GlobalColor.transparent)
+    painter = QPainter(pix)
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+    renderer.render(painter)
+    painter.end()
+    return QIcon(pix)
+
+
+MENU_STYLE = f"""
+    QMenu {{
+        background-color: {CP_SURFACE};
         color: {CP_TEXT};
-        border: 1px solid {CP_DIM};
-        gridline-color: {CP_DIM};
-        font-family: 'Consolas';
+        border: 1px solid {CP_BORDER_HI};
+        border-radius: 6px;
+        padding: 5px;
+        font-family: '{FONT_UI}';
+        font-size: 12px;
+    }}
+    QMenu::item {{
+        padding: 7px 20px 7px 14px;
+        border-radius: 4px;
+        background-color: transparent;
+    }}
+    QMenu::item:selected {{
+        background-color: {CP_SURFACE_HI};
+        color: {CP_CYAN};
+    }}
+    QMenu::separator {{
+        height: 1px;
+        background-color: {CP_BORDER};
+        margin: 5px 8px;
+    }}
+"""
+
+SCROLL_STYLE = f"""
+    QScrollArea {{
+        border: none;
+        background-color: transparent;
+    }}
+    QScrollBar:vertical {{
+        background: transparent;
+        width: 7px;
+        margin: 2px 0px;
+    }}
+    QScrollBar::handle:vertical {{
+        background: #232C3C;
+        min-height: 28px;
+        border-radius: 3px;
+    }}
+    QScrollBar::handle:vertical:hover {{
+        background: #36455E;
+    }}
+    QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {{
+        height: 0px;
+    }}
+    QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical {{
+        background: none;
+    }}
+"""
+
+COMBO_STYLE = f"""
+    QComboBox {{
+        background-color: {CP_SURFACE_ALT};
+        color: {CP_TEXT};
+        border: 1px solid {CP_BORDER};
+        border-radius: 6px;
+        padding: 4px 10px;
+        font-family: '{FONT_UI}';
+        font-size: 12px;
+    }}
+    QComboBox:hover {{
+        border-color: {CP_BORDER_HI};
+    }}
+    QComboBox:focus {{
+        border-color: {CP_CYAN};
+    }}
+    QComboBox::drop-down {{
+        border: none;
+        width: 18px;
+    }}
+    QComboBox QAbstractItemView {{
+        background-color: {CP_SURFACE};
+        color: {CP_TEXT};
+        border: 1px solid {CP_BORDER_HI};
+        selection-background-color: {CP_SURFACE_HI};
+        selection-color: {CP_CYAN};
+        padding: 4px;
+        outline: 0;
+    }}
+"""
+
+DIALOG_STYLE = f"""
+    QDialog {{ background-color: {CP_BG}; }}
+    QLabel {{ color: {CP_TEXT_DIM}; font-family: '{FONT_UI}'; font-size: 12px; }}
+    QPlainTextEdit, QListWidget, QTableWidget {{
+        background-color: {CP_SURFACE};
+        color: {CP_TEXT};
+        border: 1px solid {CP_BORDER};
+        border-radius: 6px;
+        gridline-color: {CP_BORDER};
+        font-family: '{FONT_MONO}';
+        font-size: 11px;
+        padding: 6px;
     }}
     QHeaderView::section {{
-        background-color: {CP_BG};
+        background-color: {CP_SURFACE_ALT};
         color: {CP_YELLOW};
-        border: 1px solid {CP_DIM};
-        font-family: 'Consolas';
-        padding: 4px;
+        border: none;
+        border-bottom: 1px solid {CP_BORDER_HI};
+        font-family: '{FONT_MONO}';
+        font-size: 10px;
+        font-weight: bold;
+        padding: 6px;
     }}
-    QMessageBox {{ background-color: {CP_BG}; }}
-    QMessageBox QLabel {{ color: {CP_TEXT}; font-family: 'Consolas'; }}
+    QSpinBox {{
+        background-color: {CP_SURFACE_ALT};
+        color: {CP_TEXT};
+        border: 1px solid {CP_BORDER};
+        border-radius: 6px;
+        padding: 6px 10px;
+        font-family: '{FONT_MONO}';
+        font-size: 12px;
+    }}
+    QSpinBox:focus {{ border-color: {CP_CYAN}; }}
+    QMessageBox {{ background-color: {CP_SURFACE}; }}
+    QMessageBox QLabel {{ color: {CP_TEXT}; font-family: '{FONT_UI}'; }}
+    {COMBO_STYLE}
 """
 
 GLOBAL_APP_STYLE = f"""
-    QMessageBox {{ background-color: {CP_BG}; }}
-    QMessageBox QLabel {{ color: {CP_TEXT}; font-family: 'Consolas'; }}
+    QWidget {{
+        color: {CP_TEXT};
+        font-family: '{FONT_UI}';
+    }}
+    QToolTip {{
+        background-color: {CP_SURFACE_HI};
+        color: {CP_TEXT};
+        border: 1px solid {CP_BORDER_HI};
+        padding: 5px 8px;
+        font-family: '{FONT_UI}';
+        font-size: 11px;
+    }}
+    QMessageBox {{ background-color: {CP_SURFACE}; }}
+    QMessageBox QLabel {{ color: {CP_TEXT}; font-family: '{FONT_UI}'; font-size: 12px; }}
     QMessageBox QPushButton {{
-        background-color: {CP_PANEL};
-        color: {CP_CYAN};
-        border: 1px solid {CP_CYAN};
-        padding: 5px 14px;
-        font-family: 'Consolas';
+        background-color: {CP_SURFACE_ALT};
+        color: {CP_TEXT};
+        border: 1px solid {CP_BORDER_HI};
+        border-radius: 5px;
+        padding: 6px 16px;
+        font-family: '{FONT_UI}';
+        font-weight: 600;
+        min-width: 72px;
     }}
     QMessageBox QPushButton:hover {{
-        background-color: {CP_CYAN};
-        color: {CP_BG};
+        background-color: {CP_SURFACE_HI};
+        border-color: {CP_CYAN};
+        color: {CP_CYAN};
     }}
 """
 
@@ -806,107 +957,418 @@ def cleanup_legacy_wrappers(item_name: str) -> None:
 
 
 # ---------------------------------------------------------------------------
-# UI Components & Background Workers
+# Modern UI Controls
 # ---------------------------------------------------------------------------
 
 class CyberButton(QPushButton):
-    def __init__(self, text="", parent=None, color=CP_YELLOW, is_outlined=False, svg_data=None):
+    """Cohesive button with calm neutral default and clear hierarchy variants."""
+
+    def __init__(self, text="", parent=None, variant="secondary", color=None, is_outlined=None, svg_data=None, height=34):
         super().__init__(text, parent)
-        self.color = color
-        self.is_outlined = is_outlined
         self.svg_data = svg_data
-        self.setFont(QFont("Consolas", 9, QFont.Weight.Bold))
+        self.color = color
+        self.variant = self._resolve_variant(variant, color, is_outlined)
+        self.setFont(QFont(FONT_UI, 9, QFont.Weight.DemiBold))
         self.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.setFixedHeight(34)
-        if svg_data:
-            self.update_icon(self.color if self.is_outlined else CP_BG)
+        self.setFixedHeight(height)
         self.update_style()
 
-    def update_icon(self, color):
-        if not self.svg_data:
-            return
-        colored_svg = self.svg_data.replace("currentColor", color)
-        renderer = QSvgRenderer(QByteArray(colored_svg.encode()))
-        pix = QPixmap(18, 18)
-        pix.fill(Qt.GlobalColor.transparent)
-        painter = QPainter(pix)
-        renderer.render(painter)
-        painter.end()
-        self.setIcon(QIcon(pix))
-        self.setIconSize(QSize(18, 18))
+    def _resolve_variant(self, variant: str, color: str | None, is_outlined: bool | None) -> str:
+        # Backward compatibility for dialogs passing color/is_outlined
+        if color is None and is_outlined is None:
+            return variant
+        if color == CP_RED:
+            return "danger" if is_outlined else "danger_solid"
+        if color == CP_YELLOW and not is_outlined:
+            return "primary"
+        if color == CP_GREEN and not is_outlined:
+            return "green_solid"
+        if color == CP_CYAN and not is_outlined:
+            return "cyan_solid"
+        if is_outlined and color == CP_CYAN:
+            return "cyan"
+        if is_outlined and color == CP_GREEN:
+            return "green"
+        return variant
+
+    def _icon_colors(self) -> tuple[str, str]:
+        mapping = {
+            "primary": ("#0A0C10", "#0A0C10"),
+            "secondary": (CP_TEXT_DIM, CP_TEXT),
+            "ghost": (CP_TEXT_DIM, CP_CYAN),
+            "cyan": (CP_CYAN, CP_CYAN),
+            "cyan_solid": ("#0A0C10", "#0A0C10"),
+            "green": (CP_GREEN, CP_GREEN),
+            "green_solid": ("#0A0C10", "#0A0C10"),
+            "danger": (CP_RED, "#FFFFFF"),
+            "danger_solid": ("#FFFFFF", "#FFFFFF"),
+        }
+        return mapping.get(self.variant, (CP_TEXT_DIM, CP_TEXT))
 
     def enterEvent(self, event):
         if self.svg_data and self.isEnabled():
-            self.update_icon(CP_BG if self.is_outlined else self.color)
+            _, hover_col = self._icon_colors()
+            self.setIcon(render_svg_icon(self.svg_data, hover_col, 15))
         super().enterEvent(event)
 
     def leaveEvent(self, event):
         if self.svg_data and self.isEnabled():
-            self.update_icon(self.color if self.is_outlined else CP_BG)
+            normal_col, _ = self._icon_colors()
+            self.setIcon(render_svg_icon(self.svg_data, normal_col, 15))
         super().leaveEvent(event)
 
     def update_style(self):
-        if self.is_outlined:
-            self.setStyleSheet(f"""
+        styles = {
+            "primary": f"""
+                QPushButton {{
+                    background-color: {CP_YELLOW};
+                    color: #080A0E;
+                    border: 1px solid {CP_YELLOW};
+                    border-radius: 6px;
+                    padding: 0px 14px;
+                }}
+                QPushButton:hover {{
+                    background-color: #FFF04D;
+                    border-color: #FFF04D;
+                }}
+                QPushButton:pressed {{
+                    background-color: #E0D200;
+                }}
+            """,
+            "secondary": f"""
+                QPushButton {{
+                    background-color: {CP_SURFACE_ALT};
+                    color: {CP_TEXT};
+                    border: 1px solid {CP_BORDER};
+                    border-radius: 6px;
+                    padding: 0px 13px;
+                }}
+                QPushButton:hover {{
+                    background-color: {CP_SURFACE_HI};
+                    border-color: {CP_BORDER_HI};
+                    color: #FFFFFF;
+                }}
+                QPushButton:pressed {{
+                    background-color: #212B3B;
+                }}
+            """,
+            "ghost": f"""
                 QPushButton {{
                     background-color: transparent;
-                    color: {self.color};
-                    border: 2px solid {self.color};
-                    padding: 5px 14px;
-                    font-family: 'Consolas';
+                    color: {CP_TEXT_DIM};
+                    border: 1px solid transparent;
+                    border-radius: 6px;
+                    padding: 0px 10px;
                 }}
                 QPushButton:hover {{
-                    background-color: {self.color};
-                    color: {CP_BG};
+                    background-color: {CP_SURFACE_ALT};
+                    color: {CP_CYAN};
                 }}
-                QPushButton:disabled {{
-                    color: {CP_DIM};
-                    border-color: {CP_DIM};
-                }}
-            """)
-        else:
-            self.setStyleSheet(f"""
+            """,
+            "cyan": f"""
                 QPushButton {{
-                    background-color: {self.color};
-                    color: {CP_BG};
-                    border: none;
-                    padding: 5px 14px;
-                    font-family: 'Consolas';
+                    background-color: rgba(0, 229, 255, 0.08);
+                    color: {CP_CYAN};
+                    border: 1px solid rgba(0, 229, 255, 0.45);
+                    border-radius: 6px;
+                    padding: 0px 13px;
                 }}
                 QPushButton:hover {{
-                    background-color: {CP_BG};
-                    color: {self.color};
-                    border: 1px solid {self.color};
+                    background-color: rgba(0, 229, 255, 0.18);
+                    border-color: {CP_CYAN};
                 }}
-                QPushButton:disabled {{
-                    background-color: {CP_DIM};
-                    color: {CP_SUBTEXT};
+            """,
+            "cyan_solid": f"""
+                QPushButton {{
+                    background-color: {CP_CYAN};
+                    color: #080A0E;
+                    border: 1px solid {CP_CYAN};
+                    border-radius: 6px;
+                    padding: 0px 14px;
                 }}
-            """)
+                QPushButton:hover {{ background-color: #4DEBFF; }}
+            """,
+            "green": f"""
+                QPushButton {{
+                    background-color: rgba(34, 229, 139, 0.08);
+                    color: {CP_GREEN};
+                    border: 1px solid rgba(34, 229, 139, 0.45);
+                    border-radius: 6px;
+                    padding: 0px 13px;
+                }}
+                QPushButton:hover {{
+                    background-color: rgba(34, 229, 139, 0.18);
+                    border-color: {CP_GREEN};
+                }}
+            """,
+            "green_solid": f"""
+                QPushButton {{
+                    background-color: {CP_GREEN};
+                    color: #080A0E;
+                    border: 1px solid {CP_GREEN};
+                    border-radius: 6px;
+                    padding: 0px 14px;
+                }}
+                QPushButton:hover {{ background-color: #4CF0A5; }}
+            """,
+            "danger": f"""
+                QPushButton {{
+                    background-color: rgba(255, 59, 107, 0.08);
+                    color: {CP_RED};
+                    border: 1px solid rgba(255, 59, 107, 0.42);
+                    border-radius: 6px;
+                    padding: 0px 13px;
+                }}
+                QPushButton:hover {{
+                    background-color: {CP_RED};
+                    color: #FFFFFF;
+                    border-color: {CP_RED};
+                }}
+            """,
+            "danger_solid": f"""
+                QPushButton {{
+                    background-color: {CP_RED};
+                    color: #FFFFFF;
+                    border: 1px solid {CP_RED};
+                    border-radius: 6px;
+                    padding: 0px 14px;
+                }}
+                QPushButton:hover {{ background-color: #FF5982; }}
+            """,
+        }
+        disabled_css = f"""
+            QPushButton:disabled {{
+                background-color: {CP_SURFACE};
+                color: {CP_MUTED};
+                border-color: {CP_BORDER};
+            }}
+        """
+        self.setStyleSheet(styles.get(self.variant, styles["secondary"]) + disabled_css)
+        if self.svg_data:
+            normal_col, _ = self._icon_colors()
+            self.setIcon(render_svg_icon(self.svg_data, normal_col, 15))
+            self.setIconSize(QSize(15, 15))
+
+
+class CyberMenuButton(QToolButton):
+    """Unified neutral dropdown button without ugly default arrow indicator."""
+
+    def __init__(self, text: str, menu: QMenu, svg_data: str | None = None, parent=None):
+        super().__init__(parent)
+        self.svg_data = svg_data
+        self.setText(f"{text}  ▾")
+        self.setMenu(menu)
+        self.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        self.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setFont(QFont(FONT_UI, 9, QFont.Weight.DemiBold))
+        self.setFixedHeight(34)
+        if svg_data:
+            self.setIcon(render_svg_icon(svg_data, CP_TEXT_DIM, 15))
+            self.setIconSize(QSize(15, 15))
+        self.setStyleSheet(f"""
+            QToolButton {{
+                background-color: {CP_SURFACE_ALT};
+                color: {CP_TEXT};
+                border: 1px solid {CP_BORDER};
+                border-radius: 6px;
+                padding: 0px 12px;
+            }}
+            QToolButton:hover {{
+                background-color: {CP_SURFACE_HI};
+                border-color: {CP_BORDER_HI};
+                color: #FFFFFF;
+            }}
+            QToolButton:menu-button {{ border: none; }}
+            QToolButton::menu-indicator {{ image: none; width: 0px; }}
+        """)
+
+
+class CyberIconButton(QPushButton):
+    """Subtle compact ghost icon button used inside item cards."""
+
+    def __init__(self, svg_data: str, tooltip: str = "", hover_color: str = CP_CYAN, parent=None):
+        super().__init__(parent)
+        self.svg_data = svg_data
+        self.hover_color = hover_color
+        self.setFixedSize(28, 28)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setToolTip(tooltip)
+        self.setIcon(render_svg_icon(svg_data, CP_MUTED, 14))
+        self.setIconSize(QSize(14, 14))
+        self.setStyleSheet(f"""
+            QPushButton {{
+                background-color: transparent;
+                border: 1px solid transparent;
+                border-radius: 5px;
+            }}
+            QPushButton:hover {{
+                background-color: {CP_SURFACE_HI};
+                border-color: {CP_BORDER_HI};
+            }}
+        """)
+
+    def enterEvent(self, event):
+        self.setIcon(render_svg_icon(self.svg_data, self.hover_color, 14))
+        super().enterEvent(event)
+
+    def leaveEvent(self, event):
+        self.setIcon(render_svg_icon(self.svg_data, CP_MUTED, 14))
+        super().leaveEvent(event)
+
+
+class CyberToggle(QPushButton):
+    """Sleek pill toggle switch (does not auto-flip; controlled via set_active)."""
+
+    def __init__(self, active: bool = False, admin: bool = False, parent=None):
+        super().__init__(parent)
+        self._active = active
+        self._admin = admin
+        self._hovered = False
+        self.setFixedSize(40, 22)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setToolTip("Toggle startup entry on/off")
+        self.setFlat(True)
+
+    def set_state(self, active: bool, admin: bool | None = None):
+        self._active = active
+        if admin is not None:
+            self._admin = admin
+        self.update()
+
+    def enterEvent(self, event):
+        self._hovered = True
+        self.update()
+        super().enterEvent(event)
+
+    def leaveEvent(self, event):
+        self._hovered = False
+        self.update()
+        super().leaveEvent(event)
+
+    def paintEvent(self, event):
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        rect = QRectF(1.0, 1.0, self.width() - 2.0, self.height() - 2.0)
+        radius = rect.height() / 2.0
+
+        if self._active:
+            fill = QColor(CP_RED if self._admin else CP_YELLOW)
+            border = fill
+            knob = QColor("#FFFFFF" if self._admin else "#0A0C10")
+        else:
+            fill = QColor("#1A2230" if self._hovered else "#121721")
+            border = QColor(CP_BORDER_HI if self._hovered else "#263042")
+            knob = QColor(CP_TEXT_DIM if self._hovered else CP_MUTED)
+
+        painter.setBrush(fill)
+        painter.setPen(border)
+        painter.drawRoundedRect(rect, radius, radius)
+
+        knob_size = rect.height() - 6.0
+        knob_x = (rect.right() - knob_size - 3.0) if self._active else (rect.left() + 3.0)
+        knob_y = rect.top() + 3.0
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(knob)
+        painter.drawEllipse(QRectF(knob_x, knob_y, knob_size, knob_size))
+        painter.end()
+
+
+class ElidedLabel(QLabel):
+    """Label that cleanly elides long paths in the middle without expanding layouts."""
+
+    def __init__(self, text: str = "", parent=None):
+        super().__init__(parent)
+        self._full_text = text
+        self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        self.setToolTip(text)
+
+    def setText(self, text: str):
+        self._full_text = text
+        self.setToolTip(text)
+        self.update()
+
+    def paintEvent(self, event):
+        painter = QPainter(self)
+        metrics = QFontMetrics(self.font())
+        elided = metrics.elidedText(self._full_text, Qt.TextElideMode.ElideMiddle, max(0, self.width() - 2))
+        painter.setPen(self.palette().color(self.foregroundRole()))
+        painter.drawText(self.rect(), int(self.alignment() | Qt.AlignmentFlag.AlignVCenter), elided)
+        painter.end()
 
 
 class CyberInput(QLineEdit):
     def __init__(self, placeholder="", parent=None):
         super().__init__(parent)
         self.setPlaceholderText(placeholder)
-        self.setFont(QFont("Consolas", 10))
+        self.setFont(QFont(FONT_MONO, 10))
+        self.setFixedHeight(34)
         self.setStyleSheet(f"""
             QLineEdit {{
-                background-color: {CP_PANEL};
-                color: {CP_YELLOW};
-                border: 1px solid {CP_DIM};
-                padding: 8px;
-                font-family: 'Consolas';
+                background-color: {CP_SURFACE_ALT};
+                color: {CP_TEXT};
+                border: 1px solid {CP_BORDER};
+                border-radius: 6px;
+                padding: 0px 10px;
+                font-family: '{FONT_MONO}';
+                font-size: 11px;
+            }}
+            QLineEdit:hover {{
+                border-color: {CP_BORDER_HI};
             }}
             QLineEdit:focus {{
-                border: 1px solid {CP_CYAN};
+                border-color: {CP_CYAN};
+                background-color: {CP_SURFACE_HI};
             }}
             QLineEdit:disabled {{
-                color: {CP_SUBTEXT};
-                background-color: #0b0b0b;
+                color: {CP_MUTED};
+                background-color: {CP_BG};
             }}
         """)
 
+
+class StatPill(QPushButton):
+    """Clickable header KPI counter pill."""
+
+    def __init__(self, label: str, accent: str = CP_CYAN, parent=None):
+        super().__init__(parent)
+        self.label_text = label
+        self.accent = accent
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setFixedHeight(28)
+        self.setFont(QFont(FONT_MONO, 9, QFont.Weight.Bold))
+        self.set_value(0)
+
+    def set_value(self, value: int, *, active_style: bool = False):
+        self.setText(f"{self.label_text}  {value}")
+        if active_style or value > 0 and self.accent in (CP_RED, CP_ORANGE):
+            bg = f"rgba({QColor(self.accent).red()}, {QColor(self.accent).green()}, {QColor(self.accent).blue()}, 0.14)"
+            border = self.accent
+            fg = self.accent
+        else:
+            bg = CP_SURFACE_ALT
+            border = CP_BORDER
+            fg = CP_TEXT_DIM
+        self.setStyleSheet(f"""
+            QPushButton {{
+                background-color: {bg};
+                color: {fg};
+                border: 1px solid {border};
+                border-radius: 14px;
+                padding: 0px 12px;
+                font-family: '{FONT_MONO}';
+                font-size: 10px;
+            }}
+            QPushButton:hover {{
+                border-color: {self.accent};
+                color: {self.accent};
+            }}
+        """)
+
+
+# ---------------------------------------------------------------------------
+# Background Workers
+# ---------------------------------------------------------------------------
 
 class ModelTestWorker(QThread):
     model_result = pyqtSignal(str, bool, str)
@@ -1024,73 +1486,90 @@ class TaskScanWorker(QThread):
             self.completed.emit([], str(exc))
 
 
+# ---------------------------------------------------------------------------
+# Dialogs
+# ---------------------------------------------------------------------------
+
 class GeminiSettingsDialog(QDialog):
     def __init__(self, settings, parent=None):
         super().__init__(parent)
         self.settings = settings
         self.worker = None
-        self.setWindowTitle("GEMINI // API AND MODEL SETTINGS")
+        self.setWindowTitle("Gemini API & Model Settings")
         self.resize(700, 560)
         self.setStyleSheet(DIALOG_STYLE)
         self.setup_ui()
 
     def setup_ui(self):
         layout = QVBoxLayout(self)
-        layout.addWidget(QLabel("GEMINI API KEY // STORED IN WINDOWS CREDENTIAL MANAGER"))
+        layout.setContentsMargins(20, 20, 20, 20)
+        layout.setSpacing(10)
+
+        title = QLabel("Gemini API Settings")
+        title.setFont(QFont(FONT_UI, 14, QFont.Weight.Bold))
+        title.setStyleSheet(f"color: {CP_TEXT};")
+        layout.addWidget(title)
+
+        sub = QLabel("API key is stored securely in Windows Credential Manager.")
+        sub.setStyleSheet(f"color: {CP_TEXT_DIM}; font-size: 11px;")
+        layout.addWidget(sub)
+
         self.key_input = CyberInput("Paste API key; leave blank to keep the saved key...")
         self.key_input.setEchoMode(QLineEdit.EchoMode.Password)
         layout.addWidget(self.key_input)
-        self.key_status = QLabel("A key is saved." if load_gemini_api_key() else "No key saved yet.")
+        self.key_status = QLabel("● A key is saved." if load_gemini_api_key() else "○ No key saved yet.")
+        self.key_status.setStyleSheet(f"color: {CP_GREEN if load_gemini_api_key() else CP_MUTED}; font-size: 11px;")
         layout.addWidget(self.key_status)
 
         model_row = QHBoxLayout()
-        model_row.addWidget(QLabel("DEFAULT MODEL"))
+        model_lbl = QLabel("Default model")
+        model_lbl.setStyleSheet(f"color: {CP_TEXT}; font-weight: 600;")
+        model_row.addWidget(model_lbl)
         self.model_combo = QComboBox()
-        self.model_combo.setStyleSheet(
-            f"QComboBox {{ background: {CP_PANEL}; color: {CP_TEXT}; border: 1px solid {CP_DIM}; padding: 5px; font-family: 'Consolas'; }}"
-        )
         saved_model = str(self.settings.value("gemini_model", ""))
         if saved_model:
             self.model_combo.addItem(saved_model)
         model_row.addWidget(self.model_combo, stretch=1)
         layout.addLayout(model_row)
 
-        self.test_button = CyberButton("TEST AVAILABLE MODELS", color=CP_CYAN, is_outlined=True)
+        self.test_button = CyberButton("Test Available Models", variant="cyan", svg_data=SVGS["SPARKLES"])
         self.test_button.clicked.connect(self.test_models)
         layout.addWidget(self.test_button)
         self.results_list = QListWidget()
         layout.addWidget(self.results_list, stretch=1)
         self.status_label = QLabel(
-            "Model tests make a short request to each generation-capable model returned for your key."
+            "Tests send a short prompt to each generation-capable model returned for your key."
         )
         self.status_label.setWordWrap(True)
+        self.status_label.setStyleSheet(f"color: {CP_MUTED}; font-size: 11px;")
         layout.addWidget(self.status_label)
 
         buttons = QHBoxLayout()
-        self.delete_key_button = CyberButton("DELETE SAVED KEY", color=CP_RED, is_outlined=True)
+        self.delete_key_button = CyberButton("Delete Key", variant="danger")
         self.delete_key_button.clicked.connect(self.delete_key)
-        self.save_button = CyberButton("SAVE SETTINGS", color=CP_YELLOW)
+        self.save_button = CyberButton("Save Settings", variant="primary")
         self.save_button.clicked.connect(self.save_settings)
-        self.close_button = CyberButton("CLOSE", color=CP_RED, is_outlined=True)
+        self.close_button = CyberButton("Close", variant="secondary")
         self.close_button.clicked.connect(self.reject)
         buttons.addWidget(self.delete_key_button)
         buttons.addStretch()
-        buttons.addWidget(self.save_button)
         buttons.addWidget(self.close_button)
+        buttons.addWidget(self.save_button)
         layout.addLayout(buttons)
 
     def test_models(self):
         api_key = self.key_input.text().strip() or load_gemini_api_key()
         if not api_key:
-            QMessageBox.warning(self, "API KEY REQUIRED", "Enter your Gemini API key first.")
+            QMessageBox.warning(self, "API Key Required", "Enter your Gemini API key first.")
             return
         if self.key_input.text().strip():
             try:
                 save_gemini_api_key(api_key)
                 self.key_input.clear()
-                self.key_status.setText("API key saved securely in Windows Credential Manager.")
+                self.key_status.setText("● API key saved in Windows Credential Manager.")
+                self.key_status.setStyleSheet(f"color: {CP_GREEN}; font-size: 11px;")
             except Exception as exc:
-                QMessageBox.critical(self, "KEY SAVE FAILED", str(exc))
+                QMessageBox.critical(self, "Key Save Failed", str(exc))
                 return
         self.results_list.clear()
         self.model_combo.clear()
@@ -1107,8 +1586,8 @@ class GeminiSettingsDialog(QDialog):
         self.worker.start()
 
     def show_model_result(self, model, success, detail):
-        label = "WORKS" if success else "FAILED"
-        self.results_list.addItem(f"[{label}] {model} - {detail}")
+        label = "WORKS" if success else "FAIL "
+        self.results_list.addItem(f"[{label}] {model} — {detail}")
 
     def finish_model_test(self, working_models, message):
         previous = str(self.settings.value("gemini_model", ""))
@@ -1129,9 +1608,10 @@ class GeminiSettingsDialog(QDialog):
             try:
                 save_gemini_api_key(self.key_input.text())
                 self.key_input.clear()
-                self.key_status.setText("API key saved securely in Windows Credential Manager.")
+                self.key_status.setText("● API key saved in Windows Credential Manager.")
+                self.key_status.setStyleSheet(f"color: {CP_GREEN}; font-size: 11px;")
             except Exception as exc:
-                QMessageBox.critical(self, "KEY SAVE FAILED", str(exc))
+                QMessageBox.critical(self, "Key Save Failed", str(exc))
                 return
         model = self.model_combo.currentText().strip()
         if model:
@@ -1142,9 +1622,10 @@ class GeminiSettingsDialog(QDialog):
         try:
             delete_gemini_api_key()
             self.key_input.clear()
-            self.key_status.setText("Saved API key deleted.")
+            self.key_status.setText("○ Saved API key deleted.")
+            self.key_status.setStyleSheet(f"color: {CP_MUTED}; font-size: 11px;")
         except Exception as exc:
-            QMessageBox.critical(self, "KEY DELETE FAILED", str(exc))
+            QMessageBox.critical(self, "Key Delete Failed", str(exc))
 
     def reject(self):
         if self.worker and self.worker.isRunning():
@@ -1164,18 +1645,27 @@ class GeminiReviewDialog(QDialog):
     def __init__(self, current, result, parent=None):
         super().__init__(parent)
         self.suggested = result["suggested"]
-        self.setWindowTitle("GEMINI // REVIEW COMMAND FIXES")
+        self.setWindowTitle("Gemini — Review Suggested Fixes")
         self.resize(860, 620)
         self.setStyleSheet(DIALOG_STYLE)
         layout = QVBoxLayout(self)
-        layout.addWidget(QLabel("ISSUES FOUND"))
+        layout.setContentsMargins(20, 20, 20, 20)
+        layout.setSpacing(10)
+
+        title = QLabel("Review Suggested Changes")
+        title.setFont(QFont(FONT_UI, 14, QFont.Weight.Bold))
+        title.setStyleSheet(f"color: {CP_TEXT};")
+        layout.addWidget(title)
+
+        layout.addWidget(QLabel("Issues Found"))
         issues = QPlainTextEdit("\n".join(result.get("issues", [])) or "No clear issues found.")
         issues.setReadOnly(True)
-        issues.setMaximumHeight(100)
+        issues.setMaximumHeight(95)
         layout.addWidget(issues)
+
         explanation = QPlainTextEdit(result.get("explanation", ""))
         explanation.setReadOnly(True)
-        explanation.setMaximumHeight(80)
+        explanation.setMaximumHeight(75)
         layout.addWidget(explanation)
 
         keys = ["name", "type", "exec_type", "path", "arguments", "working_dir", "ps1_command"]
@@ -1193,15 +1683,19 @@ class GeminiReviewDialog(QDialog):
         self.table.horizontalHeader().setSectionResizeMode(2, QHeaderView.ResizeMode.Stretch)
         self.table.resizeRowsToContents()
         layout.addWidget(self.table, stretch=1)
-        layout.addWidget(QLabel("Nothing changes until you choose APPLY SUGGESTED FIXES."))
+
+        note = QLabel("Nothing changes until you apply these suggestions.")
+        note.setStyleSheet(f"color: {CP_MUTED}; font-size: 11px;")
+        layout.addWidget(note)
+
         buttons = QHBoxLayout()
-        apply_button = CyberButton("APPLY SUGGESTED FIXES", color=CP_GREEN)
-        apply_button.clicked.connect(self.accept)
-        cancel_button = CyberButton("KEEP CURRENT COMMAND", color=CP_RED, is_outlined=True)
+        cancel_button = CyberButton("Keep Current", variant="secondary")
         cancel_button.clicked.connect(self.reject)
+        apply_button = CyberButton("Apply Suggestions", variant="green_solid")
+        apply_button.clicked.connect(self.accept)
         buttons.addStretch()
-        buttons.addWidget(apply_button)
         buttons.addWidget(cancel_button)
+        buttons.addWidget(apply_button)
         layout.addLayout(buttons)
 
 
@@ -1209,22 +1703,32 @@ class LogViewerDialog(QDialog):
     def __init__(self, log_path: str, parent=None):
         super().__init__(parent)
         self.log_path = log_path
-        self.setWindowTitle("SYSTEM // STARTUP LOG")
-        self.resize(820, 520)
+        self.setWindowTitle("Startup Execution Log")
+        self.resize(840, 520)
         self.setStyleSheet(DIALOG_STYLE)
         layout = QVBoxLayout(self)
+        layout.setContentsMargins(20, 20, 20, 20)
+        layout.setSpacing(10)
+
+        title = QLabel("startup.log")
+        title.setFont(QFont(FONT_UI, 14, QFont.Weight.Bold))
+        title.setStyleSheet(f"color: {CP_TEXT};")
+        layout.addWidget(title)
+
         path_lbl = QLabel(log_path)
-        path_lbl.setStyleSheet(f"color: {CP_SUBTEXT}; font-family: 'Consolas'; font-size: 9px;")
+        path_lbl.setStyleSheet(f"color: {CP_MUTED}; font-family: '{FONT_MONO}'; font-size: 10px;")
         layout.addWidget(path_lbl)
+
         self.text = QPlainTextEdit()
         self.text.setReadOnly(True)
         layout.addWidget(self.text, stretch=1)
+
         btns = QHBoxLayout()
-        refresh_btn = CyberButton("REFRESH", color=CP_CYAN, is_outlined=True)
+        refresh_btn = CyberButton("Refresh", variant="secondary", svg_data=SVGS["REFRESH"])
         refresh_btn.clicked.connect(self.load_log)
-        clear_btn = CyberButton("CLEAR LOG", color=CP_RED, is_outlined=True)
+        clear_btn = CyberButton("Clear Log", variant="danger")
         clear_btn.clicked.connect(self.clear_log)
-        close_btn = CyberButton("CLOSE", color=CP_YELLOW, is_outlined=True)
+        close_btn = CyberButton("Close", variant="primary")
         close_btn.clicked.connect(self.accept)
         btns.addWidget(refresh_btn)
         btns.addWidget(clear_btn)
@@ -1253,38 +1757,47 @@ class LogViewerDialog(QDialog):
                     pass
                 self.load_log()
             except OSError as exc:
-                QMessageBox.warning(self, "CLEAR FAILED", str(exc))
+                QMessageBox.warning(self, "Clear Failed", str(exc))
 
 
 class BootstrapTasksDialog(QDialog):
     def __init__(self, main_window: MainWindow):
         super().__init__(main_window)
         self.main_window = main_window
-        self.setWindowTitle("SYSTEM // BOOTSTRAP LOGON TASKS")
-        self.resize(760, 440)
+        self.setWindowTitle("Logon Bootstrap Tasks")
+        self.resize(740, 460)
         self.setStyleSheet(DIALOG_STYLE)
         self.setup_ui()
         self.refresh_status()
 
     def setup_ui(self):
         layout = QVBoxLayout(self)
+        layout.setContentsMargins(22, 22, 22, 22)
+        layout.setSpacing(14)
+
+        title = QLabel("Bootstrap Logon Tasks")
+        title.setFont(QFont(FONT_UI, 15, QFont.Weight.Bold))
+        title.setStyleSheet(f"color: {CP_TEXT};")
+        layout.addWidget(title)
+
         intro = QLabel(
-            "Startup Manager generates two PowerShell scripts:\n"
-            "• Standard script (non-admin) for normal apps & servers\n"
-            "• Admin script (RunLevel Highest, no UAC prompt) ONLY for items marked RUN AS ADMIN\n"
-            "Register the logon task(s) below to run them headlessly at Windows sign-in."
+            "Two PowerShell scripts are generated and launched headlessly at Windows sign-in:\n"
+            "• Standard script runs without elevation for normal apps and local servers.\n"
+            "• Admin script runs with highest privileges (no UAC prompt) only for items marked Admin."
         )
         intro.setWordWrap(True)
-        intro.setStyleSheet(f"color: {CP_TEXT}; font-family: 'Consolas'; font-size: 10px;")
+        intro.setStyleSheet(f"color: {CP_TEXT_DIM}; font-size: 12px;")
         layout.addWidget(intro)
 
         self.user_box = self._make_task_card(
-            f"USER TASK // {USER_TASK_NAME} (Standard)",
+            "Standard User Task",
+            USER_TASK_NAME,
             self.main_window.ps1_file_path,
             elevated=False,
         )
         self.admin_box = self._make_task_card(
-            f"ADMIN TASK // {ADMIN_TASK_NAME} (Elevated)",
+            "Elevated Admin Task",
+            ADMIN_TASK_NAME,
             get_admin_ps1_path(self.main_window.ps1_file_path),
             elevated=True,
         )
@@ -1293,13 +1806,13 @@ class BootstrapTasksDialog(QDialog):
 
         layout.addStretch()
         bottom = QHBoxLayout()
-        regen_btn = CyberButton("REGENERATE PS1 FILES", color=CP_GREEN, is_outlined=True)
+        regen_btn = CyberButton("Regenerate PS1", variant="secondary", svg_data=SVGS["TERMINAL"])
         regen_btn.clicked.connect(self.regenerate_scripts)
-        log_btn = CyberButton("VIEW STARTUP.LOG", color=CP_CYAN, is_outlined=True)
+        log_btn = CyberButton("View Log", variant="secondary")
         log_btn.clicked.connect(self.main_window.open_log_viewer)
-        open_dir_btn = CyberButton("OPEN SCRIPT FOLDER", color=CP_YELLOW, is_outlined=True)
+        open_dir_btn = CyberButton("Open Folder", variant="secondary", svg_data=SVGS["FOLDER"])
         open_dir_btn.clicked.connect(self.open_script_folder)
-        close_btn = CyberButton("CLOSE", color=CP_RED, is_outlined=True)
+        close_btn = CyberButton("Done", variant="primary")
         close_btn.clicked.connect(self.accept)
         bottom.addWidget(regen_btn)
         bottom.addWidget(log_btn)
@@ -1308,35 +1821,47 @@ class BootstrapTasksDialog(QDialog):
         bottom.addWidget(close_btn)
         layout.addLayout(bottom)
 
-    def _make_task_card(self, title: str, script_path: str, *, elevated: bool) -> dict:
+    def _make_task_card(self, title: str, task_name: str, script_path: str, *, elevated: bool) -> dict:
+        accent = CP_RED if elevated else CP_CYAN
+        obj_name = "taskCardAdmin" if elevated else "taskCardUser"
         frame = QFrame()
-        frame.setStyleSheet(
-            f"QFrame {{ background: {CP_PANEL}; border: 1px solid {CP_RED if elevated else CP_CYAN}; padding: 10px; }}"
-        )
+        frame.setObjectName(obj_name)
+        frame.setStyleSheet(f"""
+            QFrame#{obj_name} {{
+                background-color: {CP_SURFACE};
+                border: 1px solid {CP_BORDER};
+                border-left: 3px solid {accent};
+                border-radius: 8px;
+            }}
+        """)
         vbox = QVBoxLayout(frame)
+        vbox.setContentsMargins(16, 14, 16, 14)
+        vbox.setSpacing(8)
+
         header = QHBoxLayout()
-        title_lbl = QLabel(title)
-        title_lbl.setFont(QFont("Consolas", 10, QFont.Weight.Bold))
-        title_lbl.setStyleSheet(f"color: {CP_RED if elevated else CP_CYAN}; border: none;")
-        status_lbl = QLabel("CHECKING...")
-        status_lbl.setFont(QFont("Consolas", 9, QFont.Weight.Bold))
-        status_lbl.setStyleSheet(f"color: {CP_SUBTEXT}; border: none;")
+        title_lbl = QLabel(f"{title}  ·  {task_name}")
+        title_lbl.setFont(QFont(FONT_UI, 11, QFont.Weight.Bold))
+        title_lbl.setStyleSheet(f"color: {CP_TEXT};")
+        status_lbl = QLabel("CHECKING")
+        status_lbl.setFont(QFont(FONT_MONO, 9, QFont.Weight.Bold))
         header.addWidget(title_lbl)
         header.addStretch()
         header.addWidget(status_lbl)
         vbox.addLayout(header)
 
-        path_lbl = QLabel(script_path)
-        path_lbl.setStyleSheet(f"color: {CP_SUBTEXT}; font-size: 9px; border: none;")
+        path_lbl = ElidedLabel(script_path)
+        path_lbl.setFont(QFont(FONT_MONO, 9))
+        path_lbl.setStyleSheet(f"color: {CP_MUTED};")
         vbox.addWidget(path_lbl)
 
         btns = QHBoxLayout()
-        reg_text = "REGISTER / UPDATE (UAC)" if elevated else "REGISTER / UPDATE"
-        reg_btn = CyberButton(reg_text, color=CP_RED if elevated else CP_CYAN)
+        btns.setSpacing(8)
+        reg_text = "Register / Update (UAC)" if elevated else "Register / Update"
+        reg_btn = CyberButton(reg_text, variant="danger_solid" if elevated else "cyan_solid", height=32)
         reg_btn.clicked.connect(lambda: self.do_register(elevated))
-        run_btn = CyberButton("RUN NOW", color=CP_YELLOW, is_outlined=True)
+        run_btn = CyberButton("Run Now", variant="secondary", svg_data=SVGS["PLAY"], height=32)
         run_btn.clicked.connect(lambda: self.do_run_now(script_path, elevated))
-        rem_btn = CyberButton("REMOVE TASK", color=CP_RED, is_outlined=True)
+        rem_btn = CyberButton("Remove", variant="danger", height=32)
         rem_btn.clicked.connect(lambda: self.do_remove(elevated))
         btns.addWidget(reg_btn)
         btns.addWidget(run_btn)
@@ -1352,14 +1877,13 @@ class BootstrapTasksDialog(QDialog):
         ):
             state = query_scheduled_task_state(task_name)
             color = CP_GREEN if state in ("READY", "RUNNING") else (CP_ORANGE if state == "DISABLED" else CP_RED)
-            box["status"].setText(f"[{state}]")
-            box["status"].setStyleSheet(f"color: {color}; border: none;")
+            box["status"].setText(f"● {state}")
+            box["status"].setStyleSheet(f"color: {color};")
         self.main_window.update_bootstrap_button_status()
 
     def regenerate_scripts(self):
-        ok = self.main_window.generate_ps1()
-        if ok:
-            QMessageBox.information(self, "SCRIPTS GENERATED", "Updated myStartup.ps1 and myStartup_admin.ps1.")
+        if self.main_window.generate_ps1():
+            QMessageBox.information(self, "Scripts Generated", "Updated myStartup.ps1 and myStartup_admin.ps1.")
 
     def do_register(self, elevated: bool):
         if not self.main_window.generate_ps1():
@@ -1368,20 +1892,20 @@ class BootstrapTasksDialog(QDialog):
         script_path = get_admin_ps1_path(self.main_window.ps1_file_path) if elevated else self.main_window.ps1_file_path
         ok, msg = register_bootstrap_task(task_name, script_path, elevated=elevated)
         if ok:
-            QMessageBox.information(self, "TASK REGISTERED", msg)
+            QMessageBox.information(self, "Task Registered", msg)
         else:
-            QMessageBox.warning(self, "TASK REGISTRATION FAILED", msg)
+            QMessageBox.warning(self, "Task Registration Failed", msg)
         self.refresh_status()
 
     def do_remove(self, elevated: bool):
         task_name = ADMIN_TASK_NAME if elevated else USER_TASK_NAME
-        if QMessageBox.question(self, "CONFIRM", f"Remove scheduled task '{task_name}'?") != QMessageBox.StandardButton.Yes:
+        if QMessageBox.question(self, "Confirm Remove", f"Remove scheduled task '{task_name}'?") != QMessageBox.StandardButton.Yes:
             return
         ok, msg = remove_bootstrap_task(task_name, elevated=elevated)
         if ok:
-            QMessageBox.information(self, "TASK REMOVED", msg)
+            QMessageBox.information(self, "Task Removed", msg)
         else:
-            QMessageBox.warning(self, "REMOVE FAILED", msg)
+            QMessageBox.warning(self, "Remove Failed", msg)
         self.refresh_status()
 
     def do_run_now(self, script_path: str, elevated: bool):
@@ -1398,9 +1922,9 @@ class BootstrapTasksDialog(QDialog):
                 )
             else:
                 subprocess.Popen(args, creationflags=subprocess.CREATE_NO_WINDOW)
-            self.main_window.update_status(f"RUNNING {os.path.basename(script_path)}")
+            self.main_window.update_status(f"Running {os.path.basename(script_path)}")
         except Exception as exc:
-            QMessageBox.warning(self, "RUN FAILED", str(exc))
+            QMessageBox.warning(self, "Run Failed", str(exc))
 
     def open_script_folder(self):
         folder = os.path.dirname(os.path.abspath(self.main_window.ps1_file_path))
@@ -1418,21 +1942,26 @@ class StartupItemWidget(QFrame):
 
     def __init__(self, item: dict, is_active: bool = False, external_sources=None, missing_reason: str = "", parent=None):
         super().__init__(parent)
+        self.setObjectName("itemCard")
         self.item = item
         self.is_active = is_active
         self.external_sources = external_sources or []
         self.missing_reason = missing_reason
-        self.setFrameShape(QFrame.Shape.StyledPanel)
         self.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.customContextMenuRequested.connect(self.show_context_menu)
         self.setup_ui()
         self.update_style()
 
     def _badge(self, text: str, color: str, tooltip: str = "") -> QLabel:
+        qcol = QColor(color)
         lbl = QLabel(text)
-        lbl.setFont(QFont("Consolas", 7, QFont.Weight.Bold))
+        lbl.setFont(QFont(FONT_MONO, 7, QFont.Weight.Bold))
         lbl.setStyleSheet(
-            f"color: {color}; border: 1px solid {color}; padding: 1px 4px; background: transparent;"
+            f"color: {color}; "
+            f"background-color: rgba({qcol.red()}, {qcol.green()}, {qcol.blue()}, 0.12); "
+            f"border: 1px solid rgba({qcol.red()}, {qcol.green()}, {qcol.blue()}, 0.35); "
+            f"border-radius: 4px; "
+            f"padding: 1px 5px;"
         )
         if tooltip:
             lbl.setToolTip(tooltip)
@@ -1440,25 +1969,26 @@ class StartupItemWidget(QFrame):
 
     def setup_ui(self):
         layout = QHBoxLayout(self)
-        layout.setContentsMargins(12, 10, 12, 10)
+        layout.setContentsMargins(14, 10, 10, 10)
         layout.setSpacing(12)
 
-        self.status_btn = QPushButton("ON" if self.is_active else "OFF")
-        self.status_btn.setFixedSize(45, 25)
-        self.status_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.status_btn.setFont(QFont("Consolas", 8, QFont.Weight.Bold))
-        self.status_btn.clicked.connect(self.on_toggle)
-        layout.addWidget(self.status_btn)
+        self.toggle_switch = CyberToggle(
+            active=self.is_active,
+            admin=bool(self.item.get("run_as_admin")),
+        )
+        self.toggle_switch.clicked.connect(self.on_toggle)
+        layout.addWidget(self.toggle_switch)
 
         info_layout = QVBoxLayout()
-        info_layout.setSpacing(4)
+        info_layout.setSpacing(3)
 
         title_row = QHBoxLayout()
         title_row.setSpacing(6)
         name_label = QLabel(self.item["name"])
-        name_label.setFont(QFont("Consolas", 10, QFont.Weight.Bold))
-        name_label.setStyleSheet(f"color: {CP_TEXT}; text-transform: uppercase;")
+        name_label.setFont(QFont(FONT_UI, 10, QFont.Weight.DemiBold))
+        name_label.setStyleSheet(f"color: {CP_TEXT if self.is_active else '#B5C1D2'};")
         title_row.addWidget(name_label)
+        self.name_label = name_label
 
         if self.item.get("run_as_admin"):
             title_row.addWidget(self._badge("ADMIN", CP_RED, "Runs via myStartup_admin.ps1 (elevated task)"))
@@ -1472,7 +2002,7 @@ class StartupItemWidget(QFrame):
 
         for src in self.external_sources:
             label = src["label"]
-            color = CP_ORANGE if (self.is_active and "BLOCKED" not in label) else CP_SUBTEXT
+            color = CP_ORANGE if (self.is_active and "BLOCKED" not in label) else CP_TEXT_DIM
             title_row.addWidget(self._badge(label, color, src.get("tooltip", "")))
 
         title_row.addStretch()
@@ -1481,86 +2011,80 @@ class StartupItemWidget(QFrame):
         raw_path = get_item_path(self.item)
         cmd = self.item.get("Command", "")
         full_detail = f"{raw_path} {cmd}".strip()
-        path_label = QLabel(full_detail)
-        path_label.setFont(QFont("Consolas", 8))
-        path_label.setStyleSheet(f"color: {CP_SUBTEXT};")
-        path_label.setToolTip(full_detail)
+        path_label = ElidedLabel(full_detail)
+        path_label.setFont(QFont(FONT_MONO, 8))
+        path_label.setStyleSheet(f"color: {CP_MUTED};")
         info_layout.addWidget(path_label)
         layout.addLayout(info_layout, stretch=1)
 
-        ts = self.item.get("added_at", time.time())
-        date_str = time.strftime("%Y-%m-%d", time.localtime(ts))
-        time_label = QLabel(f"LOGGED: {date_str}")
-        time_label.setFont(QFont("Consolas", 7))
-        time_label.setStyleSheet(f"color: {CP_DIM};")
-        time_label.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignBottom)
-        layout.addWidget(time_label)
+        actions_layout = QHBoxLayout()
+        actions_layout.setSpacing(2)
+        run_btn = CyberIconButton(SVGS["PLAY"], "Run now (simulate startup)", CP_GREEN)
+        run_btn.clicked.connect(lambda: self.launched.emit(self.item))
+        edit_btn = CyberIconButton(SVGS["EDIT"], "Edit entry", CP_CYAN)
+        edit_btn.clicked.connect(lambda: self.edited.emit(self.item))
+        more_btn = CyberIconButton(SVGS["MORE"], "More actions", CP_YELLOW)
+        more_btn.clicked.connect(lambda: self.show_context_menu(more_btn.mapTo(self, more_btn.rect().bottomLeft())))
+        actions_layout.addWidget(run_btn)
+        actions_layout.addWidget(edit_btn)
+        actions_layout.addWidget(more_btn)
+        layout.addLayout(actions_layout)
 
     def show_context_menu(self, pos):
         menu = QMenu(self)
-        menu.setFont(QFont("Consolas", 9))
-        menu.setStyleSheet(f"""
-            QMenu {{ background-color: {CP_BG}; color: {CP_TEXT}; border: 1px solid {CP_CYAN}; }}
-            QMenu::item {{ padding: 6px 22px; background-color: transparent; }}
-            QMenu::item:selected {{ background-color: {CP_CYAN}; color: {CP_BG}; }}
-        """)
+        menu.setStyleSheet(MENU_STYLE)
 
-        launch_action = QAction("EXECUTE PROTOCOL", self)
+        launch_action = QAction("Run Now", self)
         launch_action.triggered.connect(lambda: self.launched.emit(self.item))
         menu.addAction(launch_action)
 
-        launch_admin_action = QAction("EXECUTE AS ADMIN", self)
+        launch_admin_action = QAction("Run as Admin", self)
         launch_admin_action.triggered.connect(lambda: self.launched.emit({**self.item, "_run_as_admin": True}))
         menu.addAction(launch_admin_action)
 
-        edit_action = QAction("EDIT CONFIG", self)
+        edit_action = QAction("Edit Config", self)
         edit_action.triggered.connect(lambda: self.edited.emit(self.item))
         menu.addAction(edit_action)
 
-        open_loc_action = QAction("OPEN LOCATION", self)
+        open_loc_action = QAction("Open File Location", self)
         open_loc_action.triggered.connect(lambda: self.open_location_requested.emit(self.item))
         menu.addAction(open_loc_action)
 
         if any(src.get("removable") for src in self.external_sources):
-            disable_ext_action = QAction("DISABLE EXTERNAL SOURCE(S)", self)
+            disable_ext_action = QAction("Disable External Source(s)", self)
             disable_ext_action.triggered.connect(lambda: self.disable_external_requested.emit(self.item))
             menu.addAction(disable_ext_action)
 
         menu.addSeparator()
 
-        delete_action = QAction("PURGE ENTRY", self)
+        delete_action = QAction("Delete Entry", self)
         delete_action.triggered.connect(lambda: self.deleted.emit(self.item))
         menu.addAction(delete_action)
 
         menu.exec(self.mapToGlobal(pos))
 
     def update_style(self):
-        color = CP_RED if (self.is_active and self.item.get("run_as_admin")) else (CP_YELLOW if self.is_active else CP_DIM)
+        accent = (
+            CP_RED if (self.is_active and self.item.get("run_as_admin"))
+            else (CP_YELLOW if self.is_active else "#252E3D")
+        )
+        bg = "#10151E" if self.is_active else "#0C1016"
+        border = "#212B3B" if self.is_active else "#171D28"
         self.setStyleSheet(f"""
-            StartupItemWidget {{
-                background-color: #0f0f15;
-                border-left: 3px solid {color};
-                border-bottom: 1px solid {CP_PANEL};
-            }}
-            StartupItemWidget:hover {{ background-color: #1a1a25; }}
-        """)
-
-        self.status_btn.setText("ON" if self.is_active else "OFF")
-        btn_bg = color if self.is_active else "transparent"
-        btn_fg = CP_BG if self.is_active else CP_SUBTEXT
-        border = color if self.is_active else CP_DIM
-        self.status_btn.setStyleSheet(f"""
-            QPushButton {{
-                background-color: {btn_bg};
-                color: {btn_fg};
+            StartupItemWidget#itemCard {{
+                background-color: {bg};
                 border: 1px solid {border};
-                border-radius: 0px;
+                border-left: 3px solid {accent};
+                border-radius: 7px;
             }}
-            QPushButton:hover {{
-                border: 1px solid {CP_CYAN};
-                color: {CP_CYAN if not self.is_active else CP_BG};
+            StartupItemWidget#itemCard:hover {{
+                background-color: {CP_SURFACE_ALT};
+                border-color: {CP_BORDER_HI};
+                border-left: 3px solid {accent};
             }}
         """)
+        self.toggle_switch.set_state(self.is_active, bool(self.item.get("run_as_admin")))
+        self.name_label.setStyleSheet(f"color: {CP_TEXT if self.is_active else '#9BA8BC'};")
 
     def set_active(self, active: bool):
         self.is_active = active
@@ -1579,57 +2103,61 @@ class ItemDialog(QDialog):
             self.existing_names.discard(item["name"].lower())
         self.result_data = None
         self.analysis_worker = None
-        self.setWindowTitle("SYSTEM // EDIT" if item else "SYSTEM // NEW")
+        self.setWindowTitle("Edit Startup Entry" if item else "New Startup Entry")
         self.resize(650, 740)
         self.setMinimumSize(560, 620)
-        self.setStyleSheet(f"""
-            QDialog {{ background-color: {CP_BG}; border: 1px solid {CP_DIM}; }}
-            QLabel {{ color: {CP_CYAN}; font-family: 'Consolas'; font-weight: bold; font-size: 11px; }}
-            QComboBox, QSpinBox {{
-                background-color: {CP_PANEL};
-                color: {CP_YELLOW};
-                border: 1px solid {CP_DIM};
-                padding: 5px;
-                font-family: 'Consolas';
-            }}
-            QComboBox::drop-down {{ border: none; }}
-        """)
+        self.setStyleSheet(DIALOG_STYLE)
         self.setup_ui()
         if item:
             self.load_data()
 
+    def _field_label(self, text: str) -> QLabel:
+        lbl = QLabel(text)
+        lbl.setFont(QFont(FONT_UI, 9, QFont.Weight.DemiBold))
+        lbl.setStyleSheet(f"color: {CP_TEXT_DIM}; margin-top: 4px;")
+        return lbl
+
     def setup_ui(self):
         layout = QVBoxLayout(self)
-        layout.setSpacing(8)
+        layout.setContentsMargins(22, 20, 22, 20)
+        layout.setSpacing(7)
 
-        layout.addWidget(QLabel("IDENTITY // NAME"))
+        title = QLabel("Edit Startup Entry" if self.item else "New Startup Entry")
+        title.setFont(QFont(FONT_UI, 15, QFont.Weight.Bold))
+        title.setStyleSheet(f"color: {CP_TEXT}; margin-bottom: 4px;")
+        layout.addWidget(title)
+
+        layout.addWidget(self._field_label("Name"))
         self.name_input = CyberInput("Enter identifier...")
         layout.addWidget(self.name_input)
 
         top_row = QHBoxLayout()
+        top_row.setSpacing(12)
         type_col = QVBoxLayout()
-        type_col.addWidget(QLabel("CLASS // TYPE"))
+        type_col.addWidget(self._field_label("Category"))
         self.type_combo = QComboBox()
+        self.type_combo.setFixedHeight(34)
         self.type_combo.addItems(["App", "Command"])
         type_col.addWidget(self.type_combo)
         top_row.addLayout(type_col, stretch=1)
 
         delay_col = QVBoxLayout()
-        delay_col.addWidget(QLabel("STARTUP DELAY (SEC)"))
+        delay_col.addWidget(self._field_label("Startup Delay (seconds)"))
         self.delay_spin = QSpinBox()
+        self.delay_spin.setFixedHeight(34)
         self.delay_spin.setRange(0, 600)
         self.delay_spin.setSuffix(" s")
         delay_col.addWidget(self.delay_spin)
         top_row.addLayout(delay_col)
         layout.addLayout(top_row)
 
-        layout.addWidget(QLabel("EXECUTION TAG (LEGACY / METADATA)"))
+        layout.addWidget(self._field_label("Execution Tag (Metadata)"))
         protocol_layout = QHBoxLayout()
         self.protocol_group = QButtonGroup(self)
         radio_style = f"""
-            QRadioButton {{ color: {CP_TEXT}; font-family: 'Consolas'; font-size: 11px; }}
-            QRadioButton::indicator {{ width: 12px; height: 12px; border: 1px solid {CP_DIM}; border-radius: 6px; }}
-            QRadioButton::indicator:checked {{ background-color: {CP_CYAN}; border: 1px solid {CP_CYAN}; }}
+            QRadioButton {{ color: {CP_TEXT}; font-family: '{FONT_MONO}'; font-size: 11px; spacing: 6px; }}
+            QRadioButton::indicator {{ width: 13px; height: 13px; border: 1px solid {CP_BORDER_HI}; border-radius: 7px; background: {CP_SURFACE_ALT}; }}
+            QRadioButton::indicator:checked {{ background-color: {CP_CYAN}; border: 2px solid {CP_CYAN}; }}
         """
         self.radio_other = QRadioButton("other")
         self.radio_ahk = QRadioButton("ahk_v2")
@@ -1643,39 +2171,46 @@ class ItemDialog(QDialog):
         protocol_layout.addStretch()
         layout.addLayout(protocol_layout)
 
-        layout.addWidget(QLabel("SOURCE // PATH"))
+        layout.addWidget(self._field_label("Executable or Script Path"))
         path_layout = QHBoxLayout()
+        path_layout.setSpacing(8)
         self.path_input = CyberInput("Enter executable or script path...")
-        browse_btn = CyberButton("SCAN", color=CP_CYAN, is_outlined=True)
+        browse_btn = CyberButton("Browse", variant="secondary", svg_data=SVGS["FOLDER"])
         browse_btn.clicked.connect(self.browse_file)
         path_layout.addWidget(self.path_input)
         path_layout.addWidget(browse_btn)
         layout.addLayout(path_layout)
 
-        layout.addWidget(QLabel("PARAMETERS // ARGS"))
+        layout.addWidget(self._field_label("Arguments"))
         self.args_input = CyberInput("Optional arguments or script path...")
         layout.addWidget(self.args_input)
 
-        layout.addWidget(QLabel("WORKING DIRECTORY (OPTIONAL - AUTO-INFERRED IF BLANK)"))
+        layout.addWidget(self._field_label("Working Directory (optional — auto-inferred if blank)"))
         cwd_layout = QHBoxLayout()
+        cwd_layout.setSpacing(8)
         self.workdir_input = CyberInput("Leave blank to infer from script/executable path...")
-        cwd_btn = CyberButton("DIR", color=CP_CYAN, is_outlined=True)
+        cwd_btn = CyberButton("Folder", variant="secondary", svg_data=SVGS["FOLDER"])
         cwd_btn.clicked.connect(self.browse_workdir)
         cwd_layout.addWidget(self.workdir_input)
         cwd_layout.addWidget(cwd_btn)
         layout.addLayout(cwd_layout)
 
+        sep = QFrame()
+        sep.setFrameShape(QFrame.Shape.HLine)
+        sep.setStyleSheet(f"color: {CP_BORDER}; margin: 6px 0px;")
+        layout.addWidget(sep)
+
         command_heading = QHBoxLayout()
-        self.custom_ps1_check = QCheckBox("USE CUSTOM PS1 OVERRIDE")
+        self.custom_ps1_check = QCheckBox("Use custom PowerShell command override")
         self.custom_ps1_check.setStyleSheet(f"""
-            QCheckBox {{ color: {CP_YELLOW}; font-family: 'Consolas'; font-weight: bold; font-size: 10px; }}
-            QCheckBox::indicator {{ width: 14px; height: 14px; border: 1px solid {CP_DIM}; background: {CP_BG}; }}
+            QCheckBox {{ color: {CP_YELLOW}; font-family: '{FONT_UI}'; font-weight: 600; font-size: 11px; spacing: 8px; }}
+            QCheckBox::indicator {{ width: 14px; height: 14px; border: 1px solid {CP_BORDER_HI}; border-radius: 3px; background: {CP_SURFACE_ALT}; }}
             QCheckBox::indicator:checked {{ background: {CP_YELLOW}; border: 1px solid {CP_YELLOW}; }}
         """)
         self.custom_ps1_check.toggled.connect(self.toggle_custom_ps1_input)
         command_heading.addWidget(self.custom_ps1_check)
         command_heading.addStretch()
-        self.gemini_analyze_button = CyberButton("GEMINI // ANALYZE", color=CP_CYAN, is_outlined=True)
+        self.gemini_analyze_button = CyberButton("Analyze with Gemini", variant="cyan", svg_data=SVGS["SPARKLES"], height=30)
         self.gemini_analyze_button.clicked.connect(self.analyze_with_gemini)
         command_heading.addWidget(self.gemini_analyze_button)
         layout.addLayout(command_heading)
@@ -1684,22 +2219,23 @@ class ItemDialog(QDialog):
         self.ps1_input.setEnabled(False)
         layout.addWidget(self.ps1_input)
 
-        self.gemini_status = QLabel("By default, PowerShell commands are generated safely from PATH / ARGS / WORKING DIR.")
-        self.gemini_status.setStyleSheet(f"color: {CP_SUBTEXT}; font-family: 'Consolas'; font-size: 9px;")
+        self.gemini_status = QLabel("By default, PowerShell commands are generated safely from Path / Arguments / Working Directory.")
+        self.gemini_status.setStyleSheet(f"color: {CP_MUTED}; font-size: 10px;")
         self.gemini_status.setWordWrap(True)
         layout.addWidget(self.gemini_status)
 
         checks_layout = QHBoxLayout()
-        self.admin_check = QCheckBox("RUN AS ADMIN (myStartup_admin.ps1)")
+        checks_layout.setSpacing(18)
+        self.admin_check = QCheckBox("Run as Admin (myStartup_admin.ps1)")
         self.admin_check.setStyleSheet(f"""
-            QCheckBox {{ color: {CP_RED}; font-family: 'Consolas'; font-weight: bold; font-size: 10px; }}
-            QCheckBox::indicator {{ width: 14px; height: 14px; border: 1px solid {CP_DIM}; background: {CP_BG}; }}
+            QCheckBox {{ color: {CP_RED}; font-family: '{FONT_UI}'; font-weight: 600; font-size: 11px; spacing: 8px; }}
+            QCheckBox::indicator {{ width: 14px; height: 14px; border: 1px solid {CP_BORDER_HI}; border-radius: 3px; background: {CP_SURFACE_ALT}; }}
             QCheckBox::indicator:checked {{ background: {CP_RED}; border: 1px solid {CP_RED}; }}
         """)
-        self.hide_check = QCheckBox("HIDE TERMINAL")
+        self.hide_check = QCheckBox("Hide terminal window")
         self.hide_check.setStyleSheet(f"""
-            QCheckBox {{ color: {CP_CYAN}; font-family: 'Consolas'; font-weight: bold; font-size: 10px; }}
-            QCheckBox::indicator {{ width: 14px; height: 14px; border: 1px solid {CP_DIM}; background: {CP_BG}; }}
+            QCheckBox {{ color: {CP_CYAN}; font-family: '{FONT_UI}'; font-weight: 600; font-size: 11px; spacing: 8px; }}
+            QCheckBox::indicator {{ width: 14px; height: 14px; border: 1px solid {CP_BORDER_HI}; border-radius: 3px; background: {CP_SURFACE_ALT}; }}
             QCheckBox::indicator:checked {{ background: {CP_CYAN}; border: 1px solid {CP_CYAN}; }}
         """)
         checks_layout.addWidget(self.admin_check)
@@ -1710,12 +2246,13 @@ class ItemDialog(QDialog):
         layout.addStretch()
 
         btn_layout = QHBoxLayout()
-        self.save_button = CyberButton("SAVE", color=CP_YELLOW)
-        self.save_button.clicked.connect(self.save_item)
-        self.cancel_button = CyberButton("ABORT", color=CP_RED, is_outlined=True)
+        btn_layout.addStretch()
+        self.cancel_button = CyberButton("Cancel", variant="secondary")
         self.cancel_button.clicked.connect(self.reject)
-        btn_layout.addWidget(self.save_button)
+        self.save_button = CyberButton("Save Entry", variant="primary")
+        self.save_button.clicked.connect(self.save_item)
         btn_layout.addWidget(self.cancel_button)
+        btn_layout.addWidget(self.save_button)
         layout.addLayout(btn_layout)
 
     def toggle_custom_ps1_input(self, checked: bool):
@@ -1760,8 +2297,8 @@ class ItemDialog(QDialog):
         if not api_key or not model:
             QMessageBox.information(
                 self,
-                "GEMINI SETUP REQUIRED",
-                "Add your Gemini API key and test/select a working model in GEMINI settings first.",
+                "Gemini Setup Required",
+                "Add your Gemini API key and test/select a working model in Tools → Gemini Settings first.",
             )
             GeminiSettingsDialog(settings, self).exec()
             return
@@ -1791,7 +2328,7 @@ class ItemDialog(QDialog):
         self.cancel_button.setEnabled(True)
         if error:
             self.gemini_status.setText("Gemini analysis failed.")
-            QMessageBox.warning(self, "GEMINI ANALYSIS FAILED", error)
+            QMessageBox.warning(self, "Gemini Analysis Failed", error)
             return
         review = GeminiReviewDialog(current, result, self)
         if review.exec() == QDialog.DialogCode.Accepted:
@@ -1837,16 +2374,16 @@ class ItemDialog(QDialog):
     def save_item(self):
         name = self.name_input.text().strip()
         if not name:
-            QMessageBox.warning(self, "VALIDATION ERROR", "Name cannot be empty.")
+            QMessageBox.warning(self, "Validation Error", "Name cannot be empty.")
             self.name_input.setFocus()
             return
         if name.lower() in self.existing_names:
-            QMessageBox.warning(self, "DUPLICATE NAME", f"An entry named '{name}' already exists.")
+            QMessageBox.warning(self, "Duplicate Name", f"An entry named '{name}' already exists.")
             self.name_input.setFocus()
             return
         path = self.path_input.text().strip()
         if not path and not (self.custom_ps1_check.isChecked() and self.ps1_input.text().strip()):
-            QMessageBox.warning(self, "VALIDATION ERROR", "Enter a path or enable a custom PS1 override command.")
+            QMessageBox.warning(self, "Validation Error", "Enter a path or enable a custom PS1 override command.")
             self.path_input.setFocus()
             return
 
@@ -1868,7 +2405,6 @@ class ItemDialog(QDialog):
             "script_enabled": bool(merged.get("script_enabled", False)),
             "added_at": merged.get("added_at", time.time()),
         })
-        # Remove obsolete show_terminal key after migrating to hide_terminal
         merged.pop("show_terminal", None)
         self.result_data = merged
         self.accept()
@@ -1879,8 +2415,8 @@ class ScanResultsDialog(QDialog):
         self,
         items,
         parent=None,
-        title="SYSTEM // SCAN_RESULTS",
-        confirm_text="IMPORT SELECTED",
+        title="Import Entries",
+        confirm_text="Import Selected",
         source_kind: str = "",
     ):
         super().__init__(parent)
@@ -1889,27 +2425,40 @@ class ScanResultsDialog(QDialog):
         self.disable_originals = False
         self.source_kind = source_kind
         self.setWindowTitle(title)
-        self.resize(700, 540)
+        self.resize(720, 540)
         self.setStyleSheet(f"""
-            QDialog {{ background-color: {CP_BG}; border: 1px solid {CP_DIM}; }}
-            QLabel {{ color: {CP_TEXT}; font-family: 'Consolas'; }}
-            QCheckBox {{ color: {CP_TEXT}; font-family: 'Consolas'; font-size: 10px; spacing: 10px; padding: 8px; border: 1px solid {CP_PANEL}; background: {CP_PANEL}; }}
-            QCheckBox::indicator {{ width: 14px; height: 14px; border: 1px solid {CP_DIM}; background: {CP_BG}; }}
+            QDialog {{ background-color: {CP_BG}; }}
+            QLabel {{ color: {CP_TEXT}; font-family: '{FONT_UI}'; }}
+            QCheckBox {{
+                color: {CP_TEXT};
+                font-family: '{FONT_MONO}';
+                font-size: 10px;
+                spacing: 10px;
+                padding: 10px;
+                border: 1px solid {CP_BORDER};
+                border-radius: 6px;
+                background: {CP_SURFACE};
+            }}
+            QCheckBox:hover {{ border-color: {CP_BORDER_HI}; background: {CP_SURFACE_ALT}; }}
+            QCheckBox::indicator {{ width: 14px; height: 14px; border: 1px solid {CP_BORDER_HI}; border-radius: 3px; background: {CP_BG}; }}
             QCheckBox::indicator:checked {{ background: {CP_YELLOW}; border: 1px solid {CP_YELLOW}; }}
         """)
         self.setup_ui(confirm_text)
 
     def setup_ui(self, confirm_text: str):
         layout = QVBoxLayout(self)
-        header = QLabel(f"DETECTED {len(self.found_items)} NEW ENTRIES")
-        header.setFont(QFont("Consolas", 12, QFont.Weight.Bold))
-        header.setStyleSheet(f"color: {CP_YELLOW};")
+        layout.setContentsMargins(20, 20, 20, 20)
+        layout.setSpacing(10)
+
+        header = QLabel(f"Detected {len(self.found_items)} new entries")
+        header.setFont(QFont(FONT_UI, 14, QFont.Weight.Bold))
+        header.setStyleSheet(f"color: {CP_TEXT};")
         layout.addWidget(header)
 
         select_row = QHBoxLayout()
-        all_btn = CyberButton("SELECT ALL", color=CP_CYAN, is_outlined=True)
+        all_btn = CyberButton("Select All", variant="secondary", height=30)
         all_btn.clicked.connect(lambda: self._set_all(True))
-        none_btn = CyberButton("SELECT NONE", color=CP_SUBTEXT, is_outlined=True)
+        none_btn = CyberButton("Select None", variant="ghost", height=30)
         none_btn.clicked.connect(lambda: self._set_all(False))
         select_row.addWidget(all_btn)
         select_row.addWidget(none_btn)
@@ -1918,22 +2467,20 @@ class ScanResultsDialog(QDialog):
 
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
-        scroll.setFrameShape(QFrame.Shape.NoFrame)
-        scroll.setStyleSheet(
-            f"QScrollArea {{ border: none; background: transparent; }} "
-            f"QScrollBar:vertical {{ background: {CP_BG}; width: 8px; }} "
-            f"QScrollBar::handle:vertical {{ background: {CP_DIM}; }}"
-        )
+        scroll.setStyleSheet(SCROLL_STYLE)
         container = QWidget()
+        container.setStyleSheet("background: transparent;")
         vbox = QVBoxLayout(container)
+        vbox.setContentsMargins(0, 0, 6, 0)
+        vbox.setSpacing(6)
         self.checkboxes = []
         for item in self.found_items:
             path_val = get_item_path(item)
             args = item.get("Command", "")
             approved = item.get("_approved_enabled", True)
-            approved_note = "" if approved else " [DISABLED IN WINDOWS]"
+            approved_note = "" if approved else "  [DISABLED IN WINDOWS]"
             detail = f"{path_val} {args}".strip()
-            cb = QCheckBox(f"{item['name']}{approved_note}\n[{detail}]")
+            cb = QCheckBox(f"{item['name']}{approved_note}\n{detail}")
             cb.setChecked(bool(approved))
             vbox.addWidget(cb)
             self.checkboxes.append((cb, item))
@@ -1949,7 +2496,7 @@ class ScanResultsDialog(QDialog):
             }
             self.disable_orig_check = QCheckBox(hint_map[self.source_kind])
             self.disable_orig_check.setStyleSheet(
-                f"QCheckBox {{ color: {CP_ORANGE}; font-family: 'Consolas'; font-size: 10px; background: transparent; border: none; padding: 4px; }}"
+                f"QCheckBox {{ color: {CP_ORANGE}; font-family: '{FONT_UI}'; font-size: 11px; background: transparent; border: none; padding: 4px; }}"
             )
             self.disable_orig_check.setChecked(False)
             layout.addWidget(self.disable_orig_check)
@@ -1957,12 +2504,13 @@ class ScanResultsDialog(QDialog):
             self.disable_orig_check = None
 
         btn_layout = QHBoxLayout()
-        add_btn = CyberButton(confirm_text, color=CP_CYAN)
-        add_btn.clicked.connect(self.accept_selection)
-        cancel_btn = CyberButton("DISCARD", color=CP_RED, is_outlined=True)
+        btn_layout.addStretch()
+        cancel_btn = CyberButton("Discard", variant="secondary")
         cancel_btn.clicked.connect(self.reject)
-        btn_layout.addWidget(add_btn)
+        add_btn = CyberButton(confirm_text, variant="primary")
+        add_btn.clicked.connect(self.accept_selection)
         btn_layout.addWidget(cancel_btn)
+        btn_layout.addWidget(add_btn)
         layout.addLayout(btn_layout)
 
     def _set_all(self, checked: bool):
@@ -1975,20 +2523,26 @@ class ScanResultsDialog(QDialog):
         self.accept()
 
 
+# ---------------------------------------------------------------------------
+# Main Window
+# ---------------------------------------------------------------------------
+
 class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle("STARTUP // MANAGER_V3.0 [POWERSHELL]")
-        self.resize(1180, 820)
+        self.setWindowTitle("Startup Manager — PowerShell Control")
+        self.resize(1220, 840)
+        self.setMinimumSize(920, 620)
         self.setStyleSheet(f"QMainWindow {{ background-color: {CP_BG}; }}")
         self.items: list[dict] = []
         self.widgets_map: dict[str, StartupItemWidget] = {}
         self.external_sources_map: dict[str, list[dict]] = {}
         self._cached_tasks: list[dict] = []
         self._load_failed = False
+        self.active_filter = "all"
         self._status_timer = QTimer(self)
         self._status_timer.setSingleShot(True)
-        self._status_timer.timeout.connect(lambda: self.status_label.setText("SYSTEM READY"))
+        self._status_timer.timeout.connect(self._reset_status_label)
         self._task_worker = None
 
         self.settings = QSettings("nahid6970", "StartupManager")
@@ -1998,159 +2552,381 @@ class MainWindow(QMainWindow):
 
         self.load_items()
         self.setup_ui()
+        self._setup_shortcuts()
         self.refresh_external_sources_sync()
         self.populate_lists()
         self.update_bootstrap_button_status()
         self._kick_task_cache_refresh()
 
+    def _setup_shortcuts(self):
+        QShortcut(QKeySequence("F5"), self, activated=self.refresh_items)
+        QShortcut(QKeySequence("Ctrl+F"), self, activated=lambda: (self.search_input.setFocus(), self.search_input.selectAll()))
+        QShortcut(QKeySequence("Ctrl+N"), self, activated=self.add_item)
+
     def setup_ui(self):
         central_widget = QWidget()
+        central_widget.setStyleSheet(f"background-color: {CP_BG};")
         self.setCentralWidget(central_widget)
-        main_layout = QVBoxLayout(central_widget)
-        main_layout.setContentsMargins(18, 18, 18, 18)
-        main_layout.setSpacing(14)
 
-        header_layout = QHBoxLayout()
-        self.title_lbl = QLabel("SYSTEM // STARTUP_CONTROL // POWERSHELL")
-        self.title_lbl.setFont(QFont("Consolas", 15, QFont.Weight.Bold))
-        self.title_lbl.setStyleSheet(f"color: {CP_YELLOW};")
-        header_layout.addWidget(self.title_lbl)
-        header_layout.addStretch()
-        self.status_label = QLabel("SYSTEM READY")
-        self.status_label.setFont(QFont("Consolas", 10))
-        self.status_label.setStyleSheet(f"color: {CP_CYAN};")
-        header_layout.addWidget(self.status_label)
-        main_layout.addLayout(header_layout)
+        root = QVBoxLayout(central_widget)
+        root.setContentsMargins(0, 0, 0, 0)
+        root.setSpacing(0)
 
-        toolbar_container = QWidget()
-        toolbar_container.setStyleSheet(f"background-color: {CP_PANEL}; border: 1px solid {CP_DIM};")
-        toolbar_main_layout = QVBoxLayout(toolbar_container)
-        toolbar_main_layout.setContentsMargins(6, 6, 6, 6)
-        toolbar_main_layout.setSpacing(6)
+        # ---- Top Header Bar ----
+        header_bar = QFrame()
+        header_bar.setObjectName("headerBar")
+        header_bar.setStyleSheet(f"""
+            QFrame#headerBar {{
+                background-color: {CP_SURFACE};
+                border-bottom: 1px solid {CP_BORDER};
+            }}
+        """)
+        header_layout = QHBoxLayout(header_bar)
+        header_layout.setContentsMargins(22, 14, 22, 14)
+        header_layout.setSpacing(14)
 
-        row1_layout = QHBoxLayout()
-        self.tasks_setup_btn = CyberButton(" BOOT TASKS", color=CP_GREEN, svg_data=SVGS["LAYERS"])
+        brand_col = QVBoxLayout()
+        brand_col.setSpacing(1)
+        title_row = QHBoxLayout()
+        title_row.setSpacing(8)
+        title_lbl = QLabel("STARTUP CONTROL")
+        title_lbl.setFont(QFont(FONT_MONO, 13, QFont.Weight.Bold))
+        title_lbl.setStyleSheet(f"color: {CP_TEXT}; letter-spacing: 1px;")
+        version_pill = QLabel("PS1 v3")
+        version_pill.setFont(QFont(FONT_MONO, 8, QFont.Weight.Bold))
+        version_pill.setStyleSheet(
+            f"color: {CP_YELLOW}; background-color: rgba(245, 230, 25, 0.12); "
+            f"border: 1px solid rgba(245, 230, 25, 0.35); border-radius: 4px; padding: 1px 6px;"
+        )
+        title_row.addWidget(title_lbl)
+        title_row.addWidget(version_pill)
+        title_row.addStretch()
+        brand_col.addLayout(title_row)
+
+        self.subtitle_lbl = ElidedLabel(self.ps1_file_path)
+        self.subtitle_lbl.setFont(QFont(FONT_MONO, 8))
+        self.subtitle_lbl.setStyleSheet(f"color: {CP_MUTED};")
+        brand_col.addWidget(self.subtitle_lbl)
+        header_layout.addLayout(brand_col, stretch=1)
+
+        # Compact KPI pills
+        self.stat_total = StatPill("TOTAL", CP_CYAN)
+        self.stat_total.clicked.connect(lambda: self.set_filter("all"))
+        self.stat_active = StatPill("ACTIVE", CP_GREEN)
+        self.stat_active.clicked.connect(lambda: self.set_filter("active"))
+        self.stat_admin = StatPill("ADMIN", CP_RED)
+        self.stat_admin.clicked.connect(lambda: self.set_filter("admin"))
+        self.stat_alerts = StatPill("ALERTS", CP_ORANGE)
+        self.stat_alerts.clicked.connect(lambda: self.set_filter("warnings"))
+        for pill in (self.stat_total, self.stat_active, self.stat_admin, self.stat_alerts):
+            header_layout.addWidget(pill)
+
+        # Single crisp boot tasks status button
+        self.tasks_setup_btn = CyberButton("● Boot Tasks", variant="secondary", height=32)
         self.tasks_setup_btn.clicked.connect(self.open_bootstrap_tasks)
-        row1_layout.addWidget(self.tasks_setup_btn)
+        header_layout.addWidget(self.tasks_setup_btn)
 
-        self.add_btn = CyberButton(" NEW", color=CP_YELLOW, is_outlined=True, svg_data=SVGS["PLUS"])
-        self.add_btn.clicked.connect(self.add_item)
-        row1_layout.addWidget(self.add_btn)
+        root.addWidget(header_bar)
 
-        self.refresh_btn = CyberButton(" REFRESH", color=CP_CYAN, is_outlined=True, svg_data=SVGS["REFRESH"])
-        self.refresh_btn.clicked.connect(self.refresh_items)
-        row1_layout.addWidget(self.refresh_btn)
+        # ---- Main Content Container ----
+        body = QWidget()
+        body_layout = QVBoxLayout(body)
+        body_layout.setContentsMargins(20, 14, 20, 12)
+        body_layout.setSpacing(12)
 
-        self.gen_ps1_btn = CyberButton(" GEN PS1", color=CP_GREEN, is_outlined=True, svg_data=SVGS["TERMINAL"])
+        # ---- Single Clean Action Bar ----
+        action_bar = QHBoxLayout()
+        action_bar.setSpacing(8)
+
+        search_wrap = QFrame()
+        search_wrap.setObjectName("searchWrap")
+        search_wrap.setFixedHeight(34)
+        search_wrap.setStyleSheet(f"""
+            QFrame#searchWrap {{
+                background-color: {CP_SURFACE};
+                border: 1px solid {CP_BORDER};
+                border-radius: 6px;
+            }}
+            QFrame#searchWrap:hover {{
+                border-color: {CP_BORDER_HI};
+            }}
+        """)
+        sw_layout = QHBoxLayout(search_wrap)
+        sw_layout.setContentsMargins(10, 0, 8, 0)
+        sw_layout.setSpacing(6)
+        search_icon = QLabel()
+        search_icon.setPixmap(render_svg_icon(SVGS["SEARCH"], CP_MUTED, 14).pixmap(14, 14))
+        sw_layout.addWidget(search_icon)
+        self.search_input = QLineEdit()
+        self.search_input.setPlaceholderText("Search name, path, args...  (Ctrl+F)")
+        self.search_input.setClearButtonEnabled(True)
+        self.search_input.setFont(QFont(FONT_UI, 9))
+        self.search_input.setStyleSheet(
+            f"QLineEdit {{ background: transparent; border: none; color: {CP_TEXT}; padding: 0px; }}"
+        )
+        self.search_input.textChanged.connect(self.filter_items)
+        sw_layout.addWidget(self.search_input, stretch=1)
+        action_bar.addWidget(search_wrap, stretch=1)
+
+        # Import dropdown menu (keeps Registry / Folders / Tasks clean & accessible)
+        import_menu = QMenu(self)
+        import_menu.setStyleSheet(MENU_STYLE)
+        act_imp_dir = QAction("Import from Startup Folders", self)
+        act_imp_dir.triggered.connect(self.scan_folders)
+        act_imp_reg = QAction("Import from Registry Run / RunOnce", self)
+        act_imp_reg.triggered.connect(self.scan_registry)
+        act_imp_task = QAction("Import from Logon / Boot Tasks", self)
+        act_imp_task.triggered.connect(self.scan_tasks)
+        act_open_dirs = QAction("Open Startup Folders", self)
+        act_open_dirs.triggered.connect(self.open_startup_dirs)
+        act_copy_reg = QAction("Copy HKCU Run Path", self)
+        act_copy_reg.triggered.connect(self.copy_registry_path)
+        act_prune_lnk = QAction("Prune Matching Shortcuts...", self)
+        act_prune_lnk.triggered.connect(self.delete_matching_shortcuts)
+        import_menu.addAction(act_imp_dir)
+        import_menu.addAction(act_imp_reg)
+        import_menu.addAction(act_imp_task)
+        import_menu.addSeparator()
+        import_menu.addAction(act_open_dirs)
+        import_menu.addAction(act_copy_reg)
+        import_menu.addSeparator()
+        import_menu.addAction(act_prune_lnk)
+        self.import_btn = CyberMenuButton("Import", import_menu, SVGS["DOWNLOAD"])
+        action_bar.addWidget(self.import_btn)
+
+        # Tools dropdown menu
+        tools_menu = QMenu(self)
+        tools_menu.setStyleSheet(MENU_STYLE)
+        act_ps1_path = QAction("Change PS1 Output Path...", self)
+        act_ps1_path.triggered.connect(self.select_ps1_path)
+        act_view_log = QAction("View startup.log", self)
+        act_view_log.triggered.connect(self.open_log_viewer)
+        act_refresh = QAction("Refresh All  (F5)", self)
+        act_refresh.triggered.connect(self.refresh_items)
+        act_gemini = QAction("Gemini AI Settings...", self)
+        act_gemini.triggered.connect(self.open_gemini_settings)
+        tools_menu.addAction(act_view_log)
+        tools_menu.addAction(act_ps1_path)
+        tools_menu.addAction(act_refresh)
+        tools_menu.addSeparator()
+        tools_menu.addAction(act_gemini)
+        self.tools_btn = CyberMenuButton("Tools", tools_menu, SVGS["SLIDERS"])
+        action_bar.addWidget(self.tools_btn)
+
+        self.gen_ps1_btn = CyberButton("Generate PS1", variant="secondary", svg_data=SVGS["TERMINAL"])
+        self.gen_ps1_btn.setToolTip("Regenerate myStartup.ps1 and myStartup_admin.ps1")
         self.gen_ps1_btn.clicked.connect(lambda: self.generate_ps1(notify=True))
-        row1_layout.addWidget(self.gen_ps1_btn)
+        action_bar.addWidget(self.gen_ps1_btn)
 
-        self.ps1_btn = CyberButton(" PS1 PATH", color=CP_TEXT, is_outlined=True, svg_data=SVGS["FOLDER"])
-        self.ps1_btn.clicked.connect(self.select_ps1_path)
-        row1_layout.addWidget(self.ps1_btn)
+        self.add_btn = CyberButton("New Entry", variant="primary", svg_data=SVGS["PLUS"])
+        self.add_btn.setToolTip("Create new startup entry (Ctrl+N)")
+        self.add_btn.clicked.connect(self.add_item)
+        action_bar.addWidget(self.add_btn)
 
-        self.log_btn = CyberButton(" LOG", color=CP_ORANGE, is_outlined=True)
-        self.log_btn.clicked.connect(self.open_log_viewer)
-        row1_layout.addWidget(self.log_btn)
+        body_layout.addLayout(action_bar)
 
-        self.gemini_btn = CyberButton(" GEMINI", color=CP_CYAN, is_outlined=True)
-        self.gemini_btn.clicked.connect(self.open_gemini_settings)
-        row1_layout.addWidget(self.gemini_btn)
+        # ---- Filter Pills + Sort Strip ----
+        filter_strip = QHBoxLayout()
+        filter_strip.setSpacing(6)
+        self.filter_buttons: dict[str, QPushButton] = {}
+        for key, label in (
+            ("all", "All"),
+            ("active", "Active"),
+            ("inactive", "Inactive"),
+            ("admin", "Admin"),
+            ("warnings", "Alerts"),
+        ):
+            btn = QPushButton(label)
+            btn.setCursor(Qt.CursorShape.PointingHandCursor)
+            btn.setFixedHeight(26)
+            btn.setFont(QFont(FONT_UI, 9, QFont.Weight.DemiBold))
+            btn.clicked.connect(lambda _, k=key: self.set_filter(k))
+            self.filter_buttons[key] = btn
+            filter_strip.addWidget(btn)
+        self._refresh_filter_pills()
 
-        row1_layout.addStretch()
+        filter_strip.addStretch()
+
+        self.visible_count_lbl = QLabel("")
+        self.visible_count_lbl.setFont(QFont(FONT_MONO, 8))
+        self.visible_count_lbl.setStyleSheet(f"color: {CP_MUTED}; padding-right: 8px;")
+        filter_strip.addWidget(self.visible_count_lbl)
+
+        sort_lbl = QLabel("Sort")
+        sort_lbl.setFont(QFont(FONT_UI, 9))
+        sort_lbl.setStyleSheet(f"color: {CP_MUTED};")
+        filter_strip.addWidget(sort_lbl)
+
         self.sort_combo = QComboBox()
         self.sort_combo.addItems(["Name", "Date"])
         self.sort_combo.setCurrentText(self.sort_by)
-        self.sort_combo.setFixedWidth(80)
-        self.sort_combo.setStyleSheet(self.get_combo_style())
+        self.sort_combo.setFixedSize(84, 26)
+        self.sort_combo.setStyleSheet(COMBO_STYLE)
         self.sort_combo.currentTextChanged.connect(self.change_sort)
-        row1_layout.addWidget(self.sort_combo)
+        filter_strip.addWidget(self.sort_combo)
 
-        self.order_btn = CyberButton(self.sort_order, color=CP_CYAN, is_outlined=True)
-        self.order_btn.setFixedWidth(70)
+        self.order_btn = CyberButton("↑ ASC" if self.sort_order == "ASC" else "↓ DESC", variant="secondary", height=26)
+        self.order_btn.setFixedWidth(72)
         self.order_btn.clicked.connect(self.toggle_sort_order)
-        row1_layout.addWidget(self.order_btn)
+        filter_strip.addWidget(self.order_btn)
 
-        row2_layout = QHBoxLayout()
-        import_lbl = QLabel("IMPORTERS:")
-        import_lbl.setFont(QFont("Consolas", 8, QFont.Weight.Bold))
-        import_lbl.setStyleSheet(f"color: {CP_SUBTEXT}; border: none; padding-right: 4px;")
-        row2_layout.addWidget(import_lbl)
+        body_layout.addLayout(filter_strip)
 
-        self.scan_sys_btn = CyberButton(" IMPORT_DIR", color=CP_TEXT, is_outlined=True, svg_data=SVGS["MONITOR"])
-        self.scan_sys_btn.clicked.connect(self.scan_folders)
-        row2_layout.addWidget(self.scan_sys_btn)
-
-        self.scan_reg_btn = CyberButton(" IMPORT_REG", color="#FF00FF", is_outlined=True, svg_data=SVGS["KEY"])
-        self.scan_reg_btn.clicked.connect(self.scan_registry)
-        row2_layout.addWidget(self.scan_reg_btn)
-
-        self.scan_tasks_btn = CyberButton(" IMPORT_TASKS", color=CP_ORANGE, is_outlined=True, svg_data=SVGS["CLOCK"])
-        self.scan_tasks_btn.clicked.connect(self.scan_tasks)
-        row2_layout.addWidget(self.scan_tasks_btn)
-
-        self.dirs_btn = CyberButton(" DIRS", color=CP_YELLOW, is_outlined=True, svg_data=SVGS["FOLDER"])
-        self.dirs_btn.clicked.connect(self.open_startup_dirs)
-        row2_layout.addWidget(self.dirs_btn)
-
-        self.copy_reg_btn = CyberButton(" REG_PATH", color=CP_CYAN, is_outlined=True, svg_data=SVGS["COPY"])
-        self.copy_reg_btn.clicked.connect(self.copy_registry_path)
-        row2_layout.addWidget(self.copy_reg_btn)
-
-        self.prune_btn = CyberButton(" PRUNE_LNK", color=CP_RED, is_outlined=True, svg_data=SVGS["TRASH"])
-        self.prune_btn.clicked.connect(self.delete_matching_shortcuts)
-        row2_layout.addWidget(self.prune_btn)
-
-        row2_layout.addStretch()
-        self.search_input = CyberInput("SEARCH_DB://...", self)
-        self.search_input.setFixedWidth(220)
-        self.search_input.textChanged.connect(self.filter_items)
-        row2_layout.addWidget(self.search_input)
-
-        toolbar_main_layout.addLayout(row1_layout)
-        toolbar_main_layout.addLayout(row2_layout)
-        main_layout.addWidget(toolbar_container)
-
+        # ---- Two-Column Card Lists ----
         splitter = QSplitter(Qt.Orientation.Horizontal)
-        splitter.setHandleWidth(2)
-        splitter.setStyleSheet(
-            f"QSplitter::handle {{ background-color: {CP_DIM}; }} "
-            f"QSplitter::handle:hover {{ background-color: {CP_CYAN}; }}"
-        )
-        self.cmd_container = self.create_column_box("CMD_LINE_INTERFACE", splitter)
-        self.app_container = self.create_column_box("APPLICATION_LAYER", splitter)
-        main_layout.addWidget(splitter, stretch=1)
+        splitter.setHandleWidth(12)
+        splitter.setStyleSheet("""
+            QSplitter::handle {
+                background-color: transparent;
+                border-left: 1px solid #161D28;
+                margin-left: 6px;
+                margin-right: 5px;
+            }
+            QSplitter::handle:hover {
+                border-left: 2px solid #00E5FF;
+            }
+        """)
+        self.cmd_container, self.cmd_count_lbl = self.create_column_box("COMMANDS & SCRIPTS", splitter)
+        self.app_container, self.app_count_lbl = self.create_column_box("APPLICATIONS", splitter)
+        splitter.setSizes([600, 600])
+        body_layout.addWidget(splitter, stretch=1)
 
-    def get_combo_style(self):
-        return (
-            f"QComboBox {{ background-color: transparent; color: {CP_CYAN}; border: 1px solid {CP_CYAN}; padding: 5px; font-family: 'Consolas'; }} "
-            f"QComboBox QAbstractItemView {{ background-color: {CP_PANEL}; color: {CP_TEXT}; selection-background-color: {CP_CYAN}; }}"
-        )
+        root.addWidget(body, stretch=1)
 
-    def create_column_box(self, title, splitter):
+        # ---- Subtle Footer Status Strip ----
+        status_bar = QFrame()
+        status_bar.setObjectName("statusBar")
+        status_bar.setFixedHeight(28)
+        status_bar.setStyleSheet(f"""
+            QFrame#statusBar {{
+                background-color: {CP_SURFACE};
+                border-top: 1px solid {CP_BORDER};
+            }}
+        """)
+        sb_layout = QHBoxLayout(status_bar)
+        sb_layout.setContentsMargins(20, 0, 20, 0)
+        sb_layout.setSpacing(12)
+        self.footer_hint = QLabel("F5 Refresh  ·  Ctrl+F Search  ·  Ctrl+N New")
+        self.footer_hint.setFont(QFont(FONT_MONO, 8))
+        self.footer_hint.setStyleSheet(f"color: {CP_MUTED};")
+        sb_layout.addWidget(self.footer_hint)
+        sb_layout.addStretch()
+        self.status_label = QLabel("READY")
+        self.status_label.setFont(QFont(FONT_MONO, 8, QFont.Weight.Bold))
+        self.status_label.setStyleSheet(f"color: {CP_CYAN};")
+        sb_layout.addWidget(self.status_label)
+        root.addWidget(status_bar)
+
+    def create_column_box(self, title: str, splitter: QSplitter):
         wrapper = QWidget()
+        wrapper.setStyleSheet("background: transparent;")
         layout = QVBoxLayout(wrapper)
         layout.setContentsMargins(0, 0, 0, 0)
-        header = QLabel(f"// {title}")
-        header.setFont(QFont("Consolas", 11, QFont.Weight.Bold))
-        header.setStyleSheet(f"color: {CP_SUBTEXT}; padding-bottom: 5px; border-bottom: 2px solid {CP_DIM};")
+        layout.setSpacing(8)
+
+        header = QFrame()
+        header.setObjectName("colHeader")
+        header.setStyleSheet(f"""
+            QFrame#colHeader {{
+                background-color: transparent;
+                border-bottom: 1px solid {CP_BORDER};
+                padding-bottom: 6px;
+            }}
+        """)
+        hlayout = QHBoxLayout(header)
+        hlayout.setContentsMargins(2, 0, 4, 4)
+        title_lbl = QLabel(title)
+        title_lbl.setFont(QFont(FONT_MONO, 9, QFont.Weight.Bold))
+        title_lbl.setStyleSheet(f"color: {CP_TEXT_DIM}; letter-spacing: 0.8px;")
+        count_lbl = QLabel("0 / 0")
+        count_lbl.setFont(QFont(FONT_MONO, 8, QFont.Weight.Bold))
+        count_lbl.setStyleSheet(
+            f"color: {CP_MUTED}; background-color: {CP_SURFACE}; "
+            f"border: 1px solid {CP_BORDER}; border-radius: 10px; padding: 1px 8px;"
+        )
+        hlayout.addWidget(title_lbl)
+        hlayout.addStretch()
+        hlayout.addWidget(count_lbl)
         layout.addWidget(header)
+
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
-        scroll.setFrameShape(QFrame.Shape.NoFrame)
-        scroll.setStyleSheet(
-            f"QScrollArea {{ background-color: transparent; }} "
-            f"QScrollBar:vertical {{ background: {CP_BG}; width: 8px; }} "
-            f"QScrollBar::handle:vertical {{ background: {CP_DIM}; }}"
-        )
+        scroll.setStyleSheet(SCROLL_STYLE)
         container = QWidget()
+        container.setStyleSheet("background: transparent;")
         vbox = QVBoxLayout(container)
+        vbox.setContentsMargins(0, 2, 6, 8)
         vbox.setAlignment(Qt.AlignmentFlag.AlignTop)
-        vbox.setSpacing(8)
+        vbox.setSpacing(6)
         scroll.setWidget(container)
-        layout.addWidget(scroll)
+        layout.addWidget(scroll, stretch=1)
         splitter.addWidget(wrapper)
-        return vbox
+        return vbox, count_lbl
+
+    # ------------------------------------------------------------------
+    # Filter & KPI updates
+    # ------------------------------------------------------------------
+
+    def set_filter(self, filter_key: str):
+        self.active_filter = filter_key
+        self._refresh_filter_pills()
+        self.filter_items(self.search_input.text())
+
+    def _refresh_filter_pills(self):
+        for key, btn in self.filter_buttons.items():
+            if key == self.active_filter:
+                accent = CP_RED if key == "admin" else (CP_ORANGE if key == "warnings" else CP_CYAN)
+                qcol = QColor(accent)
+                btn.setStyleSheet(f"""
+                    QPushButton {{
+                        background-color: rgba({qcol.red()}, {qcol.green()}, {qcol.blue()}, 0.14);
+                        color: {accent};
+                        border: 1px solid rgba({qcol.red()}, {qcol.green()}, {qcol.blue()}, 0.5);
+                        border-radius: 13px;
+                        padding: 0px 12px;
+                    }}
+                """)
+            else:
+                btn.setStyleSheet(f"""
+                    QPushButton {{
+                        background-color: transparent;
+                        color: {CP_TEXT_DIM};
+                        border: 1px solid transparent;
+                        border-radius: 13px;
+                        padding: 0px 12px;
+                    }}
+                    QPushButton:hover {{
+                        background-color: {CP_SURFACE_ALT};
+                        color: {CP_TEXT};
+                    }}
+                """)
+
+    def _item_has_warning(self, item: dict) -> bool:
+        if check_item_missing_reason(item):
+            return True
+        if item.get("script_enabled"):
+            ext = self.external_sources_map.get(item["name"].lower(), [])
+            if any("BLOCKED" not in s["label"] for s in ext):
+                return True
+        return False
+
+    def update_stats(self):
+        total = len(self.items)
+        active = sum(1 for i in self.items if i.get("script_enabled"))
+        admin = sum(1 for i in self.items if i.get("script_enabled") and i.get("run_as_admin"))
+        alerts = sum(1 for i in self.items if self._item_has_warning(i))
+
+        self.stat_total.set_value(total)
+        self.stat_active.set_value(active, active_style=active > 0)
+        self.stat_admin.set_value(admin, active_style=admin > 0)
+        self.stat_alerts.set_value(alerts, active_style=alerts > 0)
+
+        cmds = [i for i in self.items if i.get("type") == "Command"]
+        apps = [i for i in self.items if i.get("type") != "Command"]
+        cmd_on = sum(1 for i in cmds if i.get("script_enabled"))
+        app_on = sum(1 for i in apps if i.get("script_enabled"))
+        self.cmd_count_lbl.setText(f"{cmd_on} active / {len(cmds)}")
+        self.app_count_lbl.setText(f"{app_on} active / {len(apps)}")
 
     # ------------------------------------------------------------------
     # Data persistence (atomic write + backup + safe error handling)
@@ -2172,7 +2948,7 @@ class MainWindow(QMainWindow):
             self.items = []
             QMessageBox.critical(
                 None,
-                "LOAD FAILED",
+                "Load Failed",
                 f"Could not read {JSON_FILE}:\n{exc}\n\nSaving is blocked to prevent overwriting your file.",
             )
 
@@ -2188,7 +2964,7 @@ class MainWindow(QMainWindow):
             return True
         except Exception as exc:
             self.update_status(f"SAVE FAILED: {exc}", is_error=True)
-            QMessageBox.critical(self, "SAVE FAILED", f"Could not save startup_items.json:\n{exc}")
+            QMessageBox.critical(self, "Save Failed", f"Could not save startup_items.json:\n{exc}")
             return False
 
     # ------------------------------------------------------------------
@@ -2202,7 +2978,7 @@ class MainWindow(QMainWindow):
             approved = entry.get("_approved_enabled", True)
             hive = entry.get("registry_hive", "HKCU")
             kpath = entry.get("registry_key_path", "")
-            label = f"REG:{hive}" if approved else f"REG:BLOCKED"
+            label = f"REG:{hive}" if approved else "REG:BLOCKED"
             tooltip = f"Also present in {hive}\\{kpath}" + (
                 " (disabled in Task Manager)" if not approved else " (may double-launch!)"
             )
@@ -2266,14 +3042,14 @@ class MainWindow(QMainWindow):
         has_admin = admin_state in ("READY", "RUNNING")
         needs_admin = any(i.get("script_enabled") and i.get("run_as_admin") for i in self.items)
         if has_user and (has_admin or not needs_admin):
-            self.tasks_setup_btn.setText(" BOOT TASKS [OK]")
-            self.tasks_setup_btn.color = CP_GREEN
+            self.tasks_setup_btn.setText("● Boot Tasks Ready")
+            self.tasks_setup_btn.variant = "green"
         elif has_user and needs_admin and not has_admin:
-            self.tasks_setup_btn.setText(" BOOT TASKS [NEED ADMIN]")
-            self.tasks_setup_btn.color = CP_ORANGE
+            self.tasks_setup_btn.setText("● Admin Task Needed")
+            self.tasks_setup_btn.variant = "cyan"
         else:
-            self.tasks_setup_btn.setText(" BOOT TASKS [UNSET]")
-            self.tasks_setup_btn.color = CP_RED
+            self.tasks_setup_btn.setText("● Setup Boot Tasks")
+            self.tasks_setup_btn.variant = "danger"
         self.tasks_setup_btn.update_style()
 
     # ------------------------------------------------------------------
@@ -2288,7 +3064,7 @@ class MainWindow(QMainWindow):
     def toggle_sort_order(self):
         self.sort_order = "DESC" if self.sort_order == "ASC" else "ASC"
         self.settings.setValue("sort_order", self.sort_order)
-        self.order_btn.setText(self.sort_order)
+        self.order_btn.setText("↑ ASC" if self.sort_order == "ASC" else "↓ DESC")
         self.populate_lists()
 
     def populate_lists(self):
@@ -2332,22 +3108,44 @@ class MainWindow(QMainWindow):
             target_col = self.cmd_container if item.get("type") == "Command" else self.app_container
             target_col.addWidget(widget)
 
+        self.update_stats()
         self.filter_items(self.search_input.text())
 
     def filter_items(self, text: str):
         needle = text.strip().lower()
+        shown = 0
+        total = len(self.widgets_map)
         for widget in self.widgets_map.values():
-            if not needle:
-                widget.setVisible(True)
-                continue
             item = widget.item
-            haystack = " ".join([
-                item.get("name", ""),
-                get_item_path(item),
-                item.get("Command", ""),
-                item.get("working_dir", ""),
-            ]).lower()
-            widget.setVisible(needle in haystack)
+            if self.active_filter == "active" and not widget.is_active:
+                widget.setVisible(False)
+                continue
+            if self.active_filter == "inactive" and widget.is_active:
+                widget.setVisible(False)
+                continue
+            if self.active_filter == "admin" and not item.get("run_as_admin"):
+                widget.setVisible(False)
+                continue
+            if self.active_filter == "warnings" and not self._item_has_warning(item):
+                widget.setVisible(False)
+                continue
+
+            if not needle:
+                match = True
+            else:
+                haystack = " ".join([
+                    item.get("name", ""),
+                    get_item_path(item),
+                    item.get("Command", ""),
+                    item.get("working_dir", ""),
+                ]).lower()
+                match = needle in haystack
+
+            widget.setVisible(match)
+            if match:
+                shown += 1
+
+        self.visible_count_lbl.setText(f"Showing {shown} of {total}" if (needle or self.active_filter != "all") else f"{total} entries")
 
     # ------------------------------------------------------------------
     # PowerShell generation (myStartup.ps1 + myStartup_admin.ps1)
@@ -2367,13 +3165,11 @@ class MainWindow(QMainWindow):
             write_text_atomic(admin_path, admin_content, encoding="utf-8-sig")
             self.update_bootstrap_button_status()
             if notify:
-                self.update_status(
-                    f"GENERATED PS1 ({len(user_items)} user, {len(admin_items)} admin)"
-                )
+                self.update_status(f"GENERATED PS1 ({len(user_items)} user, {len(admin_items)} admin)")
             return True
         except Exception as exc:
             self.update_status(f"PS1 FAILED: {exc}", is_error=True)
-            QMessageBox.warning(self, "PS1 GENERATION FAILED", str(exc))
+            QMessageBox.warning(self, "PS1 Generation Failed", str(exc))
             return False
 
     # ------------------------------------------------------------------
@@ -2389,6 +3185,8 @@ class MainWindow(QMainWindow):
         widget = self.widgets_map.get(item["id"])
         if widget:
             widget.set_active(item["script_enabled"])
+        self.update_stats()
+        self.filter_items(self.search_input.text())
         mode_tag = "ADMIN PS1" if item.get("run_as_admin") else "USER PS1"
         state_tag = "ENABLED" if item["script_enabled"] else "DISABLED"
         self.update_status(f"{state_tag} IN {mode_tag}: {item['name']}")
@@ -2434,18 +3232,18 @@ class MainWindow(QMainWindow):
 
     def handle_delete(self, item: dict):
         ext_sources = self.external_sources_map.get(item["name"].lower(), [])
-        prompt = f"PURGE '{item['name']}' from Startup Manager and regenerate PS1 scripts?"
+        prompt = f"Delete '{item['name']}' from Startup Manager and regenerate PS1 scripts?"
         if ext_sources:
             labels = ", ".join(s["label"] for s in ext_sources)
             prompt += f"\n\nNote: external source(s) also exist ({labels}) and will NOT be touched unless disabled separately."
-        if QMessageBox.question(self, "CONFIRM PURGE", prompt) != QMessageBox.StandardButton.Yes:
+        if QMessageBox.question(self, "Confirm Delete", prompt) != QMessageBox.StandardButton.Yes:
             return
         self.items = [i for i in self.items if i["id"] != item["id"]]
         cleanup_legacy_wrappers(item["name"])
         self.save_items()
         self.generate_ps1()
         self.populate_lists()
-        self.update_status(f"PURGED: {item['name']}")
+        self.update_status(f"DELETED: {item['name']}")
 
     def handle_disable_external(self, item: dict):
         sources = [s for s in self.external_sources_map.get(item["name"].lower(), []) if s.get("removable")]
@@ -2454,7 +3252,7 @@ class MainWindow(QMainWindow):
         desc = "\n".join(f"• {s['label']}: {s.get('tooltip', '')}" for s in sources)
         if QMessageBox.question(
             self,
-            "DISABLE EXTERNAL SOURCES",
+            "Disable External Sources",
             f"Remove/disable these external startup entries for '{item['name']}'?\n\n{desc}",
         ) != QMessageBox.StandardButton.Yes:
             return
@@ -2463,7 +3261,7 @@ class MainWindow(QMainWindow):
         self._kick_task_cache_refresh()
         self.populate_lists()
         if errors:
-            QMessageBox.warning(self, "PARTIAL FAILURE", "\n".join(errors))
+            QMessageBox.warning(self, "Partial Failure", "\n".join(errors))
         else:
             self.update_status(f"DISABLED EXTERNAL SOURCES FOR {item['name']}")
 
@@ -2567,7 +3365,7 @@ class MainWindow(QMainWindow):
         if errors:
             QMessageBox.warning(
                 self,
-                "IMPORTED WITH WARNINGS",
+                "Imported with Warnings",
                 "Imported items, but some original sources could not be disabled:\n\n" + "\n".join(errors),
             )
         else:
@@ -2583,8 +3381,8 @@ class MainWindow(QMainWindow):
         dlg = ScanResultsDialog(
             found,
             self,
-            title="SYSTEM // IMPORT_STARTUP_FOLDERS",
-            confirm_text="IMPORT SELECTED",
+            title="Import from Startup Folders",
+            confirm_text="Import Selected",
             source_kind="folder",
         )
         if dlg.exec():
@@ -2600,8 +3398,8 @@ class MainWindow(QMainWindow):
         dlg = ScanResultsDialog(
             found,
             self,
-            title="SYSTEM // IMPORT_REGISTRY_RUN",
-            confirm_text="IMPORT SELECTED",
+            title="Import from Registry Run / RunOnce",
+            confirm_text="Import Selected",
             source_kind="registry",
         )
         if dlg.exec():
@@ -2629,8 +3427,8 @@ class MainWindow(QMainWindow):
         dlg = ScanResultsDialog(
             found,
             self,
-            title="SYSTEM // IMPORT_LOGON_TASKS",
-            confirm_text="IMPORT SELECTED",
+            title="Import from Logon / Boot Tasks",
+            confirm_text="Import Selected",
             source_kind="task",
         )
         if dlg.exec():
@@ -2655,7 +3453,7 @@ class MainWindow(QMainWindow):
             preview += f"\n... and {len(matches) - 15} more"
         if QMessageBox.question(
             self,
-            "PRUNE STARTUP SHORTCUTS",
+            "Prune Startup Shortcuts",
             f"Move {len(matches)} matching shortcut(s) to {DISABLED_BACKUP_DIR}?\n\n{preview}",
         ) != QMessageBox.StandardButton.Yes:
             return
@@ -2669,7 +3467,7 @@ class MainWindow(QMainWindow):
         self.refresh_external_sources_sync()
         self.populate_lists()
         if errors:
-            QMessageBox.warning(self, "PRUNE WARNINGS", "\n".join(errors))
+            QMessageBox.warning(self, "Prune Warnings", "\n".join(errors))
         self.update_status(f"BACKED UP & PRUNED {moved} SHORTCUT(S)")
 
     # ------------------------------------------------------------------
@@ -2692,18 +3490,23 @@ class MainWindow(QMainWindow):
         LogViewerDialog(get_log_path(self.ps1_file_path), self).exec()
 
     def select_ps1_path(self):
-        chosen, _ = QFileDialog.getSaveFileName(self, "SELECT USER PS1 PATH", self.ps1_file_path, "PS1 (*.ps1)")
+        chosen, _ = QFileDialog.getSaveFileName(self, "Select User PS1 Path", self.ps1_file_path, "PS1 (*.ps1)")
         if chosen:
             self.ps1_file_path = os.path.normpath(chosen)
+            self.subtitle_lbl.setText(self.ps1_file_path)
             self.settings.setValue("ps1_file_path", self.ps1_file_path)
             self.generate_ps1(notify=True)
 
     def open_gemini_settings(self):
         GeminiSettingsDialog(self.settings, self).exec()
 
+    def _reset_status_label(self):
+        self.status_label.setText("READY")
+        self.status_label.setStyleSheet(f"color: {CP_CYAN};")
+
     def update_status(self, text: str, is_error: bool = False):
         self.status_label.setText(text)
-        self.status_label.setStyleSheet(f"color: {CP_RED if is_error else CP_CYAN};")
+        self.status_label.setStyleSheet(f"color: {CP_RED if is_error else CP_GREEN};")
         self._status_timer.stop()
         if not is_error:
             self._status_timer.start(4000)
@@ -2712,17 +3515,18 @@ class MainWindow(QMainWindow):
 def make_app_icon():
     svg = (
         b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">'
-        b'<rect width="64" height="64" rx="10" fill="#050505"/>'
-        b'<path d="M32 6 C22 6 14 18 14 30 L14 38 L20 44 L20 52 L26 52 L26 46 L38 46 L38 52 L44 52 L44 44 L50 38 L50 30 C50 18 42 6 32 6Z" fill="#FCEE0A"/>'
-        b'<circle cx="32" cy="26" r="6" fill="#050505"/>'
-        b'<path d="M20 44 L16 54 L26 50Z" fill="#FF003C"/>'
-        b'<path d="M44 44 L48 54 L38 50Z" fill="#FF003C"/>'
-        b'<circle cx="32" cy="26" r="3" fill="#00F0FF"/></svg>'
+        b'<rect width="64" height="64" rx="14" fill="#0E1219"/>'
+        b'<path d="M32 8 C22 8 15 19 15 30 L15 38 L21 44 L21 51 L26 51 L26 45 L38 45 L38 51 L43 51 L43 44 L49 38 L49 30 C49 19 42 8 32 8Z" fill="#F5E619"/>'
+        b'<circle cx="32" cy="26" r="6" fill="#0E1219"/>'
+        b'<path d="M21 44 L17 53 L26 49Z" fill="#FF3B6B"/>'
+        b'<path d="M43 44 L47 53 L38 49Z" fill="#FF3B6B"/>'
+        b'<circle cx="32" cy="26" r="3" fill="#00E5FF"/></svg>'
     )
     renderer = QSvgRenderer(QByteArray(svg))
     pix = QPixmap(64, 64)
     pix.fill(Qt.GlobalColor.transparent)
     painter = QPainter(pix)
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing)
     renderer.render(painter)
     painter.end()
     return QIcon(pix)
