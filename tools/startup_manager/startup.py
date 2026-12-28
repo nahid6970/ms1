@@ -158,11 +158,19 @@ INTERPRETER_NAMES = {
 }
 
 SCRIPT_EXT_RE = re.compile(
-    r'^"?([A-Za-z]:\\[^"]*?\.(?:py|pyw|ahk|ps1|bat|cmd|vbs|exe))"?(?:\s|$)',
+    r'^"?((?:[A-Za-z]:[\\/]|%[^%]+%[\\/])[^"]*?\.(?:py|pyw|ahk|ps1|bat|cmd|vbs|exe))"?(?:\s|$)',
     flags=re.IGNORECASE,
 )
 UNQUOTED_SCRIPT_ARG_RE = re.compile(
-    r"^([A-Za-z]:\\.+?\.(?:py|pyw|ahk|ps1|bat|cmd|vbs))(\s+.*)?$",
+    r"^((?:[A-Za-z]:[\\/]|%[^%]+%[\\/]).+?\.(?:py|pyw|ahk|ps1|bat|cmd|vbs))(\s+.*)?$",
+    flags=re.IGNORECASE,
+)
+CUSTOM_PS1_TARGET_RE = re.compile(
+    r"""-(?:FilePath|File)\s+(?:'([^']+)'|"([^"]+)"|([^\s]+))""",
+    flags=re.IGNORECASE,
+)
+CUSTOM_PS1_WORKDIR_RE = re.compile(
+    r"""-WorkingDirectory\s+(?:'([^']+)'|"([^"]+)"|([^\s]+))""",
     flags=re.IGNORECASE,
 )
 URI_SCHEME_RE = re.compile(r"^[a-zA-Z][a-zA-Z0-9+.-]*:$")
@@ -516,7 +524,11 @@ def format_arg_string(args: str) -> str:
         script_part = match.group(1)
         rest = match.group(2) or ""
         return f'"{script_part}"{rest}'
-    if re.match(r"^[A-Za-z]:\\", text) and " " in text and os.path.exists(os.path.expandvars(text)):
+    if (
+        re.match(r"^(?:[A-Za-z]:[\\/]|%[^%]+%[\\/])", text)
+        and " " in text
+        and os.path.exists(os.path.expandvars(os.path.expanduser(text)))
+    ):
         return f'"{text}"'
     return text
 
@@ -559,6 +571,25 @@ def resolve_path_exists(path: str, which_cache: dict[str, bool] | None = None) -
 
 
 def check_item_missing_reason(item: dict, which_cache: dict[str, bool] | None = None) -> str:
+    if item.get("custom_ps1_enabled"):
+        custom_cmd = str(item.get("ps1_command", "") or "").strip()
+        if not custom_cmd:
+            return "Custom PS1 override is enabled but empty"
+        target_match = CUSTOM_PS1_TARGET_RE.search(custom_cmd)
+        if target_match:
+            raw_target = target_match.group(1) or target_match.group(2) or target_match.group(3) or ""
+            target = raw_target.replace("''", "'").strip()
+            # Skip dynamic PowerShell variables like $env:... or $PSScriptRoot
+            if target and "$" not in target and not resolve_path_exists(target, which_cache=which_cache):
+                return f"Custom PS1 target not found: {target}"
+        wd_match = CUSTOM_PS1_WORKDIR_RE.search(custom_cmd)
+        if wd_match:
+            raw_wd = wd_match.group(1) or wd_match.group(2) or wd_match.group(3) or ""
+            wd = raw_wd.replace("''", "'").strip()
+            if wd and "$" not in wd and not os.path.isdir(os.path.expandvars(os.path.expanduser(wd))):
+                return f"Custom PS1 working directory not found: {wd}"
+        return ""
+
     path = get_item_path(item)
     if not path:
         return "Empty executable path"
@@ -566,10 +597,12 @@ def check_item_missing_reason(item: dict, which_cache: dict[str, bool] | None = 
         return f"Path not found: {path}"
     if is_interpreter_path(path):
         script_path = extract_script_path_from_args(item.get("Command", ""))
-        if script_path and not os.path.exists(os.path.expandvars(script_path)):
-            return f"Script not found: {script_path}"
+        if script_path:
+            expanded_script = os.path.normpath(os.path.expandvars(os.path.expanduser(script_path)))
+            if not os.path.exists(expanded_script):
+                return f"Script not found: {script_path}"
     working_dir = str(item.get("working_dir", "") or "").strip()
-    if working_dir and not os.path.isdir(os.path.expandvars(working_dir)):
+    if working_dir and not os.path.isdir(os.path.expandvars(os.path.expanduser(working_dir))):
         return f"Working directory not found: {working_dir}"
     return ""
 
@@ -713,6 +746,13 @@ function Start-Item {{
         Write-StartupLog "FAIL: $Name - $($_.Exception.Message)"
     }}
 }}
+
+try {{
+    if ((Test-Path -LiteralPath $LogFile) -and (Get-Item -LiteralPath $LogFile -ErrorAction Stop).Length -gt 1MB) {{
+        $tail = Get-Content -LiteralPath $LogFile -Tail 500 -Encoding UTF8
+        Set-Content -LiteralPath $LogFile -Value $tail -Encoding UTF8
+    }}
+}} catch {{}}
 
 Write-StartupLog "=== STARTUP RUN ({label}) ==="
 """
@@ -1312,6 +1352,7 @@ class ElidedLabel(QLabel):
         self._full_text = text
         self._elide_mode = elide_mode
         self._snug = snug
+        self._text_color: QColor | None = None
         self._cached_width = -1
         self._cached_elided = text
         if snug:
@@ -1319,6 +1360,10 @@ class ElidedLabel(QLabel):
         else:
             self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         self.setToolTip(text)
+
+    def set_color(self, color: str):
+        self._text_color = QColor(color)
+        self.update()
 
     def sizeHint(self) -> QSize:
         metrics = QFontMetrics(self.font())
@@ -1342,8 +1387,20 @@ class ElidedLabel(QLabel):
             self._cached_elided = metrics.elidedText(self._full_text, self._elide_mode, width)
             self._cached_width = width
         painter = QPainter(self)
-        painter.setPen(self.palette().color(self.foregroundRole()))
-        painter.drawText(self.rect(), int(self.alignment() | Qt.AlignmentFlag.AlignVCenter), self._cached_elided)
+        flags = int(self.alignment() | Qt.AlignmentFlag.AlignVCenter)
+        if self._text_color is not None and self._text_color.isValid():
+            painter.setPen(self._text_color)
+            painter.drawText(self.rect(), flags, self._cached_elided)
+        else:
+            self.style().drawItemText(
+                painter,
+                self.rect(),
+                flags,
+                self.palette(),
+                self.isEnabled(),
+                self._cached_elided,
+                self.foregroundRole(),
+            )
         painter.end()
 
 
@@ -1523,11 +1580,20 @@ class TaskScanWorker(QThread):
             entries = []
             for t in tasks_data:
                 name = str(t.get("Name") or "").strip()
-                action = str(t.get("Action") or "").strip()
-                if not name or not action:
+                raw_action = str(t.get("Action") or "").strip()
+                if not name or not raw_action:
                     continue
-                args = str(t.get("Arguments") or "")
-                working_dir = str(t.get("WorkingDirectory") or "").strip()
+                args = str(t.get("Arguments") or "").strip()
+                if raw_action.startswith('"') and raw_action.endswith('"') and raw_action.count('"') == 2:
+                    action = raw_action[1:-1].strip()
+                elif not args and ('"' in raw_action or not resolve_path_exists(raw_action)):
+                    action, parsed_args = parse_windows_command_line(raw_action)
+                    args = parsed_args
+                else:
+                    action = raw_action.strip('"').strip()
+                if not action:
+                    continue
+                working_dir = str(t.get("WorkingDirectory") or "").strip().strip('"')
                 is_app = action.lower().endswith(".exe") and not is_interpreter_path(action)
                 entries.append({
                     "name": name,
@@ -1798,10 +1864,21 @@ class LogViewerDialog(QDialog):
         self.load_log()
 
     def load_log(self):
+        max_bytes = 256 * 1024
         if os.path.isfile(self.log_path):
             try:
-                with open(self.log_path, "r", encoding="utf-8", errors="replace") as f:
-                    content = f.read()
+                size = os.path.getsize(self.log_path)
+                truncated = size > max_bytes
+                with open(self.log_path, "rb") as f:
+                    if truncated:
+                        f.seek(size - max_bytes)
+                    raw = f.read()
+                content = raw.decode("utf-8", errors="replace")
+                if truncated:
+                    newline_pos = content.find("\n")
+                    if newline_pos != -1:
+                        content = content[newline_pos + 1:]
+                    content = f"(showing last 256 KB of startup.log)\n\n{content}"
                 self.text.setPlainText(content or "(startup.log is empty)")
                 sb = self.text.verticalScrollBar()
                 sb.setValue(sb.maximum())
@@ -1824,10 +1901,12 @@ class BootstrapTasksDialog(QDialog):
     def __init__(self, main_window: MainWindow):
         super().__init__(main_window)
         self.main_window = main_window
+        self._status_worker: BootstrapStatusWorker | None = None
         self.setWindowTitle("Logon Bootstrap Tasks")
         self.resize(740, 460)
         self.setStyleSheet(DIALOG_STYLE)
         self.setup_ui()
+        self._apply_states(self.main_window._user_task_state, self.main_window._admin_task_state)
         self.refresh_status()
 
     def setup_ui(self):
@@ -1911,7 +1990,7 @@ class BootstrapTasksDialog(QDialog):
 
         path_lbl = ElidedLabel(script_path)
         path_lbl.setFont(QFont(FONT_MONO, 9))
-        path_lbl.setStyleSheet(f"color: {CP_MUTED};")
+        path_lbl.set_color(CP_MUTED)
         vbox.addWidget(path_lbl)
 
         btns = QHBoxLayout()
@@ -1930,16 +2009,48 @@ class BootstrapTasksDialog(QDialog):
         vbox.addLayout(btns)
         return {"frame": frame, "status": status_lbl, "path": path_lbl}
 
+    def _apply_states(self, user_state: str, admin_state: str):
+        for box, state in ((self.user_box, user_state), (self.admin_box, admin_state)):
+            if state == "UNKNOWN":
+                box["status"].setText("○ CHECKING...")
+                box["status"].setStyleSheet(f"color: {CP_MUTED};")
+            else:
+                color = CP_GREEN if state in ("READY", "RUNNING") else (CP_ORANGE if state == "DISABLED" else CP_RED)
+                box["status"].setText(f"● {state}")
+                box["status"].setStyleSheet(f"color: {color};")
+
+    def _on_status_ready(self, user_state: str, admin_state: str):
+        self._apply_states(user_state, admin_state)
+        self.main_window._on_bootstrap_status_ready(user_state, admin_state)
+
+    def _detach_worker(self):
+        if self._status_worker and self._status_worker.isRunning():
+            try:
+                self._status_worker.completed.disconnect(self._on_status_ready)
+            except TypeError:
+                pass
+            self._status_worker.setParent(self.main_window)
+
     def refresh_status(self):
-        for box, task_name in (
-            (self.user_box, USER_TASK_NAME),
-            (self.admin_box, ADMIN_TASK_NAME),
-        ):
-            state = query_scheduled_task_state(task_name)
-            color = CP_GREEN if state in ("READY", "RUNNING") else (CP_ORANGE if state == "DISABLED" else CP_RED)
-            box["status"].setText(f"● {state}")
-            box["status"].setStyleSheet(f"color: {color};")
-        self.main_window.update_bootstrap_button_status()
+        if self._status_worker and self._status_worker.isRunning():
+            return
+        worker = BootstrapStatusWorker(self)
+        self._status_worker = worker
+        worker.completed.connect(self._on_status_ready)
+        worker.finished.connect(worker.deleteLater)
+        worker.start()
+
+    def reject(self):
+        self._detach_worker()
+        super().reject()
+
+    def accept(self):
+        self._detach_worker()
+        super().accept()
+
+    def closeEvent(self, event):
+        self._detach_worker()
+        super().closeEvent(event)
 
     def regenerate_scripts(self):
         if self.main_window.generate_ps1():
@@ -2057,7 +2168,7 @@ class StartupItemWidget(QFrame):
             snug=True,
         )
         name_label.setFont(QFont(FONT_UI, 10, QFont.Weight.DemiBold))
-        name_label.setStyleSheet(f"color: {CP_TEXT if self.is_active else '#B5C1D2'};")
+        name_label.set_color(CP_TEXT if self.is_active else "#9BA8BC")
         title_row.addWidget(name_label)
         self.name_label = name_label
 
@@ -2084,7 +2195,7 @@ class StartupItemWidget(QFrame):
         full_detail = f"{raw_path} {cmd}".strip()
         path_label = ElidedLabel(full_detail)
         path_label.setFont(QFont(FONT_MONO, 8))
-        path_label.setStyleSheet(f"color: {CP_MUTED};")
+        path_label.set_color(CP_MUTED)
         info_layout.addWidget(path_label)
         layout.addLayout(info_layout, stretch=1)
 
@@ -2155,7 +2266,7 @@ class StartupItemWidget(QFrame):
             }}
         """)
         self.toggle_switch.set_state(self.is_active, bool(self.item.get("run_as_admin")))
-        self.name_label.setStyleSheet(f"color: {CP_TEXT if self.is_active else '#9BA8BC'};")
+        self.name_label.set_color(CP_TEXT if self.is_active else "#9BA8BC")
 
     def set_active(self, active: bool):
         self.is_active = active
@@ -2404,15 +2515,23 @@ class ItemDialog(QDialog):
         review = GeminiReviewDialog(current, result, self)
         if review.exec() == QDialog.DialogCode.Accepted:
             suggested = review.suggested
+            old_ps1 = current.get("ps1_command", "").strip()
+            new_ps1 = suggested.get("ps1_command", "").strip()
             self.name_input.setText(suggested["name"])
             self.type_combo.setCurrentText(suggested["type"])
             self.path_input.setText(suggested["path"])
             self.args_input.setText(suggested["arguments"])
             if "working_dir" in suggested:
                 self.workdir_input.setText(suggested["working_dir"])
-            self.ps1_input.setText(suggested["ps1_command"])
+            self.ps1_input.setText(new_ps1)
             self._apply_exec_type(suggested["exec_type"])
-            self.gemini_status.setText("Suggested fields applied. Review before saving.")
+            if new_ps1 and new_ps1 != old_ps1 and not self.custom_ps1_check.isChecked():
+                self.custom_ps1_check.setChecked(True)
+                self.gemini_status.setText(
+                    "Suggested fields applied (enabled custom PS1 override because ps1_command changed). Review before saving."
+                )
+            else:
+                self.gemini_status.setText("Suggested fields applied. Review before saving.")
         else:
             self.gemini_status.setText("Current command kept unchanged.")
 
@@ -2690,7 +2809,7 @@ class MainWindow(QMainWindow):
 
         self.subtitle_lbl = ElidedLabel(self.ps1_file_path)
         self.subtitle_lbl.setFont(QFont(FONT_MONO, 8))
-        self.subtitle_lbl.setStyleSheet(f"color: {CP_MUTED};")
+        self.subtitle_lbl.set_color(CP_MUTED)
         brand_col.addWidget(self.subtitle_lbl)
         header_layout.addLayout(brand_col, stretch=1)
 
