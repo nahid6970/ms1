@@ -153,15 +153,13 @@ AI:
 - **Appropriate emojis** - Use emojis to categorize the type of change
 - **Complete workflow** - Always add, commit, and push in sequence
 
-## ⚡ Critical Implementation Rule: "The Rule of 6"
-When adding new **Markdown Syntax** or **Cell Formatting**, you **MUST** update these 6 locations:
+## ⚡ Shared Markdown Parser (Single Source of Truth)
+Markdown parsing, detection, and stripping now live in **`static/markdown_parser.js`**, which is loaded directly by `templates/index.html` and embedded directly into standalone exports by `export_static.py`. Both `parseMarkdownInline()` and `oldParseMarkdownBody()` share `applyInlineMarkdownFormatting()`.
 
-1.  **Parsing Logic (`static/script.js`):** Add regex to `parseMarkdownInline()` and `oldParseMarkdownBody()`.
-2.  **Detection (`static/script.js`):** Update `checkHasMarkdown(value)`.
-3.  **Stripping (`static/script.js`):** Update `stripMarkdown(text)` to remove syntax for search/sort.
-4.  **Static Detection (`export_static.py`):** Update `hasMarkdown` in the rendering logic.
-5.  **Static Parsing (`export_static.py`):** Add Python-escaped regex to both `parseMarkdown` functions.
-6.  **User Guide (`templates/index.html`):** Add examples to the "Markdown Formatting Guide" modal.
+When adding new **Markdown Syntax** or **Cell Formatting**:
+
+1.  **Shared Parser (`static/markdown_parser.js`):** Add the regex to `applyInlineMarkdownFormatting()`, update `checkHasMarkdown(value)`, and update `stripMarkdown(text)`.
+2.  **User Guide (`templates/index.html`):** Add examples to the "Markdown Formatting Guide" modal (and `static/style.css` / `export_static.py` CSS if new classes are needed).
 
 ### Core Architectural Concepts
 

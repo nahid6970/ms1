@@ -5,6 +5,7 @@ This folder contains feature documentation, test cases, and specifications for t
 ## File Organization
 
 ### Feature Documentation
+- **MARKDOWN_PARSER.md** - Shared Markdown parser architecture and how to add syntax consistently across the app and static exports
 - **SEPARATOR_BACKGROUND_COLOR.md** - Separator background color feature guide with examples
 - **KATEX_MATH.md** - Complete guide to mathematical expressions using KaTeX/LaTeX syntax
 - **CUSTOM_SYNTAX.md** - Redesigned Custom Color Syntax and Color Picker guide
