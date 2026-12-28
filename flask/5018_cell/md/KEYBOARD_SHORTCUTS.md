@@ -84,6 +84,7 @@ When the mouse is over rendered cell text and the cell is not being edited:
 - Hold **Shift** and left-click a revealed syntax marker to open the F3 Quick Formatter for that wrapped text; choosing another format replaces the existing wrapper.
 - Hold **Alt** and left-click a revealed syntax marker to remove that wrapper while keeping its text. A normal click still includes or excludes the wrapper from the selection.
 - Hold **F3** for 400 ms or longer to open the Quick Formatter for the marked span.
+- Formatting a marked span updates the cell and preview while keeping focus in the rendered cell view; it does not move the caret into the hidden cell input.
 - The old **F10** hover-selection shortcut has been replaced by the outside-edit **F3** selection flow.
 
 ---

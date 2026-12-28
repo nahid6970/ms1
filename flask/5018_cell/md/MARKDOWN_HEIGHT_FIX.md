@@ -32,6 +32,10 @@ When markdown preview is disabled (raw mode):
 - Resizes textareas directly based on `scrollHeight`
 - `adjustAllMarkdownCells()` now processes all textareas in raw mode, not just those with `has-markdown` class
 
+### Row Wrap Editing
+
+When row-wrap mode is enabled, multiline and single-line cell inputs pass the live input element to `updateCell()` during typing. For markdown-backed textareas, the input handler also calls `adjustCellHeightForMarkdown()` so the rendered preview can grow with the edited content before the input loses focus. This keeps the row-wrap path aligned with normal table editing and refreshes preview height as the content changes.
+
 ### 3. Updated CSS (style.css ~line 726)
 
 Added to `.markdown-preview`:

@@ -6,6 +6,12 @@ The blue highlight is a separate DOM `Range` over `.markdown-preview`. A direct 
 
 This keeps the overlay focused on the text that F3 will format, including text split across inline formatting spans and Standard Markdown cells with KaTeX math. To check a selection, compare the highlighted text with the F3 source-range indicator; formatting applies to the source range shown by that indicator.
 
+## Applying Formats from Outside Edit Mode
+
+The outside-edit F3 flow stores the hovered or highlighted selection as raw offsets in the cell's input value. Formatter actions update that input and dispatch its normal input event so the cell data and rendered preview refresh. They do not move focus into the hidden cell input or reset its caret; this keeps the interaction anchored to the rendered cell while the formatter closes.
+
+The cell input is resolved as a direct child of its `td`, so nested controls such as a Markdown preview are not mistaken for the editable source. Rendered table cells carry `data-row` and `data-col` attributes, including merged cells, and formatting uses those coordinates to update the correct source cell. Legacy row and column lookup remains as a fallback for cells without those attributes.
+
 ## Indicator and Cell Highlight
 
 - The top F3 source-range indicator (`.f10-active-indicator`) is horizontally centered (`left: 50%; transform: translateX(-50%)`) with `width: max-content` and `max-width: min(calc(100vw - 96px), 85vw)` so short selections stay compact and long selections wrap with generous left/right margins.
@@ -23,6 +29,8 @@ When expanding an outside-edit F3 selection with **Ctrl+Left** or **Ctrl+Right**
 - `shouldSkipPreviewNode()` and `getPreviewVisibleTextFromRoot()` traverse visible preview text consistently while ignoring hidden `.katex-mathml` nodes and `\u200B` characters.
 - `getStandardMarkdownExpectedText()` renders the raw selection slice with `marked.parse()` / `marked.parseInline()` and `applyCustomColorSyntaxesForStandardMarkdown()` for `.standard-markdown-preview` cells.
 - `getHoverFormatterSelection()` maps a clicked rendered word to its raw source occurrence.
+- F3 formatting actions pass the live input to `updateCell()` where needed, preserving the source value and refreshing Markdown previews.
+- Outside-edit formatter actions honor `quickFormatterSelection.noRefocus`; the formatter can close without focusing the underlying input or changing its selection.
 - `getPreviewRangeForRawSelection()` resolves the visible selection range used by the overlay (matching Standard Markdown rendered text directly before falling back to raw-to-visible mapping).
 - `findRenderedTextRangeByOccurrence()` locates the selected visible text across text nodes in the preview.
 - `moveF10Selection()` handles arrow contraction and **Ctrl+Left/Right** expansion, including stopping at hidden Markdown marker boundaries.

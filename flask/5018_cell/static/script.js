@@ -757,7 +757,7 @@ function getF10CurrentInput(anchor = f10FormatterAnchor) {
     if (anchor.rowIndex === undefined || anchor.colIndex === undefined) return null;
     const table = document.getElementById('dataTable');
     const cell = table?.querySelector(`td[data-row="${anchor.rowIndex}"][data-col="${anchor.colIndex}"]`);
-    return cell ? cell.querySelector('input, textarea') : null;
+    return cell ? cell.querySelector(':scope > input, :scope > textarea') : null;
 }
 
 function showF10SelectionHighlight(selection) {
@@ -1800,7 +1800,7 @@ function getHoverFormatterSelection() {
     const cell = element && element.closest ? element.closest('td[data-row][data-col]') : null;
     if (!cell || !cell.closest('#dataTable')) return null;
 
-    const input = cell.querySelector('input, textarea');
+    const input = cell.querySelector(':scope > input, :scope > textarea');
     if (!input || typeof input.value !== 'string') return null;
 
     const preview = cell.querySelector('.markdown-preview');
@@ -5618,12 +5618,17 @@ function applyMarkdownFormatting(rowIndex, colIndex, value, inputElement = null)
     } else {
         const table = document.getElementById('dataTable');
         if (!table) return;
-        const rows = table.querySelectorAll('tbody tr');
-        if (!rows[rowIndex]) return;
-        const cells = rows[rowIndex].querySelectorAll('td:not(.row-number)');
-        if (!cells[colIndex]) return;
-        cell = cells[colIndex];
-        inputElement = cell.querySelector('input, textarea');
+        const cellByData = table.querySelector(`td[data-row="${rowIndex}"][data-col="${colIndex}"]`);
+        if (cellByData) {
+            cell = cellByData;
+        } else {
+            const rows = table.querySelectorAll('tbody tr');
+            if (!rows[rowIndex]) return;
+            const cells = rows[rowIndex].querySelectorAll('td:not(.row-number)');
+            if (!cells[colIndex]) return;
+            cell = cells[colIndex];
+        }
+        inputElement = cell.querySelector(':scope > input, :scope > textarea');
     }
 
     if (!inputElement) return;
@@ -12101,10 +12106,13 @@ function toggleRowWrap() {
             const colIndex = parseInt(td.dataset.col);
 
             if (!isNaN(rowIndex) && !isNaN(colIndex)) {
-                textarea.onchange = (e) => updateCell(rowIndex, colIndex, e.target.value);
+                textarea.onchange = (e) => updateCell(rowIndex, colIndex, e.target.value, e.target);
                 textarea.oninput = (e) => {
                     autoResizeTextarea(e.target);
-                    updateCell(rowIndex, colIndex, e.target.value);
+                    updateCell(rowIndex, colIndex, e.target.value, e.target);
+                    if (e.target.classList.contains('has-markdown')) {
+                        adjustCellHeightForMarkdown(td);
+                    }
                 };
                 textarea.oncontextmenu = (e) => showCellContextMenu(e, rowIndex, colIndex, textarea, td);
 
@@ -12159,7 +12167,11 @@ function toggleRowWrap() {
             const colIndex = parseInt(td.dataset.col);
 
             if (!isNaN(rowIndex) && !isNaN(colIndex)) {
-                input.onchange = (e) => updateCell(rowIndex, colIndex, e.target.value);
+                input.onchange = (e) => updateCell(rowIndex, colIndex, e.target.value, e.target);
+                input.oninput = (e) => {
+                    updateCell(rowIndex, colIndex, e.target.value, e.target);
+                    e.target.dataset.originalValue = e.target.value;
+                };
                 input.oncontextmenu = (e) => showCellContextMenu(e, rowIndex, colIndex, input, td);
 
                 // Mouse events for cell selection
@@ -12944,6 +12956,8 @@ function renderTable(preserveScroll = true) {
                 if (mergeInfo.colspan) td.colSpan = mergeInfo.colspan;
                 if (mergeInfo.rowspan) td.rowSpan = mergeInfo.rowspan;
                 td.classList.add('merged-cell');
+                td.dataset.row = rowIndex;
+                td.dataset.col = colIndex;
 
                 // For merged cells, always use textarea to support multiline
                 const textarea = document.createElement('textarea');
@@ -12962,7 +12976,7 @@ function renderTable(preserveScroll = true) {
                     textarea.style.fontSize = col.fontSize + 'px';
                 }
 
-                textarea.onchange = (e) => updateCell(rowIndex, colIndex, e.target.value);
+                textarea.onchange = (e) => updateCell(rowIndex, colIndex, e.target.value, e.target);
                 textarea.onfocus = () => {
                     lastFocusedCell = { row: rowIndex, col: colIndex };
                 };
@@ -12970,7 +12984,7 @@ function renderTable(preserveScroll = true) {
                 // Also handle input event for real-time updates
                 textarea.oninput = (e) => {
                     const textarea = e.target;
-                    updateCell(rowIndex, colIndex, textarea.value);
+                    updateCell(rowIndex, colIndex, textarea.value, textarea);
                     keepCursorCentered(textarea);
                 };
 
@@ -13065,11 +13079,11 @@ function renderTable(preserveScroll = true) {
                     input.style.fontSize = col.fontSize + 'px';
                 }
 
-                input.onchange = (e) => updateCell(rowIndex, colIndex, e.target.value);
+                input.onchange = (e) => updateCell(rowIndex, colIndex, e.target.value, e.target);
                 input.oninput = (e) => {
                     const textarea = e.target;
                     autoResizeTextarea(textarea);
-                    updateCell(rowIndex, colIndex, textarea.value);
+                    updateCell(rowIndex, colIndex, textarea.value, textarea);
                     keepCursorCentered(textarea);
 
                     // If this cell has markdown, also adjust for preview height
@@ -13100,7 +13114,7 @@ function renderTable(preserveScroll = true) {
                 }
 
                 input.onchange = (e) => {
-                    updateCell(rowIndex, colIndex, e.target.value);
+                    updateCell(rowIndex, colIndex, e.target.value, e.target);
                     // Update the stored original value
                     e.target.dataset.originalValue = e.target.value;
                 };
@@ -14367,9 +14381,11 @@ function applyLinkFormat(event) {
     input.dispatchEvent(changeEvent);
 
     // Set cursor position after the inserted text
-    const newCursorPos = start + selectedUrl.length + linkText.length + 2;
-    input.setSelectionRange(newCursorPos, newCursorPos);
-    input.focus();
+    if (!quickFormatterSelection.noRefocus) {
+        const newCursorPos = start + selectedUrl.length + linkText.length + 2;
+        input.setSelectionRange(newCursorPos, newCursorPos);
+        input.focus();
+    }
 
     closeQuickFormatter();
     showToast('Link applied', 'success');
@@ -14460,9 +14476,11 @@ function applyImageFormat(event) {
     const formattedText = `![${imageAlt}](${selectedUrl})`;
     input.value = input.value.substring(0, start) + formattedText + input.value.substring(end);
     input.dispatchEvent(new Event('input', { bubbles: true }));
-    const newCursorPos = start + formattedText.length;
-    input.setSelectionRange(newCursorPos, newCursorPos);
-    input.focus();
+    if (!quickFormatterSelection.noRefocus) {
+        const newCursorPos = start + formattedText.length;
+        input.setSelectionRange(newCursorPos, newCursorPos);
+        input.focus();
+    }
     closeQuickFormatter();
     showToast('Image syntax applied', 'success');
 }
@@ -14755,6 +14773,7 @@ function doInsertTable() {
     } else {
         const start = quickFormatterSelection.start;
         const end   = quickFormatterSelection.end;
+        const shouldRefocus = !quickFormatterSelection.noRefocus;
         const newText = input.value.substring(0, start) + table + input.value.substring(end);
         input.value = newText;
 
@@ -14763,12 +14782,17 @@ function doInsertTable() {
             const rowIndex = parseInt(td.dataset.row);
             const colIndex = parseInt(td.dataset.col);
             if (!isNaN(rowIndex) && !isNaN(colIndex)) {
-                tableData.sheets[currentSheet].rows[rowIndex][colIndex] = newText;
-                saveData();
+                updateCell(rowIndex, colIndex, newText, input);
+            } else {
+                input.dispatchEvent(new Event('input', { bubbles: true }));
             }
+        } else {
+            input.dispatchEvent(new Event('input', { bubbles: true }));
         }
-        input.focus();
-        input.setSelectionRange(start, start + table.length);
+        if (shouldRefocus) {
+            input.focus();
+            input.setSelectionRange(start, start + table.length);
+        }
     }
 
     closeQuickFormatter();
@@ -14904,8 +14928,10 @@ function formatPipeTable(event) {
             input.dispatchEvent(changeEvent);
 
             // Select the result
-            input.setSelectionRange(start, start + formattedText.length);
-            input.focus();
+            if (!quickFormatterSelection.noRefocus) {
+                input.setSelectionRange(start, start + formattedText.length);
+                input.focus();
+            }
         }
 
         closeQuickFormatter();
@@ -15012,8 +15038,10 @@ async function changeTextCase(caseType, event) {
         input.dispatchEvent(changeEvent);
 
         // Select the converted text
-        input.setSelectionRange(start, start + convertedText.length);
-        input.focus();
+        if (!quickFormatterSelection.noRefocus) {
+            input.setSelectionRange(start, start + convertedText.length);
+            input.focus();
+        }
     }
 
     closeQuickFormatter();
@@ -15060,8 +15088,10 @@ function convertNumbersToBangla(event) {
         const end = quickFormatterSelection.end;
         input.value = input.value.substring(0, start) + convertedText + input.value.substring(end);
         input.dispatchEvent(new Event('input', { bubbles: true }));
-        input.setSelectionRange(start, start + convertedText.length);
-        input.focus();
+        if (!quickFormatterSelection.noRefocus) {
+            input.setSelectionRange(start, start + convertedText.length);
+            input.focus();
+        }
     }
 
     closeQuickFormatter();
@@ -15192,8 +15222,10 @@ function convertBanglaToEnglish(event) {
         const end = quickFormatterSelection.end;
         input.value = input.value.substring(0, start) + convertedText + input.value.substring(end);
         input.dispatchEvent(new Event('input', { bubbles: true }));
-        input.setSelectionRange(start, start + convertedText.length);
-        input.focus();
+        if (!quickFormatterSelection.noRefocus) {
+            input.setSelectionRange(start, start + convertedText.length);
+            input.focus();
+        }
     }
 
     closeQuickFormatter();
@@ -15261,10 +15293,12 @@ function applySqrtFormat(event) {
     input.dispatchEvent(changeEvent);
 
     // Set cursor position after the inserted text
-    const sqrtSyntax = `\\(\\sqrt{${selectedText}}\\)`;
-    const newCursorPos = start + sqrtSyntax.length;
-    input.setSelectionRange(newCursorPos, newCursorPos);
-    input.focus();
+    if (!quickFormatterSelection.noRefocus) {
+        const sqrtSyntax = `\\(\\sqrt{${selectedText}}\\)`;
+        const newCursorPos = start + sqrtSyntax.length;
+        input.setSelectionRange(newCursorPos, newCursorPos);
+        input.focus();
+    }
 
     closeQuickFormatter();
     showToast('Square root applied', 'success');
@@ -15425,9 +15459,11 @@ function applyHatFormat(event) {
     input.dispatchEvent(changeEvent);
 
     // Set cursor position after the inserted text
-    const newCursorPos = start + fracSyntax.length;
-    input.setSelectionRange(newCursorPos, newCursorPos);
-    input.focus();
+    if (!quickFormatterSelection.noRefocus) {
+        const newCursorPos = start + fracSyntax.length;
+        input.setSelectionRange(newCursorPos, newCursorPos);
+        input.focus();
+    }
 
     closeQuickFormatter();
     showToast('Math notation applied', 'success');
@@ -15853,9 +15889,11 @@ function applyColorFormat() {
     input.dispatchEvent(changeEvent);
 
     // Set cursor position
-    const newCursorPos = start + colorSyntax.length + selectedText.length + 3;
-    input.setSelectionRange(newCursorPos, newCursorPos);
-    input.focus();
+    if (!quickFormatterSelection.noRefocus) {
+        const newCursorPos = start + colorSyntax.length + selectedText.length + 3;
+        input.setSelectionRange(newCursorPos, newCursorPos);
+        input.focus();
+    }
 
     closeQuickFormatter();
     showToast('Color format applied', 'success');
@@ -15932,9 +15970,11 @@ function applyMultipleFormatsWithColor(colorSyntax) {
     input.dispatchEvent(changeEvent);
 
     // Set cursor position after the inserted text
-    const newCursorPos = start + allPrefixes.length + selectedText.length + allSuffixes.length;
-    input.setSelectionRange(newCursorPos, newCursorPos);
-    input.focus();
+    if (!quickFormatterSelection.noRefocus) {
+        const newCursorPos = start + allPrefixes.length + selectedText.length + allSuffixes.length;
+        input.setSelectionRange(newCursorPos, newCursorPos);
+        input.focus();
+    }
 
     closeQuickFormatter();
     showToast(`Applied color + ${selectedFormats.length} formats`, 'success');
@@ -19873,9 +19913,11 @@ function insertQuickText(text, event) {
         const end = quickFormatterSelection.end;
         input.value = input.value.substring(0, start) + text + input.value.substring(end);
         input.dispatchEvent(new Event('input', { bubbles: true }));
-        const pos = start + text.length;
-        input.setSelectionRange(pos, pos);
-        input.focus();
+        if (!quickFormatterSelection.noRefocus) {
+            const pos = start + text.length;
+            input.setSelectionRange(pos, pos);
+            input.focus();
+        }
     }
     closeQuickFormatter();
     showToast('Text inserted', 'success');
@@ -20150,9 +20192,11 @@ function applyVariableFontSize(event) {
     input.dispatchEvent(changeEvent);
 
     // Set cursor after the formatted text
-    const newCursorPos = start + `#${sizeNum}#${selectedText}#/#`.length;
-    input.setSelectionRange(newCursorPos, newCursorPos);
-    input.focus();
+    if (!quickFormatterSelection.noRefocus) {
+        const newCursorPos = start + `#${sizeNum}#${selectedText}#/#`.length;
+        input.setSelectionRange(newCursorPos, newCursorPos);
+        input.focus();
+    }
 
     closeQuickFormatter();
     showToast(`Font size ${sizeNum}x applied`, 'success');
@@ -20257,9 +20301,11 @@ function applyBorderBox(event) {
     input.dispatchEvent(changeEvent);
 
     // Set cursor after the formatted text
-    const newCursorPos = start + `#${colorUpper}#${selectedText}#/#`.length;
-    input.setSelectionRange(newCursorPos, newCursorPos);
-    input.focus();
+    if (!quickFormatterSelection.noRefocus) {
+        const newCursorPos = start + `#${colorUpper}#${selectedText}#/#`.length;
+        input.setSelectionRange(newCursorPos, newCursorPos);
+        input.focus();
+    }
 
     closeQuickFormatter();
     showToast(`${colorUpper} border applied`, 'success');
@@ -20357,9 +20403,11 @@ function applyTextStroke(event) {
     input.dispatchEvent(changeEvent);
 
     // Set cursor after the formatted text
-    const newCursorPos = start + `ŝŝ${thickness}:${selectedText} ŝŝ`.length;
-    input.setSelectionRange(newCursorPos, newCursorPos);
-    input.focus();
+    if (!quickFormatterSelection.noRefocus) {
+        const newCursorPos = start + `ŝŝ${thickness}:${selectedText} ŝŝ`.length;
+        input.setSelectionRange(newCursorPos, newCursorPos);
+        input.focus();
+    }
 
     closeQuickFormatter();
     showToast(`${thickness}px stroke applied`, 'success');
@@ -20446,9 +20494,11 @@ function applyTitleTextFormat(event) {
     input.dispatchEvent(changeEvent);
 
     // Set cursor after the formatted text
-    const newCursorPos = start + syntax.length;
-    input.setSelectionRange(newCursorPos, newCursorPos);
-    input.focus();
+    if (!quickFormatterSelection.noRefocus) {
+        const newCursorPos = start + syntax.length;
+        input.setSelectionRange(newCursorPos, newCursorPos);
+        input.focus();
+    }
 
     closeQuickFormatter();
     showToast(`Title style applied`, 'success');
@@ -20504,17 +20554,20 @@ function generatePlaceholderText(event) {
     const newText = input.value.substring(0, start) + placeholder + input.value.substring(end);
     input.value = newText;
 
-    // Update tableData
+    // Update tableData and refresh preview
     const td = input.closest('td');
-    const rowIndex = parseInt(td.dataset.row);
-    const colIndex = parseInt(td.dataset.col);
+    const rowIndex = td ? parseInt(td.dataset.row) : NaN;
+    const colIndex = td ? parseInt(td.dataset.col) : NaN;
     if (!isNaN(rowIndex) && !isNaN(colIndex)) {
-        tableData.sheets[currentSheet].rows[rowIndex][colIndex] = newText;
-        saveData();
+        updateCell(rowIndex, colIndex, newText, input);
+    } else {
+        input.dispatchEvent(new Event('input', { bubbles: true }));
     }
 
-    input.focus();
-    input.setSelectionRange(start, start + placeholder.length);
+    if (!quickFormatterSelection.noRefocus) {
+        input.focus();
+        input.setSelectionRange(start, start + placeholder.length);
+    }
 
     closeQuickFormatter();
     showToast('Placeholder text generated', 'success');
@@ -20668,9 +20721,11 @@ function sortLines(event) {
         const changeEvent = new Event('input', { bubbles: true });
         input.dispatchEvent(changeEvent);
 
-        const newCursorPos = start + sortedText.length;
-        input.setSelectionRange(newCursorPos, newCursorPos);
-        input.focus();
+        if (!quickFormatterSelection.noRefocus) {
+            const newCursorPos = start + sortedText.length;
+            input.setSelectionRange(newCursorPos, newCursorPos);
+            input.focus();
+        }
     }
 
     closeQuickFormatter();
@@ -20878,9 +20933,11 @@ function sortLinesBanglaDate(event) {
         const changeEvent = new Event('input', { bubbles: true });
         input.dispatchEvent(changeEvent);
 
-        const newCursorPos = start + sortedText.length;
-        input.setSelectionRange(newCursorPos, newCursorPos);
-        input.focus();
+        if (!quickFormatterSelection.noRefocus) {
+            const newCursorPos = start + sortedText.length;
+            input.setSelectionRange(newCursorPos, newCursorPos);
+            input.focus();
+        }
     }
 
     closeQuickFormatter();
@@ -20951,8 +21008,10 @@ function linesToComma(event) {
         const changeEvent = new Event('input', { bubbles: true });
         input.dispatchEvent(changeEvent);
 
-        input.setSelectionRange(start, start + commaText.length);
-        input.focus();
+        if (!quickFormatterSelection.noRefocus) {
+            input.setSelectionRange(start, start + commaText.length);
+            input.focus();
+        }
     }
 
     closeQuickFormatter();
@@ -21023,8 +21082,10 @@ function commaToLines(event) {
         const changeEvent = new Event('input', { bubbles: true });
         input.dispatchEvent(changeEvent);
 
-        input.setSelectionRange(start, start + linesText.length);
-        input.focus();
+        if (!quickFormatterSelection.noRefocus) {
+            input.setSelectionRange(start, start + linesText.length);
+            input.focus();
+        }
     }
 
     closeQuickFormatter();
@@ -21105,9 +21166,11 @@ function removeFormatting(event) {
         input.dispatchEvent(changeEvent);
 
         // Set cursor position at the end of the clean text
-        const newCursorPos = start + cleanText.length;
-        input.setSelectionRange(newCursorPos, newCursorPos);
-        input.focus();
+        if (!quickFormatterSelection.noRefocus) {
+            const newCursorPos = start + cleanText.length;
+            input.setSelectionRange(newCursorPos, newCursorPos);
+            input.focus();
+        }
     }
 
     closeQuickFormatter();
