@@ -157,6 +157,8 @@ INTERPRETER_NAMES = {
     "pwsh",
     "pwsh.exe",
 }
+INTERPRETER_STEMS = {os.path.splitext(n)[0].lower() for n in INTERPRETER_NAMES}
+NON_UNIQUE_HOST_STEMS = {"explorer", "rundll32", "conhost", "svchost", "dllhost", "taskhostw"}
 
 SCRIPT_EXT_RE = re.compile(
     r'^"?((?:[A-Za-z]:[\\/]|%[^%]+%[\\/])[^"]*?\.(?:py|pyw|ahk|ps1|bat|cmd|vbs|exe))"?(?:\s|$)',
@@ -204,6 +206,7 @@ SVGS = {
     "DOWNLOAD": '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>',
     "SLIDERS": '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"></line><line x1="4" y1="10" x2="4" y2="3"></line><line x1="12" y1="21" x2="12" y2="12"></line><line x1="12" y1="8" x2="12" y2="3"></line><line x1="20" y1="21" x2="20" y2="16"></line><line x1="20" y1="12" x2="20" y2="3"></line><line x1="1" y1="14" x2="7" y2="14"></line><line x1="9" y1="8" x2="15" y2="8"></line><line x1="17" y1="16" x2="23" y2="16"></line></svg>',
     "PLAY": '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>',
+    "STOP": '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"></rect></svg>',
     "EDIT": '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>',
     "MORE": '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"></circle><circle cx="12" cy="12" r="2"></circle><circle cx="19" cy="12" r="2"></circle></svg>',
     "FOLDER": '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>',
@@ -744,6 +747,7 @@ def build_ps1_invocation(
     include_delay: bool = True,
     force_runas: bool = False,
     logs_dir: str = "",
+    ignore_skip_guard: bool = False,
 ) -> str:
     """Build the PowerShell command snippet for one startup item."""
     name = item.get("name", "Unnamed")
@@ -794,7 +798,7 @@ def build_ps1_invocation(
         parts.append("-Hidden")
     if delay > 0:
         parts.append(f"-DelaySeconds {delay}")
-    if item.get("skip_if_running"):
+    if item.get("skip_if_running") and not ignore_skip_guard:
         parts.append("-SkipIfRunning")
     if item.get("log_output") and logs_dir and not force_runas:
         out_log, err_log = get_item_log_paths(logs_dir, item)
@@ -1239,6 +1243,106 @@ def disable_scheduled_task_entry(task_name: str, task_path: str = "\\") -> tuple
     )
     ok, msg = run_ps_script(script, elevated=False, timeout=20)
     return (True, f"Disabled task '{task_name}'") if ok else (False, msg)
+
+
+def compute_running_map(items: list[dict], processes: list[dict]) -> dict[str, list[int]]:
+    """Map {item_id: [pid, ...]} from a Win32_Process snapshot without false-matching editors."""
+    own_pid = os.getpid()
+    norm_procs: list[tuple[int, str, str]] = []
+    procs_by_stem: dict[str, list[int]] = {}
+    for proc in processes:
+        try:
+            pid = int(proc.get("ProcessId", 0) or 0)
+        except (TypeError, ValueError):
+            continue
+        if pid <= 0 or pid == own_pid:
+            continue
+        name = str(proc.get("Name") or "")
+        stem = os.path.splitext(name)[0].lower()
+        cmdline = str(proc.get("CommandLine") or "").lower().replace("/", "\\")
+        norm_procs.append((pid, stem, cmdline))
+        procs_by_stem.setdefault(stem, []).append(pid)
+
+    result: dict[str, list[int]] = {}
+    for item in items:
+        item_id = item.get("id", "")
+        if not item_id:
+            continue
+
+        path = ""
+        args = item.get("Command", "")
+        if item.get("custom_ps1_enabled") and item.get("ps1_command", "").strip():
+            match = CUSTOM_PS1_TARGET_RE.search(item["ps1_command"])
+            if match:
+                path = (match.group(1) or match.group(2) or match.group(3) or "").replace("''", "'").strip()
+                if "$" in path:
+                    path = ""
+        if not path:
+            path = get_item_path(item)
+        if not path or URI_SCHEME_RE.match(path):
+            continue
+
+        expanded = os.path.expandvars(os.path.expanduser(path))
+        base_stem = os.path.splitext(os.path.basename(expanded))[0].lower()
+        ext = os.path.splitext(expanded)[1].lower()
+
+        script_needle = ""
+        if ext in (".py", ".pyw", ".ahk", ".ps1", ".bat", ".cmd", ".vbs"):
+            script_needle = os.path.normpath(expanded).lower().replace("/", "\\")
+        elif base_stem in INTERPRETER_STEMS:
+            extracted = extract_script_path_from_args(args)
+            if extracted:
+                script_needle = os.path.normpath(os.path.expandvars(os.path.expanduser(extracted))).lower().replace("/", "\\")
+            else:
+                stripped = str(args or "").strip().strip('"')
+                if len(stripped) >= 4 and not stripped.startswith("-"):
+                    script_needle = stripped.lower().replace("/", "\\")
+
+        matched_pids: list[int] = []
+        if script_needle:
+            for pid, stem, cmdline in norm_procs:
+                if stem in INTERPRETER_STEMS and script_needle in cmdline:
+                    matched_pids.append(pid)
+        elif base_stem and base_stem not in NON_UNIQUE_HOST_STEMS and base_stem not in INTERPRETER_STEMS:
+            matched_pids = list(procs_by_stem.get(base_stem, ()))
+
+        if matched_pids:
+            result[item_id] = sorted(set(matched_pids))
+    return result
+
+
+def stop_pids(pids: list[int], *, elevated: bool = False) -> tuple[bool, str, bool]:
+    """Terminate process trees for PIDs. Returns (ok, message, access_denied)."""
+    clean_pids = [int(p) for p in pids if int(p) > 0]
+    if not clean_pids:
+        return True, "No running processes to stop.", False
+    if elevated and not is_process_admin():
+        script = "; ".join(f"taskkill /PID {pid} /T /F 2>&1 | Out-Null" for pid in clean_pids)
+        ok, msg = run_ps_script(script, elevated=True, timeout=60)
+        return ok, msg, False
+    errors: list[str] = []
+    access_denied = False
+    for pid in clean_pids:
+        try:
+            res = subprocess.run(
+                ["taskkill", "/PID", str(pid), "/T", "/F"],
+                capture_output=True,
+                text=True,
+                creationflags=subprocess.CREATE_NO_WINDOW,
+                timeout=8,
+            )
+            if res.returncode != 0:
+                detail = (res.stderr or res.stdout or "").strip()
+                if "not found" in detail.lower():
+                    continue
+                if _is_access_denied_error(detail):
+                    access_denied = True
+                errors.append(f"PID {pid}: {detail or f'exit {res.returncode}'}")
+        except Exception as exc:
+            errors.append(f"PID {pid}: {exc}")
+    if not errors:
+        return True, f"Stopped {len(clean_pids)} process(es).", False
+    return False, "; ".join(errors), access_denied
 
 
 def cleanup_legacy_wrappers(item_name: str) -> None:
@@ -1760,6 +1864,43 @@ class GeminiAnalysisWorker(QThread):
             self.completed.emit(result, "")
         except Exception as exc:
             self.completed.emit(None, str(exc))
+
+
+class RunningProcessWorker(QThread):
+    """Snapshot running Windows processes and match them to startup items off the UI thread."""
+    completed = pyqtSignal(dict)
+
+    def __init__(self, items: list[dict], parent=None):
+        super().__init__(parent)
+        self.items = [dict(i) for i in items]
+
+    def run(self):
+        ps_cmd = (
+            "Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | "
+            "Select-Object ProcessId, Name, CommandLine | ConvertTo-Json -Compress"
+        )
+        try:
+            res = subprocess.run(
+                ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", ps_cmd],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                creationflags=subprocess.CREATE_NO_WINDOW,
+                timeout=15,
+            )
+            if res.returncode != 0 or not (res.stdout or "").strip():
+                self.completed.emit({})
+                return
+            data = json.loads(res.stdout)
+            if isinstance(data, dict):
+                data = [data]
+            if not isinstance(data, list):
+                self.completed.emit({})
+                return
+            self.completed.emit(compute_running_map(self.items, data))
+        except Exception:
+            self.completed.emit({})
 
 
 class BootstrapStatusWorker(QThread):
@@ -2384,6 +2525,8 @@ class BootstrapTasksDialog(QDialog):
 class StartupItemWidget(QFrame):
     toggled = pyqtSignal(dict, bool)
     launched = pyqtSignal(dict)
+    stopped = pyqtSignal(dict)
+    restarted = pyqtSignal(dict)
     edited = pyqtSignal(dict)
     deleted = pyqtSignal(dict)
     disable_external_requested = pyqtSignal(dict)
@@ -2399,6 +2542,7 @@ class StartupItemWidget(QFrame):
         external_sources=None,
         missing_reason: str = "",
         duplicate_names=None,
+        running_pids=None,
         parent=None,
     ):
         super().__init__(parent)
@@ -2408,6 +2552,7 @@ class StartupItemWidget(QFrame):
         self.external_sources = external_sources or []
         self.missing_reason = missing_reason
         self.duplicate_names = duplicate_names or []
+        self.running_pids: list[int] = list(running_pids or [])
         self._search_haystack = " ".join([
             item.get("name", ""),
             get_item_path(item),
@@ -2463,6 +2608,9 @@ class StartupItemWidget(QFrame):
         title_row.addWidget(name_label)
         self.name_label = name_label
 
+        self.running_badge = self._badge("● LIVE", CP_GREEN, "")
+        title_row.addWidget(self.running_badge)
+
         group = str(self.item.get("group", "") or "").strip()
         if group:
             title_row.addWidget(self._badge(group.upper(), CP_TEXT_DIM, f"Group: {group}"))
@@ -2514,20 +2662,55 @@ class StartupItemWidget(QFrame):
 
         actions_layout = QHBoxLayout()
         actions_layout.setSpacing(2)
-        run_btn = CyberIconButton(SVGS["PLAY"], "Run now (simulate startup)", CP_GREEN)
-        run_btn.clicked.connect(lambda: self.launched.emit(self.item))
+        self.run_btn = CyberIconButton(SVGS["PLAY"], "Run now (simulate startup)", CP_GREEN)
+        self.run_btn.clicked.connect(lambda: self.launched.emit(self.item))
+        self.stop_btn = CyberIconButton(SVGS["STOP"], "Stop running process", CP_RED)
+        self.stop_btn.clicked.connect(lambda: self.stopped.emit(self.item))
         edit_btn = CyberIconButton(SVGS["EDIT"], "Edit entry", CP_CYAN)
         edit_btn.clicked.connect(lambda: self.edited.emit(self.item))
         more_btn = CyberIconButton(SVGS["MORE"], "More actions", CP_YELLOW)
         more_btn.clicked.connect(lambda: self.show_context_menu(more_btn.mapTo(self, more_btn.rect().bottomLeft())))
-        actions_layout.addWidget(run_btn)
+        actions_layout.addWidget(self.run_btn)
+        actions_layout.addWidget(self.stop_btn)
         actions_layout.addWidget(edit_btn)
         actions_layout.addWidget(more_btn)
         layout.addLayout(actions_layout)
+        self._apply_running_ui()
+
+    def _apply_running_ui(self):
+        is_running = bool(self.running_pids)
+        self.running_badge.setVisible(is_running)
+        if is_running:
+            pid_list = ", ".join(str(p) for p in self.running_pids[:6])
+            extra = f" (+{len(self.running_pids) - 6} more)" if len(self.running_pids) > 6 else ""
+            count_note = f"{len(self.running_pids)} processes" if len(self.running_pids) > 1 else "1 process"
+            self.running_badge.setText(f"● LIVE" if len(self.running_pids) == 1 else f"● LIVE ×{len(self.running_pids)}")
+            self.running_badge.setToolTip(f"Running ({count_note}) — PID: {pid_list}{extra}")
+            self.stop_btn.setToolTip(f"Stop process (PID: {pid_list}{extra})")
+        self.run_btn.setVisible(not is_running)
+        self.stop_btn.setVisible(is_running)
+
+    def set_running_pids(self, pids: list[int]):
+        new_pids = list(pids or [])
+        if new_pids == self.running_pids:
+            return
+        self.running_pids = new_pids
+        self._apply_running_ui()
 
     def show_context_menu(self, pos):
         menu = QMenu(self)
         menu.setStyleSheet(MENU_STYLE)
+
+        if self.running_pids:
+            pid_label = ", ".join(str(p) for p in self.running_pids[:3])
+            stop_action = QAction(f"Stop Process (PID {pid_label})", self)
+            stop_action.triggered.connect(lambda: self.stopped.emit(self.item))
+            menu.addAction(stop_action)
+
+            restart_action = QAction("Restart", self)
+            restart_action.triggered.connect(lambda: self.restarted.emit(self.item))
+            menu.addAction(restart_action)
+            menu.addSeparator()
 
         launch_action = QAction("Run Now", self)
         launch_action.triggered.connect(lambda: self.launched.emit(self.item))
@@ -3207,6 +3390,7 @@ class MainWindow(QMainWindow):
         self.active_filter = "all"
         self._missing_reason_cache: dict[str, str] = {}
         self._duplicate_map: dict[str, list[str]] = {}
+        self._running_pids: dict[str, list[int]] = {}
         self._user_task_state = "UNKNOWN"
         self._admin_task_state = "UNKNOWN"
         self._status_timer = QTimer(self)
@@ -3216,9 +3400,13 @@ class MainWindow(QMainWindow):
         self._search_timer.setSingleShot(True)
         self._search_timer.setInterval(60)
         self._search_timer.timeout.connect(lambda: self.filter_items(self.search_input.text()))
+        self._running_timer = QTimer(self)
+        self._running_timer.setInterval(10000)
+        self._running_timer.timeout.connect(self._poll_running_if_visible)
         self._task_worker = None
         self._scan_tasks_worker = None
         self._bootstrap_worker = None
+        self._running_worker = None
         self._closing = False
 
         self.settings = QSettings("nahid6970", "StartupManager")
@@ -3237,6 +3425,8 @@ class MainWindow(QMainWindow):
         self._apply_bootstrap_button_ui()
         self.update_bootstrap_button_status()
         self._kick_task_cache_refresh()
+        self._kick_running_refresh()
+        self._running_timer.start()
 
     def _setup_shortcuts(self):
         QShortcut(QKeySequence("F5"), self, activated=self.refresh_items)
@@ -3293,13 +3483,15 @@ class MainWindow(QMainWindow):
         # Compact KPI pills
         self.stat_total = StatPill("TOTAL", CP_CYAN)
         self.stat_total.clicked.connect(lambda: self.set_filter("all"))
-        self.stat_active = StatPill("ACTIVE", CP_GREEN)
+        self.stat_active = StatPill("ACTIVE", CP_YELLOW)
         self.stat_active.clicked.connect(lambda: self.set_filter("active"))
+        self.stat_running = StatPill("RUNNING", CP_GREEN)
+        self.stat_running.clicked.connect(lambda: self.set_filter("running"))
         self.stat_admin = StatPill("ADMIN", CP_RED)
         self.stat_admin.clicked.connect(lambda: self.set_filter("admin"))
         self.stat_alerts = StatPill("ALERTS", CP_ORANGE)
         self.stat_alerts.clicked.connect(lambda: self.set_filter("warnings"))
-        for pill in (self.stat_total, self.stat_active, self.stat_admin, self.stat_alerts):
+        for pill in (self.stat_total, self.stat_active, self.stat_running, self.stat_admin, self.stat_alerts):
             header_layout.addWidget(pill)
 
         # Single crisp boot tasks status button
@@ -3422,6 +3614,7 @@ class MainWindow(QMainWindow):
         for key, label in (
             ("all", "All"),
             ("active", "Active"),
+            ("running", "Running"),
             ("inactive", "Inactive"),
             ("admin", "Admin"),
             ("warnings", "Alerts"),
@@ -3569,7 +3762,10 @@ class MainWindow(QMainWindow):
     def _refresh_filter_pills(self):
         for key, btn in self.filter_buttons.items():
             if key == self.active_filter:
-                accent = CP_RED if key == "admin" else (CP_ORANGE if key == "warnings" else CP_CYAN)
+                accent = (
+                    CP_RED if key == "admin"
+                    else (CP_ORANGE if key == "warnings" else (CP_GREEN if key == "running" else CP_CYAN))
+                )
                 qcol = QColor(accent)
                 btn.setStyleSheet(f"""
                     QPushButton {{
@@ -3629,11 +3825,13 @@ class MainWindow(QMainWindow):
     def update_stats(self):
         total = len(self.items)
         active = sum(1 for i in self.items if i.get("script_enabled"))
+        running = sum(1 for i in self.items if self._running_pids.get(i["id"]))
         admin = sum(1 for i in self.items if i.get("script_enabled") and i.get("run_as_admin"))
         alerts = sum(1 for i in self.items if self._item_has_warning(i))
 
         self.stat_total.set_value(total)
         self.stat_active.set_value(active, active_style=active > 0)
+        self.stat_running.set_value(running, active_style=running > 0)
         self.stat_admin.set_value(admin, active_style=admin > 0)
         self.stat_alerts.set_value(alerts, active_style=alerts > 0)
 
@@ -3745,6 +3943,32 @@ class MainWindow(QMainWindow):
         self._task_worker.completed.connect(self._on_task_cache_ready)
         self._task_worker.start()
 
+    def _poll_running_if_visible(self):
+        if self._closing or not self.isVisible() or self.isMinimized():
+            return
+        self._kick_running_refresh()
+
+    def _kick_running_refresh(self):
+        if self._closing or (self._running_worker and self._running_worker.isRunning()):
+            return
+        worker = RunningProcessWorker(self.items, self)
+        self._running_worker = worker
+        worker.completed.connect(self._on_running_status_ready)
+        worker.start()
+
+    def _on_running_status_ready(self, running_map: dict):
+        if self._closing:
+            return
+        changed = running_map != self._running_pids
+        self._running_pids = running_map
+        if not changed:
+            return
+        for item_id, widget in self.widgets_map.items():
+            widget.set_running_pids(running_map.get(item_id, []))
+        self.update_stats()
+        if self.active_filter == "running":
+            self.filter_items(self.search_input.text())
+
     def _on_task_cache_ready(self, entries: list, error: str):
         if self._closing:
             return
@@ -3854,9 +4078,12 @@ class MainWindow(QMainWindow):
                     external_sources=ext_sources,
                     missing_reason=missing_reason,
                     duplicate_names=dup_names,
+                    running_pids=self._running_pids.get(item["id"], []),
                 )
                 widget.toggled.connect(self.handle_toggle)
                 widget.launched.connect(self.handle_launch)
+                widget.stopped.connect(self.handle_stop)
+                widget.restarted.connect(self.handle_restart)
                 widget.edited.connect(self.handle_edit)
                 widget.deleted.connect(self.handle_delete)
                 widget.disable_external_requested.connect(self.handle_disable_external)
@@ -3885,6 +4112,8 @@ class MainWindow(QMainWindow):
                 item = widget.item
                 visible = True
                 if self.active_filter == "active" and not widget.is_active:
+                    visible = False
+                elif self.active_filter == "running" and not widget.running_pids:
                     visible = False
                 elif self.active_filter == "inactive" and widget.is_active:
                     visible = False
@@ -3961,11 +4190,13 @@ class MainWindow(QMainWindow):
             log_path = get_log_path(self.ps1_file_path)
             logs_dir = get_item_logs_dir(self.ps1_file_path)
             helper = PS1_HELPER_TEMPLATE.format(label="MANUAL TEST", log_path=ps_quote(log_path))
+            ignore_guard = bool(item.get("_ignore_skip_guard"))
             invocation = build_ps1_invocation(
                 item,
                 include_delay=False,
                 force_runas=need_runas,
                 logs_dir=logs_dir,
+                ignore_skip_guard=ignore_guard,
             )
             script = f"{helper}\n{invocation}\n"
             subprocess.Popen(
@@ -3980,8 +4211,46 @@ class MainWindow(QMainWindow):
                 creationflags=subprocess.CREATE_NO_WINDOW,
             )
             self.update_status(f"LAUNCHED: {item['name']}" + (" (ADMIN)" if force_admin else ""))
+            QTimer.singleShot(1500, self._kick_running_refresh)
         except Exception as exc:
             self.update_status(f"EXEC FAILED: {exc}", is_error=True)
+
+    def handle_stop(self, item: dict) -> bool:
+        pids = list(self._running_pids.get(item["id"], []))
+        if not pids:
+            self.update_status(f"NOT RUNNING: {item['name']}")
+            return True
+        ok, msg, access_denied = stop_pids(pids, elevated=False)
+        if not ok and access_denied and not is_process_admin():
+            reply = QMessageBox.question(
+                self,
+                "Administrator Privileges Required",
+                f"Stopping '{item['name']}' (PID {', '.join(str(p) for p in pids)}) requires elevation.\n\n"
+                "Retry with UAC?",
+            )
+            if reply == QMessageBox.StandardButton.Yes:
+                ok, msg, _ = stop_pids(pids, elevated=True)
+        if ok:
+            self._running_pids.pop(item["id"], None)
+            widget = self.widgets_map.get(item["id"])
+            if widget:
+                widget.set_running_pids([])
+            self.update_stats()
+            if self.active_filter == "running":
+                self.filter_items(self.search_input.text())
+            self.update_status(f"STOPPED: {item['name']}")
+            QTimer.singleShot(800, self._kick_running_refresh)
+            return True
+        self.update_status(f"STOP FAILED: {msg}", is_error=True)
+        QMessageBox.warning(self, "Stop Failed", f"Could not stop '{item['name']}':\n{msg}")
+        return False
+
+    def handle_restart(self, item: dict):
+        if self._running_pids.get(item["id"]):
+            if not self.handle_stop(item):
+                return
+        self.update_status(f"RESTARTING: {item['name']}...")
+        QTimer.singleShot(500, lambda it=item: self.handle_launch({**it, "_ignore_skip_guard": True}))
 
     def handle_edit(self, item: dict):
         existing_names = [i["name"] for i in self.items]
@@ -4212,6 +4481,7 @@ class MainWindow(QMainWindow):
         self.populate_lists()
         self.update_bootstrap_button_status()
         self._kick_task_cache_refresh()
+        self._kick_running_refresh()
         self.update_status("REFRESHED")
 
     # ------------------------------------------------------------------
@@ -4411,6 +4681,7 @@ class MainWindow(QMainWindow):
         self._closing = True
         self._status_timer.stop()
         self._search_timer.stop()
+        self._running_timer.stop()
         for worker in self.findChildren(QThread):
             if worker.isRunning():
                 try:
