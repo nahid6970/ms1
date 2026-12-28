@@ -518,5 +518,387 @@
                 "h": 1080
             }
         ]
+    },
+    "Layout_2026-12-27_23-44-23": {
+        "icons": {
+            "nahid": {
+                "x": 14,
+                "y": 41
+            },
+            "This PC": {
+                "x": 14,
+                "y": 139
+            },
+            "Control Panel": {
+                "x": 14,
+                "y": 237
+            },
+            "Recycle Bin": {
+                "x": 14,
+                "y": 335
+            },
+            "Google Chrome": {
+                "x": 14,
+                "y": 433
+            },
+            "UniGetUI": {
+                "x": 14,
+                "y": 531
+            },
+            "Google AI Studio": {
+                "x": 14,
+                "y": 629
+            },
+            "GitHub Desktop": {
+                "x": 14,
+                "y": 727
+            },
+            "Workspaces": {
+                "x": 14,
+                "y": 825
+            },
+            "My TV Shows": {
+                "x": 14,
+                "y": 923
+            },
+            "OBS Studio": {
+                "x": 90,
+                "y": 41
+            },
+            "Sonarr": {
+                "x": 90,
+                "y": 139
+            },
+            "Radarr": {
+                "x": 90,
+                "y": 237
+            },
+            "Excel-like Data Table": {
+                "x": 90,
+                "y": 335
+            },
+            "Google": {
+                "x": 90,
+                "y": 433
+            },
+            "Antigravity": {
+                "x": 90,
+                "y": 531
+            },
+            "Prowlarr": {
+                "x": 90,
+                "y": 629
+            },
+            "Gui": {
+                "x": 90,
+                "y": 727
+            },
+            "BCUninstaller": {
+                "x": 90,
+                "y": 825
+            },
+            "Tack": {
+                "x": 90,
+                "y": 923
+            },
+            "ArtCraft Launcher": {
+                "x": 166,
+                "y": 41
+            },
+            "PdfCraft": {
+                "x": 166,
+                "y": 139
+            },
+            "Far Cry 4": {
+                "x": 166,
+                "y": 237
+            },
+            "Far Cry": {
+                "x": 166,
+                "y": 335
+            },
+            "Roblox Studio": {
+                "x": 166,
+                "y": 433
+            },
+            "Roblox Player": {
+                "x": 166,
+                "y": 531
+            },
+            "T3 Code (Beta)": {
+                "x": 166,
+                "y": 629
+            },
+            "Untitled document.docx": {
+                "x": 166,
+                "y": 727
+            },
+            "MEmu": {
+                "x": 166,
+                "y": 825
+            },
+            "Install-KB5132057.ps1": {
+                "x": 242,
+                "y": 41
+            },
+            "Character_Map_Glyph_Catalog.txt": {
+                "x": 242,
+                "y": 139
+            },
+            "Blind-Shot.html": {
+                "x": 242,
+                "y": 237
+            },
+            "Snake.html": {
+                "x": 242,
+                "y": 335
+            },
+            "Zombie-Survival.html": {
+                "x": 242,
+                "y": 433
+            },
+            "Thinkyville.html": {
+                "x": 242,
+                "y": 531
+            },
+            "Northwind Odoo Order-to-Cash.pdf": {
+                "x": 242,
+                "y": 629
+            },
+            "Ghostex": {
+                "x": 242,
+                "y": 727
+            },
+            "T3-Code-0.1.13-x64.exe": {
+                "x": 242,
+                "y": 825
+            },
+            "T3 Code": {
+                "x": 166,
+                "y": 923
+            },
+            "Paseo": {
+                "x": 318,
+                "y": 41
+            },
+            "Freebuff": {
+                "x": 318,
+                "y": 139
+            },
+            "Odoo Transaction Cutoff": {
+                "x": 318,
+                "y": 237
+            },
+            "Live": {
+                "x": 318,
+                "y": 335
+            },
+            "Pre.pdf": {
+                "x": 318,
+                "y": 433
+            },
+            "ego (lite)": {
+                "x": 318,
+                "y": 531
+            },
+            "Snakes and Ladders.html": {
+                "x": 318,
+                "y": 629
+            },
+            "Recording 2026-12-26 093941.mp4": {
+                "x": 318,
+                "y": 727
+            },
+            "clipboard_20261226_162853_129671.png": {
+                "x": 470,
+                "y": 41
+            },
+            "clipboard_20261226_170456_490760.png": {
+                "x": 470,
+                "y": 139
+            },
+            "clipboard_20261224_110403_630239.png": {
+                "x": 546,
+                "y": 41
+            },
+            "clipboard_20261226_173022_431053.png": {
+                "x": 546,
+                "y": 139
+            },
+            "v20_POS": {
+                "x": 774,
+                "y": 335
+            },
+            "issues": {
+                "x": 1078,
+                "y": 433
+            },
+            "ShareFolder": {
+                "x": 1458,
+                "y": 923
+            },
+            "SyncFolders": {
+                "x": 1534,
+                "y": 923
+            },
+            "clipboard_20261220_133750_956743.png": {
+                "x": 1610,
+                "y": 237
+            },
+            "ldplayer": {
+                "x": 1610,
+                "y": 923
+            },
+            "Project_module.txt": {
+                "x": 1686,
+                "y": 825
+            },
+            "db": {
+                "x": 1686,
+                "y": 923
+            },
+            "song - Shortcut": {
+                "x": 1762,
+                "y": 825
+            },
+            "ms1": {
+                "x": 1762,
+                "y": 923
+            },
+            "clipboard_20261217_183303_381310.png": {
+                "x": 1838,
+                "y": 41
+            },
+            "clipboard_20261124_202528_908431.png": {
+                "x": 1838,
+                "y": 237
+            },
+            "clipboard_20261124_202621_107053.png": {
+                "x": 1838,
+                "y": 335
+            },
+            "test": {
+                "x": 1838,
+                "y": 531
+            },
+            "ffff.txt": {
+                "x": 1838,
+                "y": 727
+            },
+            "playlist.dpl": {
+                "x": 1838,
+                "y": 825
+            },
+            "delta": {
+                "x": 1838,
+                "y": 923
+            }
+        },
+        "windows": [
+            {
+                "title": "Bijoy Bayanno",
+                "class": "WindowsForms10.Window.8.app.0.378734a",
+                "x": 156,
+                "y": 0,
+                "w": 258,
+                "h": 26
+            },
+            {
+                "title": "CYBER_DESKTOP_OK v1.0",
+                "class": "Qt6112QWindowIcon",
+                "x": 702,
+                "y": 205,
+                "w": 516,
+                "h": 639
+            },
+            {
+                "title": "Workspaces",
+                "class": "Chrome_WidgetWin_1",
+                "x": 346,
+                "y": 149,
+                "w": 1228,
+                "h": 781
+            },
+            {
+                "title": "(63) What Engineers Wish Vibe Coders Understood - YouTube - Google Chrome",
+                "class": "Chrome_WidgetWin_1",
+                "x": -32000,
+                "y": -32000,
+                "w": 160,
+                "h": 28
+            },
+            {
+                "title": "Desktop - File Explorer",
+                "class": "CabinetWClass",
+                "x": -32000,
+                "y": -32000,
+                "w": 160,
+                "h": 28
+            },
+            {
+                "title": "PowerShell",
+                "class": "CASCADIA_HOSTING_WINDOW_CLASS",
+                "x": -32000,
+                "y": -32000,
+                "w": 160,
+                "h": 28
+            },
+            {
+                "title": "pythonw",
+                "class": "Qt6112QWindowToolSaveBits",
+                "x": 0,
+                "y": 0,
+                "w": 1920,
+                "h": 39
+            },
+            {
+                "title": "WhatsApp",
+                "class": "WinUIDesktopWin32WindowClass",
+                "x": -32000,
+                "y": -32000,
+                "w": 160,
+                "h": 28
+            },
+            {
+                "title": "Excel-like Data Table",
+                "class": "Chrome_WidgetWin_1",
+                "x": -32000,
+                "y": -32000,
+                "w": 160,
+                "h": 28
+            },
+            {
+                "title": "My TV Shows",
+                "class": "Chrome_WidgetWin_1",
+                "x": -32000,
+                "y": -32000,
+                "w": 160,
+                "h": 28
+            },
+            {
+                "title": "Windows Input Experience",
+                "class": "Windows.UI.Core.CoreWindow",
+                "x": 0,
+                "y": 0,
+                "w": 1920,
+                "h": 1080
+            },
+            {
+                "title": "Google app",
+                "class": "WGAWebviewWindowClass_Main",
+                "x": -32000,
+                "y": -32000,
+                "w": 160,
+                "h": 28
+            },
+            {
+                "title": "Program Manager",
+                "class": "Progman",
+                "x": 0,
+                "y": 0,
+                "w": 1920,
+                "h": 1080
+            }
+        ]
     }
 }
