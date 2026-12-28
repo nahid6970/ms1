@@ -2435,7 +2435,7 @@ def generate_static_html(data, custom_syntaxes, markdown_parser_js=None):
 
         function renderMarkdownLink(url, text) {
             const safeUrl = escapeHtml(url);
-            if (/^file:\/\//i.test(url)) {
+            if (/^file:\\/\\//i.test(url)) {
                 return `
                     <span class="file-link-wrap" contenteditable="false">
                         <a href="${safeUrl}" target="_blank" rel="noopener noreferrer" contenteditable="false">${text}</a>
@@ -3050,7 +3050,7 @@ def generate_static_html(data, custom_syntaxes, markdown_parser_js=None):
                         level: 'block',
                         start(src) { return src.indexOf('$$'); },
                         tokenizer(src) {
-                            const match = src.match(/^\$\$([\s\S]+?)\$\$/);
+                            const match = src.match(/^\\$\\$([\\s\\S]+?)\\$\\$/);
                             if (match) return { type: 'mathDisplay', raw: match[0], math: match[1].trim() };
                         },
                         renderer(token) {
@@ -3066,7 +3066,7 @@ def generate_static_html(data, custom_syntaxes, markdown_parser_js=None):
                         level: 'inline',
                         start(src) { return src.indexOf('$'); },
                         tokenizer(src) {
-                            const match = src.match(/^\$(?!\$)((?:[^$]|\\\$)+?)\$/);
+                            const match = src.match(/^\\$(?!\\$)((?:[^$]|\\\\\\$)+?)\\$/);
                             if (match) return { type: 'mathInline', raw: match[0], math: match[1].trim() };
                         },
                         renderer(token) {

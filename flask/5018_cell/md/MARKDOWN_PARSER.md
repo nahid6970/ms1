@@ -17,6 +17,10 @@ Markdown rendering logic is shared by the live spreadsheet and standalone HTML e
 - `stripMarkdown()` removes formatting syntax for operations that need plain text.
 - Custom syntax helpers read the configured syntax list and support both marker-pair and prefix/suffix forms.
 
+## Static Export Escaping
+
+The export template is assembled inside Python source strings. JavaScript regex literals written directly in that template need Python-level escaping as well as JavaScript regex escaping; verify the generated HTML contains the intended regex (for example, the `file://` link check and inline/display math tokenizers). Shared parser code is embedded from its own file, so keep its JavaScript source intact when embedding it.
+
 ## Adding or Changing Syntax
 
 1. Update the relevant parsing, detection, and stripping logic in `static/markdown_parser.js`.

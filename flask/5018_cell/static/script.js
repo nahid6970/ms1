@@ -3048,18 +3048,7 @@ function closeRenameModal() {
     document.getElementById('renameForm').reset();
 }
 
-function closeSettingsModal() {
-    document.getElementById('settingsModal').style.display = 'none';
-}
 
-function showMarkdownGuide() {
-    closeSettingsModal();
-    document.getElementById('markdownGuideModal').style.display = 'block';
-}
-
-function closeMarkdownGuide() {
-    document.getElementById('markdownGuideModal').style.display = 'none';
-}
 
 function getExcelColumnName(index) {
     // Convert 0-based index to Excel-style column name (A, B, C, ... Z, AA, AB, ...)
@@ -19918,11 +19907,7 @@ function applySyntaxReplace() {
     showToast(`Replaced ${count} occurrence(s)`, 'success');
 }
 
-function escapeHtml(text) {
-    const div = document.createElement('div');
-    div.textContent = text;
-    return div.innerHTML;
-}
+
 
 // ==========================================
 // TEXT REPLACER FEATURE
