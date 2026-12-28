@@ -63,7 +63,7 @@ if os.path.isdir(qt_plugin_path):
     os.environ["QT_QPA_PLATFORM_PLUGIN_PATH"] = qt_plugin_path
 
 import winreg
-from PyQt6.QtCore import QByteArray, QRectF, QSettings, QSize, Qt, QThread, QTimer, pyqtSignal
+from PyQt6.QtCore import QByteArray, QEvent, QRectF, QSettings, QSize, Qt, QThread, QTimer, pyqtSignal
 from PyQt6.QtGui import (
     QAction,
     QColor,
@@ -467,6 +467,13 @@ def normalize_item(raw: dict) -> dict:
     item["script_enabled"] = bool(item.get("script_enabled", False))
     item["custom_ps1_enabled"] = bool(item.get("custom_ps1_enabled", False))
     item["ps1_command"] = str(item.get("ps1_command", "") or "")
+    item["skip_if_running"] = bool(item.get("skip_if_running", False))
+    item["log_output"] = bool(item.get("log_output", False))
+    item["group"] = str(item.get("group", "") or "").strip()
+    try:
+        item["order"] = max(0, min(9999, int(item.get("order", 100) if item.get("order") is not None else 100)))
+    except (TypeError, ValueError):
+        item["order"] = 100
     if "added_at" not in item:
         item["added_at"] = time.time()
     item.setdefault("ExecutableType", "other")
@@ -480,6 +487,47 @@ def get_admin_ps1_path(user_ps1_path: str) -> str:
 
 def get_log_path(user_ps1_path: str) -> str:
     return os.path.join(os.path.dirname(os.path.abspath(user_ps1_path)), "startup.log")
+
+
+def get_item_logs_dir(user_ps1_path: str) -> str:
+    return os.path.join(os.path.dirname(os.path.abspath(user_ps1_path)), "logs")
+
+
+def get_item_log_paths(logs_dir: str, item: dict) -> tuple[str, str]:
+    safe = sanitize_filename(item.get("name", "item"))
+    short_id = str(item.get("id", ""))[:6] or "item"
+    stem = f"{safe}_{short_id}"
+    return (
+        os.path.join(logs_dir, f"{stem}.out.log"),
+        os.path.join(logs_dir, f"{stem}.err.log"),
+    )
+
+
+def compute_duplicate_target_map(items: list[dict]) -> dict[str, list[str]]:
+    """Return {item_id: [other_names...]} for entries targeting the same executable/script."""
+    groups: dict[str, list[dict]] = {}
+    for item in items:
+        path = get_item_path(item)
+        if not path or URI_SCHEME_RE.match(path):
+            continue
+        expanded_path = os.path.expandvars(os.path.expanduser(path))
+        if is_interpreter_path(expanded_path):
+            script = extract_script_path_from_args(item.get("Command", ""))
+            if not script:
+                continue
+            key = "script:" + os.path.normcase(os.path.normpath(os.path.expandvars(os.path.expanduser(script))))
+        else:
+            key = "exe:" + os.path.normcase(os.path.normpath(expanded_path))
+        groups.setdefault(key, []).append(item)
+
+    duplicates: dict[str, list[str]] = {}
+    for members in groups.values():
+        if len(members) > 1:
+            for item in members:
+                others = [m["name"] for m in members if m["id"] != item["id"]]
+                if others:
+                    duplicates[item["id"]] = others
+    return duplicates
 
 
 def find_ahk_v2_exe() -> str:
@@ -659,7 +707,13 @@ def resolve_launch_spec(item: dict) -> tuple[str, str, str]:
     return raw_path, raw_args, working_dir
 
 
-def build_ps1_invocation(item: dict, *, include_delay: bool = True, force_runas: bool = False) -> str:
+def build_ps1_invocation(
+    item: dict,
+    *,
+    include_delay: bool = True,
+    force_runas: bool = False,
+    logs_dir: str = "",
+) -> str:
     """Build the PowerShell command snippet for one startup item."""
     name = item.get("name", "Unnamed")
     delay = int(item.get("delay_seconds", 0) or 0) if include_delay else 0
@@ -673,7 +727,7 @@ def build_ps1_invocation(item: dict, *, include_delay: bool = True, force_runas:
             lines.append(f"Start-Sleep -Seconds {delay}")
         lines.append("try {")
         lines.append(f"    {custom_cmd}")
-        lines.append(f"    Write-StartupLog 'OK (custom): ' {ps_quote(name)}")
+        lines.append(f"    Write-StartupLog ('OK (custom): ' + {ps_quote(name)})")
         lines.append("} catch {")
         lines.append(f"    Write-StartupLog ('FAIL (custom): ' + {ps_quote(name)} + ' - ' + $_.Exception.Message)")
         lines.append("}")
@@ -693,6 +747,12 @@ def build_ps1_invocation(item: dict, *, include_delay: bool = True, force_runas:
         parts.append("-Hidden")
     if delay > 0:
         parts.append(f"-DelaySeconds {delay}")
+    if item.get("skip_if_running"):
+        parts.append("-SkipIfRunning")
+    if item.get("log_output") and logs_dir:
+        out_log, err_log = get_item_log_paths(logs_dir, item)
+        parts.append(f"-StdoutLog {ps_quote(out_log)}")
+        parts.append(f"-StderrLog {ps_quote(err_log)}")
     if force_runas:
         parts.append("-RunAs")
     return " ".join(parts)
@@ -710,6 +770,29 @@ function Write-StartupLog {{
     }} catch {{}}
 }}
 
+function Test-ItemRunning {{
+    param(
+        [string]$FilePath,
+        [string]$Arguments = ''
+    )
+    try {{
+        $base = [System.IO.Path]::GetFileNameWithoutExtension($FilePath).ToLower()
+        $interpreters = @('python','pythonw','autohotkey','autohotkey64','autohotkey32','powershell','pwsh','cmd','wscript','cscript')
+        if ($interpreters -contains $base -and $Arguments) {{
+            $needle = $Arguments.Trim().Trim('"').ToLower()
+            if ($Arguments -match '^"([^"]+)"') {{ $needle = $Matches[1].ToLower() }}
+            $match = Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object {{
+                $_.CommandLine -and $_.CommandLine.ToLower().Contains($needle)
+            }} | Select-Object -First 1
+            return [bool]$match
+        }}
+        if ($base) {{
+            return [bool](Get-Process -Name $base -ErrorAction SilentlyContinue | Select-Object -First 1)
+        }}
+    }} catch {{}}
+    return $false
+}}
+
 function Start-Item {{
     param(
         [Parameter(Mandatory=$true)][string]$Name,
@@ -718,8 +801,15 @@ function Start-Item {{
         [string]$WorkingDirectory = '',
         [switch]$Hidden,
         [int]$DelaySeconds = 0,
+        [switch]$SkipIfRunning,
+        [string]$StdoutLog = '',
+        [string]$StderrLog = '',
         [switch]$RunAs
     )
+    if ($SkipIfRunning -and (Test-ItemRunning -FilePath $FilePath -Arguments $Arguments)) {{
+        Write-StartupLog "SKIP (already running): $Name"
+        return
+    }}
     if ($DelaySeconds -gt 0) {{
         Start-Sleep -Seconds $DelaySeconds
     }}
@@ -739,6 +829,21 @@ function Start-Item {{
         }}
         if ($RunAs) {{
             $params.Verb = 'RunAs'
+        }} else {{
+            if ($StdoutLog) {{
+                $outDir = Split-Path -Parent $StdoutLog
+                if ($outDir -and -not (Test-Path -LiteralPath $outDir)) {{
+                    New-Item -ItemType Directory -Path $outDir -Force | Out-Null
+                }}
+                $params.RedirectStandardOutput = $StdoutLog
+            }}
+            if ($StderrLog) {{
+                $errDir = Split-Path -Parent $StderrLog
+                if ($errDir -and -not (Test-Path -LiteralPath $errDir)) {{
+                    New-Item -ItemType Directory -Path $errDir -Force | Out-Null
+                }}
+                $params.RedirectStandardError = $StderrLog
+            }}
         }}
         Start-Process @params
         Write-StartupLog "OK: $Name"
@@ -775,10 +880,18 @@ def write_text_atomic(path: str, content: str, encoding: str = "utf-8") -> None:
 
 
 def build_ps1_document(items: list[dict], *, label: str, log_path: str) -> str:
+    logs_dir = os.path.join(os.path.dirname(os.path.abspath(log_path)), "logs")
+    ordered = sorted(
+        items,
+        key=lambda i: (int(i.get("order", 100) if i.get("order") is not None else 100), str(i.get("name", "")).lower()),
+    )
     lines = [PS1_HELPER_TEMPLATE.format(label=label, log_path=ps_quote(log_path))]
-    for item in items:
-        lines.append(f"# {item.get('name', 'Unnamed')}")
-        lines.append(build_ps1_invocation(item, include_delay=True))
+    for item in ordered:
+        grp = str(item.get("group", "") or "").strip()
+        ord_val = int(item.get("order", 100) if item.get("order") is not None else 100)
+        tag = f"[{grp} | #{ord_val}] " if grp else f"[#{ord_val}] "
+        lines.append(f"# {tag}{item.get('name', 'Unnamed')}")
+        lines.append(build_ps1_invocation(item, include_delay=True, logs_dir=logs_dir))
         lines.append("")
     lines.append(f"Write-StartupLog '=== STARTUP COMPLETE ({label}) ==='")
     return "\n".join(lines) + "\n"
@@ -2110,19 +2223,31 @@ class StartupItemWidget(QFrame):
     deleted = pyqtSignal(dict)
     disable_external_requested = pyqtSignal(dict)
     open_location_requested = pyqtSignal(dict)
+    relocate_requested = pyqtSignal(dict)
+    view_logs_requested = pyqtSignal(dict)
 
-    def __init__(self, item: dict, is_active: bool = False, external_sources=None, missing_reason: str = "", parent=None):
+    def __init__(
+        self,
+        item: dict,
+        is_active: bool = False,
+        external_sources=None,
+        missing_reason: str = "",
+        duplicate_names=None,
+        parent=None,
+    ):
         super().__init__(parent)
         self.setObjectName("itemCard")
         self.item = item
         self.is_active = is_active
         self.external_sources = external_sources or []
         self.missing_reason = missing_reason
+        self.duplicate_names = duplicate_names or []
         self._search_haystack = " ".join([
             item.get("name", ""),
             get_item_path(item),
             item.get("Command", ""),
             item.get("working_dir", ""),
+            item.get("group", ""),
         ]).lower()
         self.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.customContextMenuRequested.connect(self.show_context_menu)
@@ -2172,15 +2297,37 @@ class StartupItemWidget(QFrame):
         title_row.addWidget(name_label)
         self.name_label = name_label
 
+        group = str(self.item.get("group", "") or "").strip()
+        if group:
+            title_row.addWidget(self._badge(group.upper(), CP_TEXT_DIM, f"Group: {group}"))
+        ord_val = int(self.item.get("order", 100) if self.item.get("order") is not None else 100)
+        if ord_val != 100:
+            title_row.addWidget(self._badge(f"#{ord_val}", CP_TEXT_DIM, f"Startup order: {ord_val} (lower launches first)"))
         if self.item.get("run_as_admin"):
             title_row.addWidget(self._badge("ADMIN", CP_RED, "Runs via myStartup_admin.ps1 (elevated task)"))
+        if self.item.get("skip_if_running"):
+            title_row.addWidget(self._badge("GUARD", CP_GREEN, "Skips launch if already running"))
+        if self.item.get("log_output"):
+            title_row.addWidget(self._badge("LOG", CP_CYAN, "Captures stdout/stderr to logs/"))
         if self.item.get("custom_ps1_enabled"):
             title_row.addWidget(self._badge("CUSTOM", CP_CYAN, "Uses custom raw ps1_command override"))
         delay = int(self.item.get("delay_seconds", 0) or 0)
         if delay > 0:
-            title_row.addWidget(self._badge(f"+{delay}s", CP_ORANGE, f"Delays startup by {delay}s"))
+            title_row.addWidget(self._badge(f"+{delay}s", CP_ORANGE, f"Delays startup by {delay}s (cumulative)"))
+        if self.duplicate_names:
+            dup_tip = "Same executable/script path as: " + ", ".join(self.duplicate_names)
+            title_row.addWidget(self._badge("DUP", CP_ORANGE, dup_tip))
         if self.missing_reason:
             title_row.addWidget(self._badge("MISSING", CP_RED, self.missing_reason))
+
+        ts = self.item.get("added_at", 0)
+        meta_parts = []
+        if ts:
+            meta_parts.append(f"Added: {time.strftime('%Y-%m-%d', time.localtime(ts))}")
+        meta_parts.append(f"Order: #{ord_val}")
+        if group:
+            meta_parts.append(f"Group: {group}")
+        self.setToolTip("  ·  ".join(meta_parts))
 
         for src in self.external_sources:
             label = src["label"]
@@ -2228,9 +2375,19 @@ class StartupItemWidget(QFrame):
         edit_action.triggered.connect(lambda: self.edited.emit(self.item))
         menu.addAction(edit_action)
 
+        if self.missing_reason and not self.item.get("custom_ps1_enabled"):
+            relocate_action = QAction("Relocate Missing File...", self)
+            relocate_action.triggered.connect(lambda: self.relocate_requested.emit(self.item))
+            menu.addAction(relocate_action)
+
         open_loc_action = QAction("Open File Location", self)
         open_loc_action.triggered.connect(lambda: self.open_location_requested.emit(self.item))
         menu.addAction(open_loc_action)
+
+        if self.item.get("log_output"):
+            view_logs_action = QAction("View Output Log", self)
+            view_logs_action.triggered.connect(lambda: self.view_logs_requested.emit(self.item))
+            menu.addAction(view_logs_action)
 
         if any(src.get("removable") for src in self.external_sources):
             disable_ext_action = QAction("Disable External Source(s)", self)
@@ -2286,12 +2443,13 @@ class ItemDialog(QDialog):
         self.result_data = None
         self.analysis_worker = None
         self.setWindowTitle("Edit Startup Entry" if item else "New Startup Entry")
-        self.resize(650, 740)
-        self.setMinimumSize(560, 620)
+        self.resize(680, 820)
+        self.setMinimumSize(580, 680)
         self.setStyleSheet(DIALOG_STYLE)
         self.setup_ui()
         if item:
             self.load_data()
+        self.update_ps1_preview()
 
     def _field_label(self, text: str) -> QLabel:
         lbl = QLabel(text)
@@ -2323,17 +2481,37 @@ class ItemDialog(QDialog):
         type_col.addWidget(self.type_combo)
         top_row.addLayout(type_col, stretch=1)
 
+        group_col = QVBoxLayout()
+        group_col.addWidget(self._field_label("Group (optional)"))
+        self.group_combo = QComboBox()
+        self.group_combo.setEditable(True)
+        self.group_combo.setFixedHeight(34)
+        self.group_combo.addItems(["", "Core", "Flask", "Network", "Desktop", "Media", "Tools"])
+        group_col.addWidget(self.group_combo)
+        top_row.addLayout(group_col, stretch=1)
+
+        order_col = QVBoxLayout()
+        order_col.addWidget(self._field_label("Order"))
+        self.order_spin = QSpinBox()
+        self.order_spin.setFixedHeight(34)
+        self.order_spin.setRange(0, 9999)
+        self.order_spin.setValue(100)
+        self.order_spin.setToolTip("Lower numbers launch first inside myStartup.ps1 (default: 100)")
+        order_col.addWidget(self.order_spin)
+        top_row.addLayout(order_col)
+
         delay_col = QVBoxLayout()
-        delay_col.addWidget(self._field_label("Startup Delay (seconds)"))
+        delay_col.addWidget(self._field_label("Delay (cumulative)"))
         self.delay_spin = QSpinBox()
         self.delay_spin.setFixedHeight(34)
         self.delay_spin.setRange(0, 600)
         self.delay_spin.setSuffix(" s")
+        self.delay_spin.setToolTip("Waits N seconds sequentially before launching this item")
         delay_col.addWidget(self.delay_spin)
         top_row.addLayout(delay_col)
         layout.addLayout(top_row)
 
-        layout.addWidget(self._field_label("Execution Tag (Metadata)"))
+        layout.addWidget(self._field_label("Execution Tag (metadata only — PS1 generator uses file extension)"))
         protocol_layout = QHBoxLayout()
         self.protocol_group = QButtonGroup(self)
         radio_style = f"""
@@ -2425,6 +2603,51 @@ class ItemDialog(QDialog):
         checks_layout.addStretch()
         layout.addLayout(checks_layout)
 
+        extra_checks = QHBoxLayout()
+        extra_checks.setSpacing(18)
+        self.skip_running_check = QCheckBox("Skip if already running")
+        self.skip_running_check.setStyleSheet(f"""
+            QCheckBox {{ color: {CP_GREEN}; font-family: '{FONT_UI}'; font-weight: 600; font-size: 11px; spacing: 8px; }}
+            QCheckBox::indicator {{ width: 14px; height: 14px; border: 1px solid {CP_BORDER_HI}; border-radius: 3px; background: {CP_SURFACE_ALT}; }}
+            QCheckBox::indicator:checked {{ background: {CP_GREEN}; border: 1px solid {CP_GREEN}; }}
+        """)
+        self.log_output_check = QCheckBox("Capture stdout/stderr to logs/ (non-admin)")
+        self.log_output_check.setStyleSheet(f"""
+            QCheckBox {{ color: {CP_TEXT_DIM}; font-family: '{FONT_UI}'; font-weight: 600; font-size: 11px; spacing: 8px; }}
+            QCheckBox::indicator {{ width: 14px; height: 14px; border: 1px solid {CP_BORDER_HI}; border-radius: 3px; background: {CP_SURFACE_ALT}; }}
+            QCheckBox::indicator:checked {{ background: {CP_CYAN}; border: 1px solid {CP_CYAN}; }}
+        """)
+        extra_checks.addWidget(self.skip_running_check)
+        extra_checks.addWidget(self.log_output_check)
+        extra_checks.addStretch()
+        layout.addLayout(extra_checks)
+
+        layout.addWidget(self._field_label("Live PowerShell Preview"))
+        self.preview_box = QPlainTextEdit()
+        self.preview_box.setReadOnly(True)
+        self.preview_box.setMaximumHeight(68)
+        self.preview_box.setStyleSheet(
+            f"QPlainTextEdit {{ background-color: {CP_SURFACE}; color: {CP_GREEN}; "
+            f"border: 1px solid {CP_BORDER}; border-radius: 6px; font-family: '{FONT_MONO}'; font-size: 10px; padding: 6px; }}"
+        )
+        layout.addWidget(self.preview_box)
+
+        for sig in (
+            self.name_input.textChanged,
+            self.path_input.textChanged,
+            self.args_input.textChanged,
+            self.workdir_input.textChanged,
+            self.ps1_input.textChanged,
+            self.delay_spin.valueChanged,
+            self.order_spin.valueChanged,
+            self.custom_ps1_check.toggled,
+            self.hide_check.toggled,
+            self.admin_check.toggled,
+            self.skip_running_check.toggled,
+            self.log_output_check.toggled,
+        ):
+            sig.connect(self.update_ps1_preview)
+
         layout.addStretch()
 
         btn_layout = QHBoxLayout()
@@ -2439,6 +2662,28 @@ class ItemDialog(QDialog):
 
     def toggle_custom_ps1_input(self, checked: bool):
         self.ps1_input.setEnabled(checked)
+
+    def update_ps1_preview(self):
+        parent = self.parent()
+        logs_dir = get_item_logs_dir(parent.ps1_file_path) if hasattr(parent, "ps1_file_path") else ""
+        preview_item = {
+            "id": (self.item or {}).get("id", "preview"),
+            "name": self.name_input.text().strip() or "Unnamed",
+            "paths": [self.path_input.text().strip()],
+            "Command": self.args_input.text(),
+            "working_dir": self.workdir_input.text().strip(),
+            "delay_seconds": int(self.delay_spin.value()),
+            "custom_ps1_enabled": self.custom_ps1_check.isChecked(),
+            "ps1_command": self.ps1_input.text().strip(),
+            "hide_terminal": self.hide_check.isChecked(),
+            "run_as_admin": self.admin_check.isChecked(),
+            "skip_if_running": self.skip_running_check.isChecked(),
+            "log_output": self.log_output_check.isChecked(),
+        }
+        if not preview_item["paths"][0] and not (preview_item["custom_ps1_enabled"] and preview_item["ps1_command"]):
+            self.preview_box.setPlainText("# Enter a path or custom PS1 command to preview output...")
+            return
+        self.preview_box.setPlainText(build_ps1_invocation(preview_item, include_delay=True, logs_dir=logs_dir))
 
     def browse_file(self):
         filename, _ = QFileDialog.getOpenFileName(
@@ -2549,6 +2794,8 @@ class ItemDialog(QDialog):
     def load_data(self):
         self.name_input.setText(self.item.get("name", ""))
         self.type_combo.setCurrentText(self.item.get("type", "Command"))
+        self.group_combo.setCurrentText(str(self.item.get("group", "") or ""))
+        self.order_spin.setValue(int(self.item.get("order", 100) if self.item.get("order") is not None else 100))
         self.path_input.setText(get_item_path(self.item))
         self.args_input.setText(self.item.get("Command", ""))
         self.workdir_input.setText(self.item.get("working_dir", ""))
@@ -2560,6 +2807,8 @@ class ItemDialog(QDialog):
         self._apply_exec_type(self.item.get("ExecutableType", "other"))
         self.admin_check.setChecked(bool(self.item.get("run_as_admin", False)))
         self.hide_check.setChecked(get_item_hide_terminal(self.item))
+        self.skip_running_check.setChecked(bool(self.item.get("skip_if_running", False)))
+        self.log_output_check.setChecked(bool(self.item.get("log_output", False)))
 
     def save_item(self):
         name = self.name_input.text().strip()
@@ -2583,6 +2832,8 @@ class ItemDialog(QDialog):
             "id": merged.get("id") or uuid.uuid4().hex,
             "name": name,
             "type": self.type_combo.currentText(),
+            "group": self.group_combo.currentText().strip(),
+            "order": int(self.order_spin.value()),
             "paths": [path],
             "Command": self.args_input.text(),
             "working_dir": self.workdir_input.text().strip(),
@@ -2592,6 +2843,8 @@ class ItemDialog(QDialog):
             "ExecutableType": self._selected_exec_type(),
             "run_as_admin": self.admin_check.isChecked(),
             "hide_terminal": self.hide_check.isChecked(),
+            "skip_if_running": self.skip_running_check.isChecked(),
+            "log_output": self.log_output_check.isChecked(),
             "script_enabled": bool(merged.get("script_enabled", False)),
             "added_at": merged.get("added_at", time.time()),
         })
@@ -2734,6 +2987,7 @@ class MainWindow(QMainWindow):
         self._load_failed = False
         self.active_filter = "all"
         self._missing_reason_cache: dict[str, str] = {}
+        self._duplicate_map: dict[str, list[str]] = {}
         self._user_task_state = "UNKNOWN"
         self._admin_task_state = "UNKNOWN"
         self._status_timer = QTimer(self)
@@ -2748,7 +3002,9 @@ class MainWindow(QMainWindow):
 
         self.settings = QSettings("nahid6970", "StartupManager")
         self.ps1_file_path = os.path.normpath(str(self.settings.value("ps1_file_path", DEFAULT_PS1)))
-        self.sort_by = str(self.settings.value("sort_by", "Name"))
+        self.sort_by = str(self.settings.value("sort_by", "Order"))
+        if self.sort_by not in ("Order", "Name", "Date"):
+            self.sort_by = "Order"
         self.sort_order = str(self.settings.value("sort_order", "ASC"))
 
         self.load_items()
@@ -2842,10 +3098,11 @@ class MainWindow(QMainWindow):
         action_bar = QHBoxLayout()
         action_bar.setSpacing(8)
 
-        search_wrap = QFrame()
-        search_wrap.setObjectName("searchWrap")
-        search_wrap.setFixedHeight(34)
-        search_wrap.setStyleSheet(f"""
+        self.search_wrap = QFrame()
+        self.search_wrap.setObjectName("searchWrap")
+        self.search_wrap.setProperty("focused", False)
+        self.search_wrap.setFixedHeight(34)
+        self.search_wrap.setStyleSheet(f"""
             QFrame#searchWrap {{
                 background-color: {CP_SURFACE};
                 border: 1px solid {CP_BORDER};
@@ -2854,23 +3111,28 @@ class MainWindow(QMainWindow):
             QFrame#searchWrap:hover {{
                 border-color: {CP_BORDER_HI};
             }}
+            QFrame#searchWrap[focused="true"] {{
+                border-color: {CP_CYAN};
+                background-color: {CP_SURFACE_ALT};
+            }}
         """)
-        sw_layout = QHBoxLayout(search_wrap)
+        sw_layout = QHBoxLayout(self.search_wrap)
         sw_layout.setContentsMargins(10, 0, 8, 0)
         sw_layout.setSpacing(6)
         search_icon = QLabel()
         search_icon.setPixmap(render_svg_icon(SVGS["SEARCH"], CP_MUTED, 14).pixmap(14, 14))
         sw_layout.addWidget(search_icon)
         self.search_input = QLineEdit()
-        self.search_input.setPlaceholderText("Search name, path, args...  (Ctrl+F)")
+        self.search_input.setPlaceholderText("Search name, path, args, group...  (Ctrl+F)")
         self.search_input.setClearButtonEnabled(True)
         self.search_input.setFont(QFont(FONT_UI, 9))
         self.search_input.setStyleSheet(
             f"QLineEdit {{ background: transparent; border: none; color: {CP_TEXT}; padding: 0px; }}"
         )
+        self.search_input.installEventFilter(self)
         self.search_input.textChanged.connect(lambda _: self._search_timer.start())
         sw_layout.addWidget(self.search_input, stretch=1)
-        action_bar.addWidget(search_wrap, stretch=1)
+        action_bar.addWidget(self.search_wrap, stretch=1)
 
         # Import dropdown menu (keeps Registry / Folders / Tasks clean & accessible)
         import_menu = QMenu(self)
@@ -2962,9 +3224,9 @@ class MainWindow(QMainWindow):
         filter_strip.addWidget(sort_lbl)
 
         self.sort_combo = QComboBox()
-        self.sort_combo.addItems(["Name", "Date"])
+        self.sort_combo.addItems(["Order", "Name", "Date"])
         self.sort_combo.setCurrentText(self.sort_by)
-        self.sort_combo.setFixedSize(84, 26)
+        self.sort_combo.setFixedSize(88, 26)
         self.sort_combo.setStyleSheet(COMBO_STYLE)
         self.sort_combo.currentTextChanged.connect(self.change_sort)
         filter_strip.addWidget(self.sort_combo)
@@ -3115,15 +3377,30 @@ class MainWindow(QMainWindow):
             item["id"]: check_item_missing_reason(item, which_cache=which_cache)
             for item in self.items
         }
+        self._duplicate_map = compute_duplicate_target_map(self.items)
 
     def _item_has_warning(self, item: dict) -> bool:
         if self._missing_reason_cache.get(item["id"]):
+            return True
+        if self._duplicate_map.get(item["id"]):
             return True
         if item.get("script_enabled"):
             ext = self.external_sources_map.get(item["name"].lower(), [])
             if any("BLOCKED" not in s["label"] for s in ext):
                 return True
         return False
+
+    def eventFilter(self, obj, event):
+        if obj is getattr(self, "search_input", None):
+            if event.type() == QEvent.Type.FocusIn:
+                self.search_wrap.setProperty("focused", True)
+                self.search_wrap.style().unpolish(self.search_wrap)
+                self.search_wrap.style().polish(self.search_wrap)
+            elif event.type() == QEvent.Type.FocusOut:
+                self.search_wrap.setProperty("focused", False)
+                self.search_wrap.style().unpolish(self.search_wrap)
+                self.search_wrap.style().polish(self.search_wrap)
+        return super().eventFilter(obj, event)
 
     def update_stats(self):
         total = len(self.items)
@@ -3312,11 +3589,15 @@ class MainWindow(QMainWindow):
                 is_active = bool(item.get("script_enabled", False))
                 (active_list if is_active else inactive_list).append((item, is_active))
 
-            key_fn = (
-                (lambda x: x[0]["name"].lower())
-                if self.sort_by == "Name"
-                else (lambda x: x[0].get("added_at", 0))
-            )
+            if self.sort_by == "Name":
+                key_fn = lambda x: x[0]["name"].lower()
+            elif self.sort_by == "Date":
+                key_fn = lambda x: x[0].get("added_at", 0)
+            else:
+                key_fn = lambda x: (
+                    int(x[0].get("order", 100) if x[0].get("order") is not None else 100),
+                    x[0]["name"].lower(),
+                )
             is_rev = self.sort_order == "DESC"
             active_list.sort(key=key_fn, reverse=is_rev)
             inactive_list.sort(key=key_fn, reverse=is_rev)
@@ -3324,11 +3605,13 @@ class MainWindow(QMainWindow):
             for item, is_active in active_list + inactive_list:
                 ext_sources = self.external_sources_map.get(item["name"].lower(), [])
                 missing_reason = self._missing_reason_cache.get(item["id"], "")
+                dup_names = self._duplicate_map.get(item["id"], [])
                 widget = StartupItemWidget(
                     item,
                     is_active=is_active,
                     external_sources=ext_sources,
                     missing_reason=missing_reason,
+                    duplicate_names=dup_names,
                 )
                 widget.toggled.connect(self.handle_toggle)
                 widget.launched.connect(self.handle_launch)
@@ -3336,6 +3619,8 @@ class MainWindow(QMainWindow):
                 widget.deleted.connect(self.handle_delete)
                 widget.disable_external_requested.connect(self.handle_disable_external)
                 widget.open_location_requested.connect(self.handle_open_location)
+                widget.relocate_requested.connect(self.handle_relocate)
+                widget.view_logs_requested.connect(self.handle_view_item_logs)
                 self.widgets_map[item["id"]] = widget
                 target_col = self.cmd_container if item.get("type") == "Command" else self.app_container
                 target_col.addWidget(widget)
@@ -3428,8 +3713,14 @@ class MainWindow(QMainWindow):
             force_admin = bool(item.get("_run_as_admin") or item.get("run_as_admin", False))
             need_runas = force_admin and not is_process_admin()
             log_path = get_log_path(self.ps1_file_path)
+            logs_dir = get_item_logs_dir(self.ps1_file_path)
             helper = PS1_HELPER_TEMPLATE.format(label="MANUAL TEST", log_path=ps_quote(log_path))
-            invocation = build_ps1_invocation(item, include_delay=False, force_runas=need_runas)
+            invocation = build_ps1_invocation(
+                item,
+                include_delay=False,
+                force_runas=need_runas,
+                logs_dir=logs_dir,
+            )
             script = f"{helper}\n{invocation}\n"
             subprocess.Popen(
                 [
@@ -3459,7 +3750,7 @@ class MainWindow(QMainWindow):
                 cleanup_legacy_wrappers(old_name)
             self.save_items()
             self.generate_ps1()
-            self._missing_reason_cache[dlg.result_data["id"]] = check_item_missing_reason(dlg.result_data)
+            self._rebuild_missing_cache()
             self.refresh_external_sources_sync()
             self.populate_lists()
 
@@ -3472,7 +3763,7 @@ class MainWindow(QMainWindow):
         if QMessageBox.question(self, "Confirm Delete", prompt) != QMessageBox.StandardButton.Yes:
             return
         self.items = [i for i in self.items if i["id"] != item["id"]]
-        self._missing_reason_cache.pop(item["id"], None)
+        self._rebuild_missing_cache()
         cleanup_legacy_wrappers(item["name"])
         self.save_items()
         self.generate_ps1()
@@ -3536,13 +3827,61 @@ class MainWindow(QMainWindow):
                 return
         self.update_status("NO EXISTING PATH TO OPEN", is_error=True)
 
+    def handle_relocate(self, item: dict):
+        current_path = get_item_path(item)
+        missing_script = ""
+        if is_interpreter_path(current_path):
+            cand = extract_script_path_from_args(item.get("Command", ""))
+            if cand and not os.path.exists(os.path.expandvars(os.path.expanduser(cand))):
+                missing_script = cand
+        target_to_fix = missing_script or current_path
+        start_dir = ""
+        if target_to_fix:
+            parent = os.path.dirname(os.path.expandvars(os.path.expanduser(target_to_fix)))
+            if os.path.isdir(parent):
+                start_dir = parent
+            elif os.path.isdir(os.path.dirname(parent)):
+                start_dir = os.path.dirname(parent)
+        chosen, _ = QFileDialog.getOpenFileName(
+            self,
+            f"Relocate File for '{item['name']}'",
+            start_dir,
+            "Executables & Scripts (*.exe *.py *.pyw *.ahk *.ps1 *.bat *.cmd);;All Files (*.*)",
+        )
+        if not chosen:
+            return
+        new_path = os.path.normpath(chosen)
+        if missing_script:
+            raw_cmd = item.get("Command", "")
+            item["Command"] = raw_cmd.replace(missing_script, new_path, 1)
+        else:
+            item["paths"] = [new_path]
+        self.save_items()
+        self.generate_ps1()
+        self._rebuild_missing_cache()
+        self.populate_lists()
+        self.update_status(f"RELOCATED: {item['name']}")
+
+    def handle_view_item_logs(self, item: dict):
+        out_log, err_log = get_item_log_paths(get_item_logs_dir(self.ps1_file_path), item)
+        target = err_log if (os.path.isfile(err_log) and os.path.getsize(err_log) > 0) else out_log
+        if not os.path.isfile(target):
+            QMessageBox.information(
+                self,
+                "No Output Log Yet",
+                f"No log files have been written yet for '{item['name']}'.\n\n"
+                f"Expected stdout: {out_log}\nExpected stderr: {err_log}",
+            )
+            return
+        LogViewerDialog(target, self).exec()
+
     def add_item(self):
         existing_names = [i["name"] for i in self.items]
         dlg = ItemDialog(self, existing_names=existing_names)
         if dlg.exec() and dlg.result_data:
             dlg.result_data["added_at"] = time.time()
             self.items.append(dlg.result_data)
-            self._missing_reason_cache[dlg.result_data["id"]] = check_item_missing_reason(dlg.result_data)
+            self._rebuild_missing_cache()
             self.save_items()
             self.generate_ps1()
             self.refresh_external_sources_sync()
@@ -3733,6 +4072,19 @@ class MainWindow(QMainWindow):
             self.subtitle_lbl.setText(self.ps1_file_path)
             self.settings.setValue("ps1_file_path", self.ps1_file_path)
             self.generate_ps1(notify=True)
+            has_task = (
+                self._user_task_state in ("READY", "RUNNING")
+                or self._admin_task_state in ("READY", "RUNNING")
+            )
+            if has_task:
+                reply = QMessageBox.question(
+                    self,
+                    "Update Boot Tasks?",
+                    "Your PS1 script path changed. Open Bootstrap Logon Tasks to update "
+                    "the Scheduled Task(s) to point to the new file?",
+                )
+                if reply == QMessageBox.StandardButton.Yes:
+                    self.open_bootstrap_tasks()
 
     def open_gemini_settings(self):
         GeminiSettingsDialog(self.settings, self).exec()
