@@ -277,7 +277,7 @@
     "hide_terminal": false,
     "run_as_admin": false,
     "delay_seconds": 0,
-    "script_enabled": false,
+    "script_enabled": true,
     "custom_ps1_enabled": false,
     "ps1_command": "",
     "ExecutableType": "other",
