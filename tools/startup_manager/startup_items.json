@@ -2018,7 +2018,7 @@
     "ExecutableType": "ahk_v2",
     "run_as_admin": false,
     "hide_terminal": true,
-    "script_enabled": true,
+    "script_enabled": false,
     "added_at": 1792934191.936769,
     "id": "cd5031a76b3c44e0b7dbb7a427df25a4",
     "working_dir": "",
