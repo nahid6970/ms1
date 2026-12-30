@@ -499,6 +499,11 @@
             "kind": "Exe",
             "id": "Notepad.exe",
             "matching_strategy": "Legacy"
+        },
+        {
+            "kind": "Title",
+            "id": "NetGuard",
+            "matching_strategy": "Equals"
         }
     ],
     "tray_and_multi_window_applications": [
