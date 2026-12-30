@@ -298,12 +298,14 @@ button, input, select { font-family: inherit; }
 }
 
 .graph-sidebar {
-  width: 300px;
+  width: clamp(335px, 31vw, 395px);
   flex-shrink: 0;
   display: none;
   flex-direction: column;
   background: rgba(0, 0, 0, 0.14);
   border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 28px; /* aligns bottom border cleanly with .graph-axis-line baseline */
   min-height: 0;
   overflow: hidden;
 }
@@ -318,31 +320,52 @@ button, input, select { font-family: inherit; }
   .graph-sidebar {
     width: 100%;
     max-height: 44%;
+    margin-bottom: 0;
     border-right: none;
+    border-bottom: none;
     border-top: 1px solid var(--border);
   }
 }
 
-.gs-controls {
+.gs-toolbar {
   display: flex;
   align-items: center;
-  gap: 5px;
-  padding: 8px 10px 6px;
+  gap: 4px;
+  padding: 7px 8px;
+  border-bottom: 1px solid var(--border);
+  min-width: 0;
 }
-.gs-controls .cselect { flex: 1; min-width: 0; }
-.gs-controls .cselect .cselect-trigger {
-  padding: 5px 8px;
-  font-size: 11.5px;
-  border-radius: 999px;
+.gs-search {
+  flex: 1 1 68px;
+  min-width: 52px;
+  padding: 4px 8px !important;
+  font-size: 11px !important;
+  border-radius: 8px !important;
+  height: 26px;
+}
+.graph-sidebar .gs-toolbar .cselect {
+  min-width: 0 !important;
+  flex: 0 0 auto;
+}
+.graph-sidebar .gs-toolbar .cselect .cselect-trigger {
+  padding: 4px 7px;
+  font-size: 11px;
+  border-radius: 8px;
+  gap: 4px;
+  height: 26px;
+}
+.graph-sidebar .gs-toolbar .cselect .cselect-chev {
+  width: 11px;
+  height: 11px;
 }
 .gs-close-btn {
-  width: 26px;
-  height: 26px;
-  border-radius: 50%;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
   border: 1px solid var(--border);
   background: var(--bg-pill);
   color: var(--text-muted);
-  font-size: 15px;
+  font-size: 14px;
   line-height: 1;
   cursor: pointer;
   flex-shrink: 0;
@@ -352,23 +375,6 @@ button, input, select { font-family: inherit; }
   transition: 0.14s;
 }
 .gs-close-btn:hover { background: var(--bg-card-hover); color: var(--text); }
-
-.gs-search-row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 0 10px 8px;
-  border-bottom: 1px solid var(--border);
-}
-.gs-search {
-  flex: 1;
-  min-width: 0;
-  padding: 5px 9px !important;
-  font-size: 11.5px !important;
-  border-radius: 8px !important;
-}
-.gs-search-row .cselect { flex-shrink: 0; min-width: 76px; }
-.gs-search-row .cselect .cselect-trigger { padding: 5px 8px; font-size: 11px; border-radius: 8px; }
 
 .gs-slice-bar {
   display: none;

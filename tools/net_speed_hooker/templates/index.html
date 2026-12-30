@@ -105,12 +105,13 @@
     <div class="view-panel active" id="subview-graph">
       <div class="graph-workspace">
         <aside class="graph-sidebar" id="graphSidebar">
-          <div class="gs-controls">
+          <div class="gs-toolbar">
+            <input class="filter-input gs-search" id="gsSearchInput" placeholder="Search..." />
             <select id="gsKindSelect" title="Breakdown Dimension">
               <option value="apps" selected>Apps</option>
               <option value="hosts">Hosts</option>
-              <option value="protos">Traffic Type</option>
-              <option value="countries">Countries</option>
+              <option value="protos">Type</option>
+              <option value="countries">Geo</option>
             </select>
             <select id="scopeSelect" title="Network Scope">
               <option value="all">All</option>
@@ -122,10 +123,6 @@
               <option value="dl">↓ DL</option>
               <option value="ul">↑ UL</option>
             </select>
-            <button class="gs-close-btn" id="gsCloseBtn" title="Close sidebar">×</button>
-          </div>
-          <div class="gs-search-row">
-            <input class="filter-input gs-search" id="gsSearchInput" placeholder="Search apps / hosts..." />
             <select id="minBytesSelect" title="Minimum Usage">
               <option value="0">0 B+</option>
               <option value="1024">1 KB+</option>
@@ -134,6 +131,7 @@
               <option value="10485760">10 MB+</option>
               <option value="104857600">100 MB+</option>
             </select>
+            <button class="gs-close-btn" id="gsCloseBtn" title="Close sidebar">×</button>
           </div>
           <div class="gs-slice-bar" id="gsSliceBar">
             <span class="gs-slice-label" id="gsSliceText"></span>
