@@ -2455,22 +2455,42 @@ class BootstrapTasksDialog(QDialog):
         self._apply_states(user_state, admin_state)
         self.main_window._on_bootstrap_status_ready(user_state, admin_state)
 
+    def _on_status_worker_finished(self):
+        if self.sender() is self._status_worker:
+            self._status_worker = None
+
     def _detach_worker(self):
-        if self._status_worker and self._status_worker.isRunning():
-            try:
-                self._status_worker.completed.disconnect(self._on_status_ready)
-            except TypeError:
-                pass
-            self._status_worker.setParent(self.main_window)
+        worker = self._status_worker
+        self._status_worker = None
+        if worker is None:
+            return
+        try:
+            if worker.isRunning():
+                try:
+                    worker.completed.disconnect(self._on_status_ready)
+                except (TypeError, RuntimeError):
+                    pass
+                try:
+                    worker.finished.disconnect(self._on_status_worker_finished)
+                except (TypeError, RuntimeError):
+                    pass
+                worker.setParent(self.main_window)
+        except RuntimeError:
+            pass
 
     def refresh_status(self):
-        if self._status_worker and self._status_worker.isRunning():
-            return
+        if self._status_worker is not None:
+            try:
+                if self._status_worker.isRunning():
+                    return
+            except RuntimeError:
+                self._status_worker = None
         user_ps1 = self.main_window.ps1_file_path
         admin_ps1 = get_admin_ps1_path(user_ps1)
         worker = BootstrapStatusWorker(user_ps1, admin_ps1, self)
         self._status_worker = worker
         worker.completed.connect(self._on_status_ready)
+        worker.finished.connect(self._on_status_worker_finished)
         worker.finished.connect(worker.deleteLater)
         worker.start()
 
@@ -4107,7 +4127,7 @@ class MainWindow(QMainWindow):
                 elif needle and needle not in widget._search_haystack:
                     visible = False
 
-                if widget.isVisible() != visible:
+                if (not widget.isHidden()) != visible:
                     widget.setVisible(visible)
                 if visible:
                     shown += 1
