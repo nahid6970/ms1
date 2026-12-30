@@ -23,20 +23,29 @@ from pathlib import Path
 # Keep this launcher self-contained so `python region_screenshot.py` works.
 # Package names are declared explicitly because import names and PyPI names
 # are not always the same (for example, PIL is provided by Pillow).
-DEPENDENCIES = (
+_T0 = time.perf_counter()
+
+CORE_DEPENDENCIES = (
     ("PIL", "Pillow"),
     ("PyQt6", "PyQt6"),
     ("win32clipboard", "pywin32"),
+)
+OCR_DEPENDENCIES = (
     ("pytesseract", "pytesseract"),
     ("numpy", "numpy"),
     ("easyocr", "easyocr"),
 )
 
 
-def ensure_dependencies():
+def _dbg_time(label):
+    if os.environ.get("SCREENSHOT_DEBUG") == "1":
+        print(f"[startup +{(time.perf_counter() - _T0) * 1000:6.1f} ms] {label}", flush=True)
+
+
+def ensure_dependencies(deps=CORE_DEPENDENCIES):
     missing = [
         package
-        for module, package in DEPENDENCIES
+        for module, package in deps
         if importlib.util.find_spec(module) is None
     ]
     if not missing:
@@ -56,10 +65,11 @@ def ensure_dependencies():
 
 
 ensure_dependencies()
+_dbg_time("core deps checked")
 
-from PIL import Image, ImageDraw, ImageGrab, ImageQt
+from PIL import Image, ImageDraw, ImageGrab
 from PyQt6.QtCore import QByteArray, QPoint, QRect, QSize, Qt, QThread, pyqtSignal
-from PyQt6.QtGui import QColor, QFont, QIcon, QPainter, QPainterPath, QPen, QPixmap, QPolygon
+from PyQt6.QtGui import QColor, QFont, QIcon, QImage, QPainter, QPainterPath, QPen, QPixmap, QPolygon
 from PyQt6.QtSvg import QSvgRenderer
 from PyQt6.QtWidgets import (QApplication, QDialog, QFileDialog, QFrame, QGraphicsDropShadowEffect,
     QGridLayout, QHBoxLayout, QLabel, QMessageBox, QPushButton, QScrollArea, QTextEdit,
@@ -106,7 +116,21 @@ def capture_screen():
     try: return ImageGrab.grab(all_screens=True,include_layered_windows=True)
     except TypeError: return ImageGrab.grab(all_screens=True)
 
-def pil_to_pixmap(image): return QPixmap.fromImage(ImageQt.toqimage(image.convert("RGBA")))
+def pil_to_qimage(image):
+    if image.mode=="RGB":
+        data=image.tobytes("raw","RGB")
+        return QImage(data,image.width,image.height,image.width*3,QImage.Format.Format_RGB888).copy()
+    rgba=image if image.mode=="RGBA" else image.convert("RGBA")
+    data=rgba.tobytes("raw","RGBA")
+    return QImage(data,rgba.width,rgba.height,rgba.width*4,QImage.Format.Format_RGBA8888).copy()
+
+def pil_to_pixmap(image):
+    if image.mode=="RGB":
+        data=image.tobytes("raw","RGB")
+        return QPixmap.fromImage(QImage(data,image.width,image.height,image.width*3,QImage.Format.Format_RGB888))
+    rgba=image if image.mode=="RGBA" else image.convert("RGBA")
+    data=rgba.tobytes("raw","RGBA")
+    return QPixmap.fromImage(QImage(data,rgba.width,rgba.height,rgba.width*4,QImage.Format.Format_RGBA8888))
 
 def send_to_clipboard(image,text_path=None):
     """Copy both an image and a file item for editors and Windows Explorer."""
@@ -130,7 +154,7 @@ def send_to_clipboard(image,text_path=None):
     except Exception:
         app=QApplication.instance()
         if not app: return False
-        app.clipboard().setImage(ImageQt.toqimage(image.convert("RGBA")))
+        app.clipboard().setImage(pil_to_qimage(image))
         if text_path: app.clipboard().setText(str(text_path))
         return True
 
@@ -348,18 +372,19 @@ def enumerate_windows(image,origin,exclude_hwnd=None):
     return windows
 
 class RegionSelector(QDialog):
-    def __init__(self,image,windows=None):
+    def __init__(self,image,windows=None,mode=None):
         super().__init__(None,Qt.WindowType.FramelessWindowHint|Qt.WindowType.WindowStaysOnTopHint)
         self.image=image
         self.origin=get_virtual_screen_origin(image)
-        self.windows=windows if windows is not None else enumerate_windows(image,self.origin)
-        self.mode=load_last_capture_mode()
+        self.windows=windows
+        self.mode=mode if mode in VALID_CAPTURE_MODES else load_last_capture_mode()
         self.start=self.end=self.selection=None
         self.lasso_points=[]
         self.hover_window=None
         self.hover_monitor=None
         self.result_image=None
-        self.pixmap=QPixmap()
+        self._base_pixmap=pil_to_pixmap(self.image)
+        self.pixmap=self._base_pixmap
         self.setMouseTracking(True)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setCursor(Qt.CursorShape.CrossCursor)
@@ -469,8 +494,16 @@ class RegionSelector(QDialog):
         self.toolbar.raise_()
 
     def _refresh_pixmap(self):
-        if self.width()>0 and self.height()>0:
-            self.pixmap=pil_to_pixmap(self.image).scaled(self.size(),Qt.AspectRatioMode.IgnoreAspectRatio,Qt.TransformationMode.FastTransformation)
+        if self.width()<=0 or self.height()<=0 or self._base_pixmap.isNull(): return
+        if self._base_pixmap.size()==self.size():
+            self.pixmap=self._base_pixmap
+        elif self.pixmap.size()!=self.size():
+            self.pixmap=self._base_pixmap.scaled(self.size(),Qt.AspectRatioMode.IgnoreAspectRatio,Qt.TransformationMode.FastTransformation)
+
+    def _ensure_windows(self):
+        if self.windows is None:
+            exclude=int(self.winId()) if self.isVisible() else None
+            self.windows=enumerate_windows(self.image,self.origin,exclude_hwnd=exclude)
 
     def _widget_to_image(self,pt):
         if self.width()<=0 or self.height()<=0: return (0,0)
@@ -491,6 +524,7 @@ class RegionSelector(QDialog):
         return QRect(x1,y1,max(1,x2-x1),max(1,y2-y1))
 
     def _window_at(self,pos):
+        if not self.windows: return None
         ix,iy=self._widget_to_image(pos)
         for win in self.windows:
             x1,y1,x2,y2=win["box"]
@@ -517,9 +551,9 @@ class RegionSelector(QDialog):
         p.setPen(QPen(QColor(CP_YELLOW),1))
         p.drawText(badge,Qt.AlignmentFlag.AlignCenter,text)
 
-    def set_mode(self,mode,allow_instant=True):
+    def set_mode(self,mode,allow_instant=True,save=True):
         if mode not in VALID_CAPTURE_MODES: mode="rect"
-        save_last_capture_mode(mode)
+        if save: save_last_capture_mode(mode)
         if allow_instant and mode=="fullscreen" and len(self.monitors)<=1:
             self.selection=(0,0,self.image.width,self.image.height)
             self.result_image=self.image.copy()
@@ -535,8 +569,11 @@ class RegionSelector(QDialog):
         cursor=Qt.CursorShape.CrossCursor if mode in ("rect","freeform") else Qt.CursorShape.PointingHandCursor
         self.setCursor(cursor)
         pos=self.mapFromGlobal(self.cursor().pos())
-        if mode=="window": self.hover_window=self._window_at(pos)
-        elif mode=="fullscreen": self.hover_monitor=self._monitor_at(pos)
+        if mode=="window":
+            self._ensure_windows()
+            self.hover_window=self._window_at(pos)
+        elif mode=="fullscreen":
+            self.hover_monitor=self._monitor_at(pos)
         self.setFocus()
         self.update()
 
@@ -570,7 +607,7 @@ class RegionSelector(QDialog):
         self.setGeometry(self.virtual_rect)
         self._refresh_pixmap()
         self._position_toolbar()
-        self.set_mode(self.mode,allow_instant=False)
+        self.set_mode(self.mode,allow_instant=False,save=False)
         super().showEvent(event)
 
     def resizeEvent(self,event):
@@ -681,9 +718,12 @@ class RegionSelector(QDialog):
 
     @classmethod
     def select(cls,image):
+        mode=load_last_capture_mode()
         origin=get_virtual_screen_origin(image)
-        windows=enumerate_windows(image,origin)
-        d=cls(image,windows); d.show(); d.raise_(); d.activateWindow()
+        windows=enumerate_windows(image,origin) if mode=="window" else None
+        _dbg_time(f"window enum (mode={mode})")
+        d=cls(image,windows,mode=mode); _dbg_time("selector init")
+        d.show(); d.raise_(); d.activateWindow(); _dbg_time("selector shown")
         if d.exec()==QDialog.DialogCode.Accepted:
             return d.result_image
         return None
@@ -1233,6 +1273,7 @@ class OCRWorker(QThread):
             if not text.strip(): raise RuntimeError("Tesseract returned no text")
         except Exception as tesseract_error:
             try:
+                ensure_dependencies(OCR_DEPENDENCIES)
                 import numpy as np, easyocr
                 if not hasattr(OCRWorker,"_readers"): OCRWorker._readers={}
                 reader=OCRWorker._readers.get(tuple(langs[0]))
@@ -1304,10 +1345,13 @@ class OCRDialog(QDialog):
         self.copy_btn.setText(" COPIED!")
 
 def main():
+    _dbg_time("imports complete")
     app=QApplication.instance() or QApplication(sys.argv)
     app.setStyleSheet(GLOBAL_QSS); app.setFont(QFont(UI_FONT,10))
+    _dbg_time("QApplication ready")
     try:
-        screen=capture_screen(); image=RegionSelector.select(screen)
+        screen=capture_screen(); _dbg_time("capture_screen done")
+        image=RegionSelector.select(screen)
         if image is None: return 0
         chooser=FolderChooser(load_folders(),image)
         chooser.show(); chooser.raise_(); chooser.activateWindow()
