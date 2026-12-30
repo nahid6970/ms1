@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NetGuard // GlassWire-Style Monitor</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="app-shell">
+  <!-- TOP NAVIGATION -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-title"><span class="brand-dot" id="statusDot"></span>NetGuard</div>
+      <div class="brand-sub" id="statusText">INITIALIZING...</div>
+    </div>
+    <nav class="nav-tabs">
+      <button class="nav-btn active" data-page="monitor">
+        <svg viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8"/><path d="M3 21h18"/></svg>
+        Traffic Monitor
+      </button>
+      <button class="nav-btn" data-page="protect">
+        <svg viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 5-3.5 8-7 9-3.5-1-7-4-7-9V6l7-3z"/></svg>
+        Protect <span class="badge hidden" id="alertBadge">0</span>
+      </button>
+      <button class="nav-btn" data-page="connections">
+        <svg viewBox="0 0 24 24"><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.5 11l7-4M8.5 13l7 4"/></svg>
+        Connections
+      </button>
+      <button class="nav-btn" data-page="resources">
+        <svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v4M15 1v4M9 19v4M15 19v4M1 9h4M1 15h4M19 9h4M19 15h4"/></svg>
+        Resources
+      </button>
+      <button class="nav-btn" data-page="settings">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 .99-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51.99H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        Settings
+      </button>
+    </nav>
+    <div class="topbar-right">
+      <button class="icon-btn" id="pauseBtn" title="Pause / Resume live updates">
+        <svg viewBox="0 0 24 24" id="pauseIcon"><rect x="6" y="5" width="4" height="14"/><rect x="14" y="5" width="4" height="14"/></svg>
+      </button>
+      <button class="icon-btn" id="themeBtn" title="Switch Theme (Dark Purple / Light / Cyber)">
+        <svg viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- ══ PAGE 1: TRAFFIC MONITOR ═══════════════════════════ -->
+  <section class="main-area view-panel active" id="page-monitor">
+    <div class="subbar">
+      <div class="subbar-left">
+        <button class="pill-btn" id="filterToggleBtn">☰ Filter</button>
+        <div class="active-filters" id="activeFilters"></div>
+      </div>
+      <div class="segmented">
+        <button class="seg-btn active" data-subview="graph" title="Traffic Graph">
+          <svg viewBox="0 0 24 24"><path d="M3 14c3-8 6 8 9 0s6-6 9-2"/></svg>
+        </button>
+        <button class="seg-btn" data-subview="usage" title="Usage Breakdown">
+          <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M15 4v16"/></svg>
+        </button>
+        <button class="seg-btn" data-subview="calendar" title="Daily History">
+          <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg>
+        </button>
+      </div>
+      <select class="pill-select" id="windowSelect">
+        <option value="60">1 Minute</option>
+        <option value="300" selected>5 Minutes</option>
+        <option value="900">15 Minutes</option>
+        <option value="3600">1 Hour</option>
+        <option value="86400">24 Hours</option>
+      </select>
+    </div>
+
+    <div class="filter-drawer" id="filterDrawer">
+      <label for="scopeSelect">Scope</label>
+      <select id="scopeSelect">
+        <option value="all">WAN & LAN</option>
+        <option value="wan">WAN Only</option>
+        <option value="lan">LAN Only</option>
+      </select>
+      <label for="minBytesSelect">Min Usage</label>
+      <select id="minBytesSelect">
+        <option value="0">All (0 B)</option>
+        <option value="1024">1 KB+</option>
+        <option value="102400">100 KB+</option>
+        <option value="1048576">1 MB+</option>
+        <option value="10485760">10 MB+</option>
+        <option value="104857600">100 MB+</option>
+      </select>
+      <label for="hostFilterInput">Host Search</label>
+      <input class="filter-input" id="hostFilterInput" placeholder="domain or IP..." />
+      <button class="btn" id="clearFiltersBtn">Clear Filters</button>
+    </div>
+
+    <!-- SUBVIEW: GRAPH -->
+    <div class="view-panel active" id="subview-graph">
+      <div class="graph-wrap">
+        <div class="y-scale-wrap">
+          <select class="y-scale-select" id="yScaleSelect">
+            <option value="0" selected>Auto Scale</option>
+            <option value="102400">100 KB/s</option>
+            <option value="409600">400 KB/s</option>
+            <option value="1048576">1 MB/s</option>
+            <option value="5242880">5 MB/s</option>
+            <option value="10485760">10 MB/s</option>
+            <option value="52428800">50 MB/s</option>
+            <option value="104857600">100 MB/s</option>
+          </select>
+        </div>
+        <canvas id="mainGraph"></canvas>
+        <div class="graph-tooltip" id="graphTooltip"></div>
+        <div class="graph-axis-line" id="graphAxis"></div>
+      </div>
+    </div>
+
+    <!-- SUBVIEW: 4-COLUMN USAGE BREAKDOWN -->
+    <div class="view-panel" id="subview-usage">
+      <div class="usage-grid">
+        <div class="usage-col">
+          <div class="col-title"><span>Apps</span><span id="cntApps">0</span></div>
+          <div id="listApps"></div>
+        </div>
+        <div class="usage-col">
+          <div class="col-title"><span>Hosts</span><span id="cntHosts">0</span></div>
+          <div id="listHosts"></div>
+        </div>
+        <div class="usage-col">
+          <div class="col-title"><span>Traffic Type</span><span id="cntProtos">0</span></div>
+          <div id="listProtos"></div>
+        </div>
+        <div class="usage-col">
+          <div class="col-title"><span>Countries</span><span id="cntCountries">0</span></div>
+          <div id="listCountries"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SUBVIEW: CALENDAR HISTORY -->
+    <div class="view-panel" id="subview-calendar">
+      <div class="page-scroll">
+        <div class="split-2">
+          <div class="card">
+            <div class="cal-header">
+              <button class="btn" id="calPrev">&lt;</button>
+              <div class="card-title" id="calMonthLabel">Month</div>
+              <button class="btn" id="calNext">&gt;</button>
+            </div>
+            <div class="cal-grid" id="calGrid"></div>
+          </div>
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title" id="calDayTitle">Daily Breakdown</div>
+              <div id="calDayTotals" class="cal-day-totals"></div>
+            </div>
+            <table class="data-table">
+              <thead><tr><th>Application</th><th>Download</th><th>Upload</th><th>Total</th></tr></thead>
+              <tbody id="calTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SHARED BOTTOM SUMMARY & TIMELINE SCRUBBER -->
+    <div class="bottom-dock" id="bottomDock">
+      <div class="summary-row">
+        <div class="gauge-cluster">
+          <div class="stat-side right">
+            <div class="stat-big" id="sumDlTotal">0 B</div>
+            <div class="stat-sub" id="sumDlSpeed">0 B/s</div>
+          </div>
+          <div class="arrow-ind dl">↓</div>
+          <div class="arc-box">
+            <svg viewBox="0 0 132 74">
+              <path d="M 14 68 A 52 52 0 0 1 118 68" fill="none" stroke="var(--bg-pill)" stroke-width="8" stroke-linecap="round"/>
+              <path id="arcDl" d="M 14 68 A 52 52 0 0 1 118 68" fill="none" stroke="var(--dl)" stroke-width="8" stroke-linecap="round" stroke-dasharray="163.36" stroke-dashoffset="163.36"/>
+              <path id="arcUl" d="M 14 68 A 52 52 0 0 1 118 68" fill="none" stroke="var(--ul)" stroke-width="8" stroke-linecap="round" stroke-dasharray="0 163.36" stroke-dashoffset="0"/>
+            </svg>
+            <div class="arc-center">
+              <div class="arc-label">Total</div>
+              <div class="arc-total" id="sumGrandTotal">0 B</div>
+            </div>
+          </div>
+          <div class="arrow-ind ul">↑</div>
+          <div class="stat-side">
+            <div class="stat-big" id="sumUlTotal">0 B</div>
+            <div class="stat-sub" id="sumUlSpeed">0 B/s</div>
+          </div>
+        </div>
+        <div class="summary-divider"></div>
+        <div class="wan-lan-box">
+          <div class="wl-row">
+            <div class="wl-tag">WAN</div>
+            <div class="wl-val" id="wanTotal">0 B</div>
+            <div class="wl-track"><div class="wl-dl" id="wanBarDl"></div><div class="wl-ul" id="wanBarUl"></div></div>
+          </div>
+          <div class="wl-row">
+            <div class="wl-tag">LAN</div>
+            <div class="wl-val" id="lanTotal">0 B</div>
+            <div class="wl-track"><div class="wl-dl" id="lanBarDl"></div><div class="wl-ul" id="lanBarUl"></div></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="scrubber-wrap" id="scrubberWrap">
+        <div class="scrubber-box">
+          <canvas id="miniGraph"></canvas>
+          <div class="scrub-mask mask-left" id="maskLeft"></div>
+          <div class="scrub-mask mask-right" id="maskRight"></div>
+          <div class="scrub-window" id="scrubWindow"></div>
+        </div>
+        <div class="scrub-track">
+          <div class="scrub-rail"></div>
+          <div class="scrub-handle handle-left" id="handleLeft"></div>
+          <div class="scrub-handle handle-right" id="handleRight"></div>
+          <div class="scrub-times" id="scrubTimes"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══ PAGE 2: PROTECT (FIREWALL & ALERTS) ═══════════════ -->
+  <section class="main-area view-panel" id="page-protect">
+    <div class="page-scroll">
+      <div class="split-2">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">Firewall Control</div>
+            <input class="filter-input fw-search" id="fwSearch" placeholder="Search app..." />
+          </div>
+          <table class="data-table">
+            <thead><tr><th>App</th><th>Total</th><th>Status</th><th></th></tr></thead>
+            <tbody id="fwTableBody"></tbody>
+          </table>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">Security & Traffic Alerts</div>
+            <div class="btn-group">
+              <button class="btn" id="markReadBtn">Mark Read</button>
+              <button class="btn" id="clearAlertsBtn">Clear</button>
+            </div>
+          </div>
+          <table class="data-table">
+            <thead><tr><th>Time</th><th>Type</th><th>App</th><th>Details</th></tr></thead>
+            <tbody id="alertsTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══ PAGE 3: CONNECTIONS SCANNER ═══════════════════════ -->
+  <section class="main-area view-panel" id="page-connections">
+    <div class="page-scroll">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">Active Network Connections <span id="connCount" class="conn-count"></span></div>
+          <div class="btn-group">
+            <input class="filter-input" id="connSearch" placeholder="Filter app / host / port..." />
+            <button class="btn" id="refreshConnBtn">Refresh</button>
+          </div>
+        </div>
+        <table class="data-table">
+          <thead><tr><th>App</th><th>PID</th><th>Proto</th><th>Service</th><th>Local</th><th>Remote Host</th><th>Country</th><th>State</th><th>Scope</th></tr></thead>
+          <tbody id="connTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══ PAGE 4: HARDWARE RESOURCES ════════════════════════ -->
+  <section class="main-area view-panel" id="page-resources">
+    <div class="page-scroll">
+      <div class="kpi-grid">
+        <div class="card">
+          <div class="kpi-label">CPU USAGE</div>
+          <div class="kpi-val" id="resCpu">0%</div>
+          <div class="meter"><div class="meter-fill" id="resCpuBar"></div></div>
+          <div id="resCpuSub" class="kpi-sub"></div>
+        </div>
+        <div class="card">
+          <div class="kpi-label">MEMORY</div>
+          <div class="kpi-val" id="resRam">0%</div>
+          <div class="meter"><div class="meter-fill" id="resRamBar"></div></div>
+          <div id="resRamSub" class="kpi-sub"></div>
+        </div>
+        <div class="card">
+          <div class="kpi-label">DISK READ</div>
+          <div class="kpi-val" id="resDiskR">0 B/s</div>
+          <div class="kpi-sub">Throughput</div>
+        </div>
+        <div class="card">
+          <div class="kpi-label">DISK WRITE</div>
+          <div class="kpi-val" id="resDiskW">0 B/s</div>
+          <div class="kpi-sub">Throughput</div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-header"><div class="card-title">Network Adapters</div></div>
+        <table class="data-table">
+          <thead><tr><th>Adapter</th><th>Status</th><th>IPs</th><th>Link</th><th>DL Speed</th><th>UL Speed</th><th>Total In</th><th>Total Out</th></tr></thead>
+          <tbody id="nicTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══ PAGE 5: SETTINGS ══════════════════════════════════ -->
+  <section class="main-area view-panel" id="page-settings">
+    <div class="page-scroll settings-scroll">
+      <div class="card">
+        <div class="card-header"><div class="card-title">Appearance & Units</div></div>
+        <div class="form-row">
+          <div><div class="form-label">Theme</div><div class="form-desc">GlassWire Purple Dark, Clean Light, or Cyberpunk Dark</div></div>
+          <select class="filter-input" id="setTheme">
+            <option value="dark">Dark Purple (GlassWire)</option>
+            <option value="light">Clean Light (GlassWire)</option>
+            <option value="cyber">Cyberpunk Dark</option>
+          </select>
+        </div>
+        <div class="form-row">
+          <div><div class="form-label">Speed Unit</div><div class="form-desc">Bytes (base 1024) or Networking Bits (base 1000)</div></div>
+          <select class="filter-input" id="setUnit">
+            <option value="MB/s">MB/s (Bytes)</option>
+            <option value="Mbps">Mbps (Bits)</option>
+          </select>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-header"><div class="card-title">Privacy & Enrichment</div></div>
+        <div class="form-row">
+          <div><div class="form-label">GeoIP Country Lookup</div><div class="form-desc">Resolves public IPs via cached ip-api.com batch queries (disable for 100% offline mode)</div></div>
+          <input type="checkbox" id="setGeo" />
+        </div>
+        <div class="form-row">
+          <div><div class="form-label">Reverse DNS Hostnames</div><div class="form-desc">Resolves remote IPs to domain names in background</div></div>
+          <input type="checkbox" id="setDns" />
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-header"><div class="card-title">Protect Alerts</div></div>
+        <div class="form-row">
+          <div><div class="form-label">First-Seen App Alert</div><div class="form-desc">Notify in Protect tab when a new executable accesses the internet</div></div>
+          <input type="checkbox" id="setNewApp" />
+        </div>
+        <div class="form-row">
+          <div><div class="form-label">High-Bandwidth Spike Threshold (MB/s)</div><div class="form-desc">0 disables spike alerts (60s cooldown per app)</div></div>
+          <input type="number" class="filter-input spike-input" id="setSpike" min="0" step="1" />
+        </div>
+        <div class="save-row">
+          <button class="btn primary" id="saveSettingsBtn">Save Settings</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-header"><div class="card-title">Maintenance & Controls</div></div>
+        <div class="btn-group wrap">
+          <button class="btn" id="clearCacheBtn">Clear DNS / GeoIP Cache</button>
+          <button class="btn" id="restartBtn">Restart Monitor</button>
+          <button class="btn danger" id="resetDbBtn">Reset Traffic DB</button>
+          <button class="btn danger" id="shutdownBtn">Exit App</button>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+<script src="/static/app.js"></script>
+</body>
+</html>
