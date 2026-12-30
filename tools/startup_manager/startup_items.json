@@ -2236,5 +2236,27 @@
     "log_output": false,
     "script_enabled": true,
     "added_at": 1798643987.9967077
+  },
+  {
+    "id": "1a6bd6ad8c8d45d99448eaab5ecfadc9",
+    "name": "Locker",
+    "type": "App",
+    "group": "",
+    "order": 100,
+    "paths": [
+      "C:\\Users\\nahid\\delta\\ms1\\AppLOCK\\main.py"
+    ],
+    "Command": "--minimized",
+    "working_dir": "",
+    "delay_seconds": 0,
+    "custom_ps1_enabled": true,
+    "ps1_command": "",
+    "ExecutableType": "ahk_v2",
+    "run_as_admin": false,
+    "hide_terminal": true,
+    "skip_if_running": true,
+    "log_output": false,
+    "script_enabled": true,
+    "added_at": 1798658575.9667845
   }
 ]
