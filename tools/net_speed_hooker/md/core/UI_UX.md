@@ -26,6 +26,8 @@ Optimized for visibility during high-frequency monitoring.
 
 The primary monitor view renders velvety, anti-aliased spline waves representing continuous bandwidth throughput over time.
 
+Wave layers are cached in an offscreen canvas when supported, with a regular canvas fallback. Graph redraw requests are coalesced through `requestAnimationFrame`; changing data, dimensions, or display settings invalidates the cached layer, while hover and selection overlays can redraw separately. This reduces repeated spline work during dashboard updates.
+
 ### Mathematical Smoothing Modes (`smoothSelect`)
 Calculated via moving average interpolation across temporal buckets:
 1. **Raw**: Unsmoothed step-function rendering exact byte deltas per polling interval.

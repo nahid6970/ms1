@@ -2,11 +2,12 @@
 
 ## Active Development Status
 - Consolidation of telemetry ingestion between PyQt6 native desktop clients (`net_speed_monitor_wd.py`) and the Flask Web Dashboard (`glasswire_monitor.py`).
-- Performance tuning of `TrafficEngine._flow_loop` under high-packet saturation ($>100k$ packets/sec).
+- Benchmark and tune the optional Rust capture path, Python batch-drain sizing, and process attribution under high packet rates; observe the exposed ring-drop count.
 
 ## Technical Debt & Refactoring Notes
 - **WinDivert Native Handles**: Ensure proper cleanup and unlinking of shared memory segments (`SharedMemory.unlink()`) during unexpected process termination.
-- **SQLite Concurrency**: Migrate high-frequency metrics buffering from per-bucket memory dictionaries to WAL (Write-Ahead Logging) mode in `traffic.db` to prevent database locking during intensive queries.
+- **Native Build/Distribution**: The Rust DLL is optional and discovered from Cargo target output or the project root. Cargo `target/` build metadata/artifacts are currently tracked; decide on a clean distribution strategy and whether to remove generated artifacts from version control.
+- **SQLite Concurrency**: Monitor queue growth and writer error behavior under prolonged load; current writer coalesces queued operations and commits on a one-second cadence.
 - **CSS Variable Encapsulation**: Transition hardcoded theme colors in `style.css` to scoped CSS variables to simplify runtime theme injection.
 
 ## Near-Term Roadmap

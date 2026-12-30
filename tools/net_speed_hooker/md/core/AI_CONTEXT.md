@@ -5,12 +5,13 @@ To deliver precise, zero-blindspot network traffic observability and firewall co
 
 ## Architectural Boundaries & Principles
 1. **Separation of Concerns**: Keep packet interception engines decoupled from presentation layers. Ensure headless or web-hosted backends (`glasswire_monitor.py`) function independently of UI clients.
-2. **Deterministic State Management**: Settings are serialized to JSON (`settings.json`, `glasswire_settings.json`). Telemetry is spooled to SQLite (`traffic.db`) with periodic batch flushing to prevent disk I/O bottlenecks during traffic spikes.
+2. **Deterministic State Management**: Settings are serialized to JSON (`settings.json`, `glasswire_settings.json`). Telemetry and enrichment writes are queued and coalesced by a dedicated SQLite writer; WAL, separate reader access, and periodic commits reduce contention.
 3. **Robust IPC**: Inter-Process Communication between capture threads and GUI widgets utilizes thread-safe locking (`threading.Lock`) and memory-mapped files (`multiprocessing.shared_memory.SharedMemory`).
 
 ## Dependency Management Conventions
-- Every executable script must contain an auto-bootstrapping dependency check (`ensure_dependencies()`).
-- Preference must be given to `uv` for package installation, falling back to `pip`.
+- GlassWire monitor dependencies are declared in `pyproject.toml` and pinned through `uv.lock`; install explicitly with `uv sync` or `pip install .` before running.
+- Runtime code must report missing dependencies without installing packages automatically.
+- Optional Rust capture code is a `cdylib` in `native_capture/`; Python capture/parser fallbacks remain available when its DLL is absent or fails to load.
 - Supported Python runtime: `>=3.10`.
 
 ## UI & Visual Design System

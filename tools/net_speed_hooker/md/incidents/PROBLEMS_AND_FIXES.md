@@ -30,4 +30,18 @@ SQLite database (`traffic.db`) locks up (`sqlite3.OperationalError: database is 
 ### Diagnosis
 Default SQLite rollback journal mode blocks concurrent reads during write transactions.
 ### Resolution
-Configured telemetry threads to batch writes into memory dictionaries (`DB_FLUSH_INTERVAL = 5.0`) and enforce concise transactions. Applied PRAGMA journal_mode=WAL (Write-Ahead Logging) to permit simultaneous reader and writer connections.
+Moved writes to a dedicated queue-backed writer, coalesced queued operations into concise transactions, and provided a separate reader connection. Configured WAL, `synchronous=NORMAL`, a busy timeout, and a 1-second commit cadence to reduce contention during historical queries.
+
+## 5. Python Packet Processing Overhead Under Saturation
+### Problem
+Parsing every packet and crossing the Python boundary individually can consume substantial CPU at high packet rates.
+### Diagnosis
+Packet decoding and per-packet Python dispatch sit directly on the capture hot path.
+### Resolution
+Added an optional Rust native capture/parser library. Native WinDivert threads parse packets into compact records and push them through a preallocated SPSC ring, which Python drains in batches. The monitor retains pydivert and pure-Python fallbacks. The dashboard exposes the active capture engine and ring-drop count.
+
+## 6. Repeated Graph Path Rendering During UI Updates
+### Problem
+Polling and interaction can repeatedly rebuild the same wave geometry.
+### Resolution
+Cache the wave layer in an offscreen canvas where available and coalesce graph redraws with `requestAnimationFrame`; invalidate the cache when graph inputs change.

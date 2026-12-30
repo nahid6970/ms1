@@ -12,6 +12,8 @@
 - Aggregation of socket activity mapped directly to OS process metadata (Executables, PIDs).
 - Attribution of orphaned traffic, VPN tunnels, and system services to a unified `[SYSTEM/OTHER/VPN]` bucket.
 - Execution icon extraction (`_extract_exe_icon_png`) converted to PNG caching for visual identification.
+- Optional native Rust WinDivert capture parses IPv4/IPv6 packets on capture threads and transfers compact records over a lock-free SPSC ring in batches. Runtime falls back to pydivert with Rust parsing, then Python parsing if the DLL is unavailable.
+- Exposes capture engine and ring-drop status through the state API for dashboard visibility.
 
 ## 3. Integrated Firewall Control (`WinDivert` + `netsh`)
 - Dynamic blocking and unblocking of application executables.
@@ -21,7 +23,7 @@
 ## 4. Telemetry Enrichment & Intelligence
 - **GeoIP Mapping**: Automated batch resolution of remote IP addresses to geographic locations and country flags.
 - **Reverse DNS**: Background translation of remote IP addresses to fully qualified domain names.
-- **Smart Caching**: In-memory LRU caching and SQLite persistence for lookup results.
+- **Smart Caching**: Bounded 4,096-entry in-memory LRU caches and SQLite persistence for lookup results; cache clearing is exposed in the dashboard.
 
 ## 5. Hardware Resource & System Monitoring
 Concurrent tracking of system telemetry alongside network metrics:
@@ -34,3 +36,4 @@ Concurrent tracking of system telemetry alongside network metrics:
 - Chronological drill-down capabilities ranging from 1-minute live views to annual summaries.
 - Interactive calendar heatmaps (`DailyUsageDialog`) highlighting active usage dates.
 - Exportable telemetry checkpoints and database reset capabilities.
+- Queued and coalesced database writes with a dedicated writer, separate reader connection, WAL mode, and bounded history/event retention.
