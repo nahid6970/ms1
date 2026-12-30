@@ -36,6 +36,7 @@ Task state is checked asynchronously off the UI thread via `schtasks /Query /TN 
 - `STALE` — Exists and enabled, but `-File` points to a different PS1 path.
 - `DISABLED` — `<Settings>/<Enabled>` is `false`.
 - `MISSING` — Task is not registered.
+- The dialog keeps one active status worker at a time and clears its reference when that worker finishes. Closing or detaching the dialog disconnects its callbacks and reparents a running worker to the main window so it can finish safely; Qt object-lifetime errors during cleanup are ignored. A completed or already-deleted worker cannot block a later refresh.
 
 ---
 
@@ -79,5 +80,6 @@ Items are sorted inside each generated `.ps1` by `(order, name.lower())` (defaul
 - **Atomic persistence:** `save_items()` copies `startup_items.json` to `.bak` and replaces via temp file + `os.replace()`. Corrupt JSON sets `_load_failed = True` to block accidental overwrite.
 - **Schema preservation:** Editing merges over the existing dict (`{**item, ...}`) so metadata like `id`, `added_at`, `registry_hive`, `registry_key_path`, and `origin` are never dropped. Legacy `show_terminal: false` migrates to `hide_terminal: true`.
 - **UI responsiveness:** SVG icons are cached (`_ICON_CACHE`), `ElidedLabel` caches elided strings and uses explicit colors for reliable Qt6 repainting, missing-path / `shutil.which` checks are cached (`_missing_reason_cache`), search is debounced (`60ms`) over precomputed `_search_haystack`, and `populate_lists()`/`filter_items()` batch updates with `setUpdatesEnabled(False/True)`.
+- **Filtered visibility:** Entry rows are reconciled against their explicit hidden state (`isHidden()`) when filters change, preserving filter results even when a parent container is hidden.
 - **Shutdown safety:** `MainWindow.closeEvent()` sets `_closing = True`, stops timers, blocks worker signals, and waits cleanly for any active `QThread` children.
 - **Legacy cleanup:** Editing/renaming or deleting an item cleans up matching leftover files in `vbs/` or `ahk_wrappers/`.
