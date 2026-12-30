@@ -2214,5 +2214,27 @@
     "group": "",
     "order": 100,
     "ExecutableType": "other"
+  },
+  {
+    "id": "4bfd3fede78141bda1d84e53ede30ccb",
+    "name": "Glasswire ALT",
+    "type": "App",
+    "group": "",
+    "order": 100,
+    "paths": [
+      "C:\\@delta\\ms1\\tools\\net_speed_hooker\\glasswire_monitor.py"
+    ],
+    "Command": "",
+    "working_dir": "",
+    "delay_seconds": 0,
+    "custom_ps1_enabled": false,
+    "ps1_command": "",
+    "ExecutableType": "ahk_v2",
+    "run_as_admin": true,
+    "hide_terminal": true,
+    "skip_if_running": false,
+    "log_output": false,
+    "script_enabled": true,
+    "added_at": 1798643987.9967077
   }
 ]
