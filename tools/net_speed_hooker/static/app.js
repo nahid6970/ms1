@@ -21,6 +21,8 @@ const STATE = {
   subview: "graph",
   paused: false,
   windowSec: 300,
+  customStartDate: "",
+  customEndDate: "",
   startPct: 0.0,
   endPct: 1.0,
   scope: "all",
@@ -83,9 +85,211 @@ function fmtBytes(b, isSpeed = false, unitOverride = null) {
 }
 
 function fmtClock(ts) {
-  return new Date(ts * 1000).toLocaleTimeString([], {
+  const d = new Date(ts * 1000);
+  const isLong = !!(STATE.customStartDate && STATE.customEndDate) || STATE.windowSec > 86400;
+  if (isLong) {
+    return d.toLocaleDateString([], { month: "short", day: "numeric" });
+  }
+  return d.toLocaleTimeString([], {
     hour12: false, hour: "2-digit", minute: "2-digit", second: "2-digit"
   });
+}
+
+function fmtTooltipTime(ts) {
+  const d = new Date(ts * 1000);
+  const isLong = !!(STATE.customStartDate && STATE.customEndDate) || STATE.windowSec > 86400;
+  if (isLong) {
+    return d.toLocaleString([], { month: "short", day: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit" });
+  }
+  return d.toLocaleTimeString([], {
+    hour12: false, hour: "2-digit", minute: "2-digit", second: "2-digit"
+  });
+}
+
+function isoDate(d) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+// ── Custom Frosted Glass Dropdown Component ──────────────────────────────────
+const _customSelects = new Map();
+let _openMenuEl = null;
+let _openWrapper = null;
+
+function closeOpenSelectMenu() {
+  if (_openMenuEl) {
+    _openMenuEl.remove();
+    _openMenuEl = null;
+  }
+  if (_openWrapper) {
+    _openWrapper.classList.remove("open");
+    _openWrapper = null;
+  }
+}
+
+document.addEventListener("mousedown", e => {
+  if (!_openMenuEl) return;
+  if (_openMenuEl.contains(e.target)) return;
+  if (_openWrapper && _openWrapper.contains(e.target)) return;
+  closeOpenSelectMenu();
+});
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape" && _openMenuEl) closeOpenSelectMenu();
+});
+window.addEventListener("resize", closeOpenSelectMenu);
+
+function syncCustomSelect(sel) {
+  const entry = _customSelects.get(sel);
+  if (!entry) return;
+  const opt = sel.options[sel.selectedIndex];
+  entry.labelEl.textContent = opt ? opt.textContent : "";
+  if (entry.customLabel) entry.labelEl.textContent = entry.customLabel;
+}
+
+function upgradeSelect(sel, opts = {}) {
+  if (!sel) return;
+  if (_customSelects.has(sel)) {
+    syncCustomSelect(sel);
+    return;
+  }
+
+  let variant = opts.variant || "field";
+  if (!opts.variant) {
+    if (sel.classList.contains("pill-select")) variant = "pill";
+    else if (sel.classList.contains("ghost-select")) variant = "ghost";
+  }
+
+  const wrap = document.createElement("div");
+  wrap.className = `cselect ${variant}${opts.block ? " block" : ""}`;
+  const trigger = document.createElement("button");
+  trigger.type = "button";
+  trigger.className = "cselect-trigger";
+  if (sel.title) trigger.title = sel.title;
+  const labelEl = document.createElement("span");
+  labelEl.className = "cselect-label";
+  const chev = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  chev.setAttribute("viewBox", "0 0 24 24");
+  chev.classList.add("cselect-chev");
+  chev.innerHTML = `<path d="M6 9l6 6 6-6"/>`;
+  trigger.appendChild(labelEl);
+  trigger.appendChild(chev);
+  wrap.appendChild(trigger);
+
+  sel.classList.add("cselect-native");
+  sel.parentNode.insertBefore(wrap, sel.nextSibling);
+
+  const entry = { wrap, trigger, labelEl, opts, customLabel: "" };
+  _customSelects.set(sel, entry);
+  syncCustomSelect(sel);
+
+  trigger.addEventListener("click", e => {
+    e.stopPropagation();
+    if (_openWrapper === wrap) {
+      closeOpenSelectMenu();
+      return;
+    }
+    closeOpenSelectMenu();
+
+    const menu = document.createElement("div");
+    menu.className = "cselect-menu";
+
+    const allOpts = [...sel.options];
+    let searchEl = null;
+    if (allOpts.length > 10 || opts.searchable) {
+      searchEl = document.createElement("input");
+      searchEl.type = "text";
+      searchEl.className = "cselect-search";
+      searchEl.placeholder = "Search...";
+      menu.appendChild(searchEl);
+    }
+
+    const listEl = document.createElement("div");
+    listEl.className = "cselect-options";
+    menu.appendChild(listEl);
+
+    const renderOpts = (query = "") => {
+      const q = query.trim().toLowerCase();
+      const filtered = allOpts.filter(o => !q || o.textContent.toLowerCase().includes(q));
+      if (!filtered.length) {
+        listEl.innerHTML = `<div class="cselect-empty">No matches</div>`;
+        return;
+      }
+      listEl.innerHTML = "";
+      filtered.forEach(o => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        const isActive = sel.value === o.value;
+        btn.className = `cselect-opt${isActive ? " active" : ""}`;
+        if (opts.fontPreview && o.value) {
+          btn.style.fontFamily = `"${o.value}", "Segoe UI", sans-serif`;
+        }
+        const txt = document.createElement("span");
+        txt.textContent = o.textContent;
+        btn.appendChild(txt);
+        if (isActive) {
+          const chk = document.createElement("span");
+          chk.className = "cselect-check";
+          chk.textContent = "✓";
+          btn.appendChild(chk);
+        }
+        btn.addEventListener("click", ev => {
+          ev.stopPropagation();
+          entry.customLabel = "";
+          const changed = sel.value !== o.value;
+          sel.value = o.value;
+          syncCustomSelect(sel);
+          closeOpenSelectMenu();
+          if (changed || opts.fireOnSame) {
+            sel.dispatchEvent(new Event("change", { bubbles: true }));
+          }
+        });
+        listEl.appendChild(btn);
+      });
+    };
+
+    renderOpts("");
+    if (searchEl) {
+      searchEl.addEventListener("input", () => renderOpts(searchEl.value));
+    }
+
+    document.body.appendChild(menu);
+    const rect = trigger.getBoundingClientRect();
+    const minW = Math.max(rect.width, opts.minWidth || 168);
+    menu.style.minWidth = `${minW}px`;
+
+    const menuRect = menu.getBoundingClientRect();
+    let left = rect.left;
+    if (left + menuRect.width > window.innerWidth - 10) {
+      left = Math.max(10, window.innerWidth - menuRect.width - 10);
+    }
+    const spaceBelow = window.innerHeight - rect.bottom - 12;
+    let top = rect.bottom + 6;
+    if (spaceBelow < Math.min(240, menuRect.height) && rect.top > spaceBelow) {
+      menu.classList.add("up");
+      top = Math.max(10, rect.top - menuRect.height - 6);
+    }
+    menu.style.left = `${left}px`;
+    menu.style.top = `${top}px`;
+
+    _openMenuEl = menu;
+    _openWrapper = wrap;
+    wrap.classList.add("open");
+    requestAnimationFrame(() => {
+      menu.classList.add("show");
+      const activeBtn = listEl.querySelector(".cselect-opt.active");
+      if (activeBtn) activeBtn.scrollIntoView({ block: "nearest" });
+      if (searchEl) searchEl.focus();
+    });
+  });
+}
+
+function upgradeAllSelects() {
+  upgradeSelect(document.getElementById("windowSelect"), { variant: "pill", minWidth: 185, fireOnSame: true });
+  upgradeSelect(document.getElementById("yScaleSelect"), { variant: "ghost", minWidth: 140 });
+  upgradeSelect(document.getElementById("smoothSelect"), { variant: "ghost", minWidth: 120 });
+  upgradeSelect(document.getElementById("scopeSelect"), { variant: "field", minWidth: 135 });
+  upgradeSelect(document.getElementById("minBytesSelect"), { variant: "field", minWidth: 135 });
+  upgradeSelect(document.getElementById("setTheme"), { variant: "field", minWidth: 215 });
+  upgradeSelect(document.getElementById("setUnit"), { variant: "field", minWidth: 165 });
 }
 
 function countryFlag(code) {
@@ -166,6 +370,7 @@ function renderFontControls() {
       sel.insertAdjacentHTML("beforeend", `<option value="${esc(cfg.family)}">${esc(cfg.family)}</option>`);
     }
     sel.value = cfg.family || "";
+    upgradeSelect(sel, { variant: "field", block: true, searchable: true, fontPreview: true, minWidth: 230 });
     const updatePreview = () => {
       const fam = sel.value;
       const sz = clamp(Number(inp.value) || DEFAULT_FONTS[t.key].size, 9, 28);
@@ -174,6 +379,7 @@ function renderFontControls() {
       prev.style.fontFamily = fam ? `"${fam}", "Segoe UI", sans-serif` : "var(--font-default)";
       prev.style.fontSize = `${sz}px`;
       applyFonts(STATE.settings.fonts);
+      syncCustomSelect(sel);
       renderGraphs();
       if (STATE.lastData && STATE.subview === "usage") renderUsageCharts(STATE.lastData);
     };
@@ -432,7 +638,9 @@ function renderGraphs() {
       hoverIdx: STATE.hoverIdx,
     });
     if (meta && STATE.yScaleMax === 0) {
-      document.getElementById("yScaleSelect").options[0].textContent = `${fmtBytes(meta.maxVal, true)}`;
+      const ySel = document.getElementById("yScaleSelect");
+      ySel.options[0].textContent = `${fmtBytes(meta.maxVal, true)}`;
+      syncCustomSelect(ySel);
     }
     const axis = document.getElementById("graphAxis");
     if (sliced.length >= 2) {
@@ -691,6 +899,10 @@ async function pollState() {
     filter_country: STATE.filterCountry,
     min_bytes: STATE.minBytes,
   });
+  if (STATE.customStartDate && STATE.customEndDate) {
+    qs.set("start_date", STATE.customStartDate);
+    qs.set("end_date", STATE.customEndDate);
+  }
   try {
     const res = await fetch(`/api/state?${qs}`);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -942,6 +1154,8 @@ async function loadSettingsUI() {
   if (!STATE.settings.fonts) STATE.settings.fonts = structuredClone(DEFAULT_FONTS);
   document.getElementById("setTheme").value = s.theme;
   document.getElementById("setUnit").value = s.unit;
+  syncCustomSelect(document.getElementById("setTheme"));
+  syncCustomSelect(document.getElementById("setUnit"));
   document.getElementById("setGeo").checked = !!s.geo_enabled;
   document.getElementById("setDns").checked = !!s.dns_enabled;
   document.getElementById("setNewApp").checked = !!s.alert_new_app;
@@ -1007,7 +1221,7 @@ function initGraphHover() {
 
     tt.style.display = "block";
     tt.innerHTML = `
-      <div class="tt-time">${fmtClock(p.ts)}</div>
+      <div class="tt-time">${fmtTooltipTime(p.ts)}</div>
       <div class="tt-row"><span><i class="lg-dot dl"></i>Download</span><b>${fmtBytes(p.dl, true)}</b></div>
       <div class="tt-row"><span><i class="lg-dot ul"></i>Upload</span><b>${fmtBytes(p.ul, true)}</b></div>
       <div class="tt-split-bar"><div class="bar-dl" style="width:${dlPct.toFixed(1)}%"></div><div class="bar-ul" style="width:${ulPct.toFixed(1)}%"></div></div>
@@ -1085,13 +1299,86 @@ document.getElementById("clearFiltersBtn").addEventListener("click", () => {
   STATE.scope = "all"; STATE.minBytes = 0; STATE.filterApp = ""; STATE.filterHost = ""; STATE.filterProto = ""; STATE.filterCountry = "";
   document.getElementById("scopeSelect").value = "all";
   document.getElementById("minBytesSelect").value = "0";
+  syncCustomSelect(document.getElementById("scopeSelect"));
+  syncCustomSelect(document.getElementById("minBytesSelect"));
   document.getElementById("hostFilterInput").value = "";
   renderFilterChips();
   pollState();
 });
+
+function openCustomRangeDrawer() {
+  const drawer = document.getElementById("rangeDrawer");
+  const startInp = document.getElementById("rangeStart");
+  const endInp = document.getElementById("rangeEnd");
+  if (!startInp.value || !endInp.value) {
+    const today = new Date();
+    const weekAgo = new Date(today);
+    weekAgo.setDate(today.getDate() - 6);
+    startInp.value = STATE.customStartDate || isoDate(weekAgo);
+    endInp.value = STATE.customEndDate || isoDate(today);
+  }
+  drawer.classList.add("open");
+}
+
 document.getElementById("windowSelect").addEventListener("change", e => {
-  STATE.windowSec = Number(e.target.value) || 300;
-  STATE.startPct = 0; STATE.endPct = 1; updateScrubberUI(); pollState();
+  const val = e.target.value;
+  const winEntry = _customSelects.get(e.target);
+  if (val === "custom") {
+    openCustomRangeDrawer();
+    return;
+  }
+  document.getElementById("rangeDrawer").classList.remove("open");
+  STATE.customStartDate = "";
+  STATE.customEndDate = "";
+  STATE.windowSec = Number(val) || 300;
+  if (winEntry) winEntry.customLabel = "";
+  syncCustomSelect(e.target);
+  STATE.startPct = 0;
+  STATE.endPct = 1;
+  updateScrubberUI();
+  pollState();
+});
+
+document.querySelectorAll(".range-quick").forEach(btn => {
+  btn.addEventListener("click", () => {
+    const today = new Date();
+    let start = new Date(today);
+    const p = btn.dataset.preset;
+    if (p === "7d") start.setDate(today.getDate() - 6);
+    else if (p === "30d") start.setDate(today.getDate() - 29);
+    else if (p === "month") start = new Date(today.getFullYear(), today.getMonth(), 1);
+    else if (p === "year") start = new Date(today.getFullYear(), 0, 1);
+    document.getElementById("rangeStart").value = isoDate(start);
+    document.getElementById("rangeEnd").value = isoDate(today);
+  });
+});
+
+document.getElementById("applyRangeBtn").addEventListener("click", () => {
+  const s = document.getElementById("rangeStart").value;
+  const e = document.getElementById("rangeEnd").value;
+  if (!s || !e) return;
+  STATE.customStartDate = s <= e ? s : e;
+  STATE.customEndDate = s <= e ? e : s;
+  const winSel = document.getElementById("windowSelect");
+  const entry = _customSelects.get(winSel);
+  if (entry) {
+    entry.customLabel = `${STATE.customStartDate.slice(5)} → ${STATE.customEndDate.slice(5)}`;
+    syncCustomSelect(winSel);
+  }
+  document.getElementById("rangeDrawer").classList.remove("open");
+  STATE.startPct = 0;
+  STATE.endPct = 1;
+  updateScrubberUI();
+  pollState();
+});
+
+document.getElementById("cancelRangeBtn").addEventListener("click", () => {
+  document.getElementById("rangeDrawer").classList.remove("open");
+  if (!STATE.customStartDate) {
+    const winSel = document.getElementById("windowSelect");
+    winSel.value = String(STATE.windowSec || 300);
+    syncCustomSelect(winSel);
+  }
 });
 document.getElementById("yScaleSelect").addEventListener("change", e => {
   STATE.yScaleMax = Number(e.target.value) || 0; renderGraphs();
@@ -1179,6 +1466,7 @@ window.addEventListener("resize", () => {
   if (STATE.page === "monitor" && STATE.subview === "calendar") renderCalBarChart();
 });
 
+upgradeAllSelects();
 initScrubber();
 initGraphHover();
 loadSettingsUI().then(() => { applyTheme(STATE.settings.theme); applyFonts(STATE.settings.fonts); });

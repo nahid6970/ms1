@@ -402,6 +402,11 @@ class TrafficDB:
             "lan_dl INTEGER DEFAULT 0, lan_ul INTEGER DEFAULT 0)"
         )
         self.conn.execute(
+            "CREATE TABLE IF NOT EXISTS hourly_history "
+            "(ts INTEGER PRIMARY KEY, wan_dl INTEGER DEFAULT 0, wan_ul INTEGER DEFAULT 0, "
+            "lan_dl INTEGER DEFAULT 0, lan_ul INTEGER DEFAULT 0)"
+        )
+        self.conn.execute(
             "CREATE TABLE IF NOT EXISTS events "
             "(id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER, etype TEXT, severity TEXT, "
             "app TEXT, detail TEXT, is_read INTEGER DEFAULT 0)"
@@ -444,13 +449,45 @@ class TrafficDB:
             rows = self.conn.execute("SELECT name FROM seen_apps").fetchall()
         return {r[0] for r in rows}
 
-    def load_history_points(self, since_ts):
+    def load_history_points(self, since_ts, until_ts=None):
         with self.lock:
+            if until_ts is None:
+                return self.conn.execute(
+                    "SELECT ts, wan_dl, wan_ul, lan_dl, lan_ul FROM history_points "
+                    "WHERE ts >= ? ORDER BY ts ASC",
+                    (int(since_ts),),
+                ).fetchall()
             return self.conn.execute(
                 "SELECT ts, wan_dl, wan_ul, lan_dl, lan_ul FROM history_points "
-                "WHERE ts >= ? ORDER BY ts ASC",
-                (int(since_ts),),
+                "WHERE ts >= ? AND ts <= ? ORDER BY ts ASC",
+                (int(since_ts), int(until_ts)),
             ).fetchall()
+
+    def load_hourly_points(self, since_ts, until_ts):
+        with self.lock:
+            return self.conn.execute(
+                "SELECT ts, wan_dl, wan_ul, lan_dl, lan_ul FROM hourly_history "
+                "WHERE ts >= ? AND ts <= ? ORDER BY ts ASC",
+                (int(since_ts), int(until_ts)),
+            ).fetchall()
+
+    def get_daily_range_apps(self, start_date, end_date):
+        with self.lock:
+            rows = self.conn.execute(
+                "SELECT name, SUM(dl), SUM(ul) FROM daily_traffic "
+                "WHERE date >= ? AND date <= ? GROUP BY name ORDER BY SUM(dl + ul) DESC",
+                (start_date, end_date),
+            ).fetchall()
+        return [(r[0], r[1] or 0, r[2] or 0) for r in rows]
+
+    def get_daily_range_totals(self, start_date, end_date):
+        with self.lock:
+            rows = self.conn.execute(
+                "SELECT date, SUM(dl), SUM(ul) FROM daily_traffic "
+                "WHERE date >= ? AND date <= ? GROUP BY date ORDER BY date ASC",
+                (start_date, end_date),
+            ).fetchall()
+        return [(r[0], r[1] or 0, r[2] or 0) for r in rows]
 
     def load_geo_cache(self):
         with self.lock:
@@ -569,8 +606,26 @@ class TrafficDB:
                     "wan_ul=wan_ul+excluded.wan_ul, lan_dl=lan_dl+excluded.lan_dl, lan_ul=lan_ul+excluded.lan_ul",
                     history_rows,
                 )
-                cutoff = int(time.time()) - 8 * 86400
-                self.conn.execute("DELETE FROM history_points WHERE ts < ?", (cutoff,))
+                hourly_agg = {}
+                for ts, w_dl, w_ul, l_dl, l_ul in history_rows:
+                    hts = (int(ts) // 3600) * 3600
+                    cur = hourly_agg.get(hts)
+                    if cur is None:
+                        hourly_agg[hts] = [w_dl, w_ul, l_dl, l_ul]
+                    else:
+                        cur[0] += w_dl
+                        cur[1] += w_ul
+                        cur[2] += l_dl
+                        cur[3] += l_ul
+                self.conn.executemany(
+                    "INSERT INTO hourly_history(ts, wan_dl, wan_ul, lan_dl, lan_ul) VALUES(?,?,?,?,?) "
+                    "ON CONFLICT(ts) DO UPDATE SET wan_dl=wan_dl+excluded.wan_dl, "
+                    "wan_ul=wan_ul+excluded.wan_ul, lan_dl=lan_dl+excluded.lan_dl, lan_ul=lan_ul+excluded.lan_ul",
+                    [(hts, v[0], v[1], v[2], v[3]) for hts, v in hourly_agg.items()],
+                )
+                now_ts = int(time.time())
+                self.conn.execute("DELETE FROM history_points WHERE ts < ?", (now_ts - 8 * 86400,))
+                self.conn.execute("DELETE FROM hourly_history WHERE ts < ?", (now_ts - 400 * 86400,))
             self.conn.commit()
 
     def get_daily_usage(self, date_str):
@@ -592,6 +647,7 @@ class TrafficDB:
         with self.lock:
             self.conn.execute("DELETE FROM traffic")
             self.conn.execute("DELETE FROM history_points")
+            self.conn.execute("DELETE FROM hourly_history")
             self.conn.commit()
 
     def close(self):
@@ -1046,6 +1102,147 @@ class TrafficEngine:
             self.last_wan_dl_speed = self.last_wan_ul_speed = 0.0
             self.last_lan_dl_speed = self.last_lan_ul_speed = 0.0
 
+    def _query_long_range(
+        self,
+        win_start,
+        win_end,
+        start_pct,
+        end_pct,
+        scope,
+        filter_app,
+        min_bytes,
+    ):
+        """Serve 1 Month / 1 Year / Custom Start→End Date views from SQLite rollups & daily_traffic."""
+        span = max(3600, win_end - win_start)
+        active_start = int(win_start + span * start_pct)
+        active_end = int(win_start + span * end_pct)
+
+        start_date = datetime.fromtimestamp(active_start).strftime("%Y-%m-%d")
+        end_date = datetime.fromtimestamp(active_end).strftime("%Y-%m-%d")
+        full_start_date = datetime.fromtimestamp(win_start).strftime("%Y-%m-%d")
+        full_end_date = datetime.fromtimestamp(win_end).strftime("%Y-%m-%d")
+
+        with self.lock:
+            cur_speeds = {
+                "dl": self.last_total_dl_speed, "ul": self.last_total_ul_speed,
+                "wan_dl": self.last_wan_dl_speed, "wan_ul": self.last_wan_ul_speed,
+                "lan_dl": self.last_lan_dl_speed, "lan_ul": self.last_lan_ul_speed,
+                "apps": dict(self.last_app_speeds),
+            }
+            all_time = {k: (v[0], v[1]) for k, v in self.all_time_totals.items()}
+
+        # Build timeline bins from hourly_history (fallback to daily_traffic if older dates lack hourly data)
+        target_bins = 120 if span <= 40 * 86400 else 140
+        bin_step = max(3600.0, span / target_bins)
+        bins = [
+            {"ts": int(win_start + (i + 0.5) * bin_step), "dl": 0.0, "ul": 0.0}
+            for i in range(target_bins)
+        ]
+
+        hourly_rows = self.db.load_hourly_points(win_start, win_end)
+        wan_dl_tot = wan_ul_tot = lan_dl_tot = lan_ul_tot = 0
+        has_hourly_in_active = False
+
+        for ts, w_dl, w_ul, l_dl, l_ul in hourly_rows:
+            if scope == "wan":
+                bdl, bul = w_dl, w_ul
+            elif scope == "lan":
+                bdl, bul = l_dl, l_ul
+            else:
+                bdl, bul = w_dl + l_dl, w_ul + l_ul
+            bi = int((ts - win_start) / bin_step)
+            if 0 <= bi < len(bins):
+                bins[bi]["dl"] += bdl
+                bins[bi]["ul"] += bul
+            if active_start <= ts <= active_end:
+                has_hourly_in_active = True
+                wan_dl_tot += w_dl
+                wan_ul_tot += w_ul
+                lan_dl_tot += l_dl
+                lan_ul_tot += l_ul
+
+        # Also incorporate daily_traffic for older historical days not yet in hourly_history
+        daily_rows = self.db.get_daily_range_totals(full_start_date, full_end_date)
+        hourly_dates = {datetime.fromtimestamp(r[0]).strftime("%Y-%m-%d") for r in hourly_rows}
+        daily_dl_sum = daily_ul_sum = 0
+        for d_str, d_dl, d_ul in daily_rows:
+            try:
+                day_dt = datetime.strptime(d_str, "%Y-%m-%d")
+                day_ts = int(day_dt.timestamp()) + 43200  # noon midpoint
+            except ValueError:
+                continue
+            if d_str not in hourly_dates:
+                bi = int((day_ts - win_start) / bin_step)
+                if 0 <= bi < len(bins):
+                    bins[bi]["dl"] += d_dl
+                    bins[bi]["ul"] += d_ul
+            if start_date <= d_str <= end_date:
+                daily_dl_sum += d_dl
+                daily_ul_sum += d_ul
+
+        if not has_hourly_in_active or (daily_dl_sum + daily_ul_sum) > (wan_dl_tot + wan_ul_tot + lan_dl_tot + lan_ul_tot):
+            # Preserve WAN/LAN ratio if hourly exists partially, otherwise attribute historical daily totals to WAN
+            if scope == "lan":
+                pass
+            else:
+                rem_dl = max(0, daily_dl_sum - (wan_dl_tot + lan_dl_tot))
+                rem_ul = max(0, daily_ul_sum - (wan_ul_tot + lan_ul_tot))
+                wan_dl_tot += rem_dl
+                wan_ul_tot += rem_ul
+
+        daily_apps = self.db.get_daily_range_apps(start_date, end_date)
+        apps_list = []
+        for name, dl, ul in daily_apps:
+            if filter_app and name != filter_app:
+                continue
+            tot = dl + ul
+            if tot < min_bytes:
+                continue
+            sp = cur_speeds["apps"].get(name, {"d": 0.0, "u": 0.0})
+            lt = all_time.get(name, (0, 0))
+            apps_list.append({
+                "name": name, "dl": dl, "ul": ul, "total": tot,
+                "dl_speed": round(sp["d"], 1), "ul_speed": round(sp["u"], 1),
+                "all_dl": lt[0], "all_ul": lt[1],
+            })
+
+        if filter_app and apps_list:
+            dl_tot, ul_tot = apps_list[0]["dl"], apps_list[0]["ul"]
+            sp = cur_speeds["apps"].get(filter_app, {"d": 0.0, "u": 0.0})
+            dl_spd, ul_spd = sp["d"], sp["u"]
+        elif scope == "wan":
+            dl_tot, ul_tot, dl_spd, ul_spd = wan_dl_tot, wan_ul_tot, cur_speeds["wan_dl"], cur_speeds["wan_ul"]
+        elif scope == "lan":
+            dl_tot, ul_tot, dl_spd, ul_spd = lan_dl_tot, lan_ul_tot, cur_speeds["lan_dl"], cur_speeds["lan_ul"]
+        else:
+            dl_tot, ul_tot, dl_spd, ul_spd = wan_dl_tot + lan_dl_tot, wan_ul_tot + lan_ul_tot, cur_speeds["dl"], cur_speeds["ul"]
+
+        all_time_apps = sorted(
+            [{"name": n, "dl": dl, "ul": ul, "total": dl + ul} for n, (dl, ul) in all_time.items()],
+            key=lambda x: x["total"], reverse=True,
+        )
+
+        return {
+            "timeline": [
+                {"ts": bn["ts"], "dl": round(bn["dl"] / bin_step, 1), "ul": round(bn["ul"] / bin_step, 1), "top_app": ""}
+                for bn in bins
+            ],
+            "summary": {
+                "dl_total": dl_tot, "ul_total": ul_tot, "total": dl_tot + ul_tot,
+                "dl_speed": round(dl_spd, 1), "ul_speed": round(ul_spd, 1),
+                "wan_dl": wan_dl_tot, "wan_ul": wan_ul_tot, "wan_total": wan_dl_tot + wan_ul_tot,
+                "lan_dl": lan_dl_tot, "lan_ul": lan_ul_tot, "lan_total": lan_dl_tot + lan_ul_tot,
+                "window_start": win_start, "window_end": win_end,
+                "active_start": active_start, "active_end": active_end,
+                "is_historical": True,
+            },
+            "apps": apps_list[:100],
+            "hosts": [],
+            "protos": [],
+            "countries": [],
+            "all_time_apps": all_time_apps[:100],
+        }
+
     def query_state(
         self,
         window_sec=300,
@@ -1057,13 +1254,34 @@ class TrafficEngine:
         filter_proto="",
         filter_country="",
         min_bytes=0,
+        start_date="",
+        end_date="",
     ):
-        window_sec = max(60, min(int(window_sec), 86400))
         start_pct = max(0.0, min(float(start_pct), 0.98))
         end_pct = max(start_pct + 0.02, min(float(end_pct), 1.0))
 
+        # Custom Start Date → End Date mode
+        if start_date and end_date:
+            try:
+                dt0 = datetime.strptime(start_date, "%Y-%m-%d")
+                dt1 = datetime.strptime(end_date, "%Y-%m-%d")
+                if dt1 < dt0:
+                    dt0, dt1 = dt1, dt0
+                win_start = int(dt0.timestamp())
+                win_end = int(dt1.timestamp()) + 86399
+                return self._query_long_range(win_start, win_end, start_pct, end_pct, scope, filter_app, min_bytes)
+            except ValueError:
+                pass
+
+        window_sec = max(60, min(int(window_sec), 366 * 86400))
         now_ts = int(time.time())
         win_start = now_ts - window_sec
+
+        # 1 Month / 1 Year historical mode
+        if window_sec > 86400:
+            self.flush_db(force=False)
+            return self._query_long_range(win_start, now_ts, start_pct, end_pct, scope, filter_app, min_bytes)
+
         active_start = int(win_start + window_sec * start_pct)
         active_end = int(win_start + window_sec * end_pct)
 
@@ -1759,6 +1977,8 @@ def create_flask_app(ctrl, on_restart, on_shutdown):
             filter_proto=request.args.get("filter_proto", ""),
             filter_country=request.args.get("filter_country", ""),
             min_bytes=request.args.get("min_bytes", 0, type=int),
+            start_date=request.args.get("start_date", "").strip(),
+            end_date=request.args.get("end_date", "").strip(),
         )
         data["status"] = {
             "flow_active": ctrl.monitor.flow_active,

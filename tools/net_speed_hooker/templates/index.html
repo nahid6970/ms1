@@ -75,7 +75,29 @@
           <option value="900">15 Minutes</option>
           <option value="3600">1 Hour</option>
           <option value="86400">24 Hours</option>
+          <option value="2592000">1 Month</option>
+          <option value="31536000">1 Year</option>
+          <option value="custom">Custom Range...</option>
         </select>
+      </div>
+    </div>
+
+    <!-- Custom Start → End Date Range Bar -->
+    <div class="range-drawer" id="rangeDrawer">
+      <div class="range-fields">
+        <label for="rangeStart">Start Date</label>
+        <input type="date" class="filter-input date-input" id="rangeStart" />
+        <span class="range-arrow">→</span>
+        <label for="rangeEnd">End Date</label>
+        <input type="date" class="filter-input date-input" id="rangeEnd" />
+      </div>
+      <div class="range-presets">
+        <button class="btn range-quick" data-preset="7d">7 Days</button>
+        <button class="btn range-quick" data-preset="30d">30 Days</button>
+        <button class="btn range-quick" data-preset="month">This Month</button>
+        <button class="btn range-quick" data-preset="year">This Year</button>
+        <button class="btn primary" id="applyRangeBtn">Apply Range</button>
+        <button class="btn" id="cancelRangeBtn">Cancel</button>
       </div>
     </div>
 
