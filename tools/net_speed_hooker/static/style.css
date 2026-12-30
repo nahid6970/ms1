@@ -298,11 +298,11 @@ button, input, select { font-family: inherit; }
 }
 
 .graph-sidebar {
-  width: clamp(335px, 31vw, 395px);
+  width: clamp(355px, 32vw, 415px);
   flex-shrink: 0;
   display: none;
   flex-direction: column;
-  background: rgba(0, 0, 0, 0.14);
+  background: rgba(255, 255, 255, 0.03);
   border-right: 1px solid var(--border);
   border-bottom: 1px solid var(--border);
   margin-bottom: 28px; /* aligns bottom border cleanly with .graph-axis-line baseline */
@@ -435,18 +435,24 @@ button, input, select { font-family: inherit; }
 }
 .gs-row:hover { background: var(--bg-card-hover); }
 .gs-row.all-row {
-  background: rgba(52, 226, 154, 0.12);
-  border: 1px solid rgba(52, 226, 154, 0.25);
+  background: rgba(52, 226, 154, 0.10);
+  border: 1px solid rgba(52, 226, 154, 0.18);
   margin-bottom: 3px;
   font-weight: 700;
 }
-[data-theme="light"] .gs-row.all-row {
-  background: #e9f8ef;
-  border-color: #bfe8cf;
+.gs-row.all-row.selected {
+  background: rgba(52, 226, 154, 0.16);
+  border-color: rgba(52, 226, 154, 0.30);
+  outline: none;
+}
+[data-theme="light"] .gs-row.all-row,
+[data-theme="light"] .gs-row.all-row.selected {
+  background: #eaf8f0;
+  border-color: #c3ead3;
 }
 .gs-row.selected {
-  background: var(--dl-soft);
-  outline: 1px solid var(--dl);
+  background: rgba(90, 168, 255, 0.20);
+  border: 1px solid rgba(90, 168, 255, 0.40);
 }
 .gs-app {
   display: flex;
