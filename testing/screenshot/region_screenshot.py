@@ -57,14 +57,13 @@ def ensure_dependencies():
 
 ensure_dependencies()
 
-from PIL import ImageGrab, ImageQt
+from PIL import Image, ImageDraw, ImageGrab, ImageQt
 from PyQt6.QtCore import QByteArray, QPoint, QRect, QSize, Qt, QThread, pyqtSignal
-from PyQt6.QtGui import QColor, QFont, QIcon, QPainter, QPen, QPixmap
+from PyQt6.QtGui import QColor, QFont, QIcon, QPainter, QPainterPath, QPen, QPixmap, QPolygon
 from PyQt6.QtSvg import QSvgRenderer
-from PyQt6.QtWidgets import (QApplication, QDialog, QFileDialog, QGridLayout, QHBoxLayout,
-    QLabel, QMessageBox, QPushButton, QScrollArea, QTextEdit, QToolButton, QVBoxLayout,
-    QWidget, QInputDialog, QMenu, QStyle,
-    QColorDialog)
+from PyQt6.QtWidgets import (QApplication, QDialog, QFileDialog, QFrame, QGraphicsDropShadowEffect,
+    QGridLayout, QHBoxLayout, QLabel, QMessageBox, QPushButton, QScrollArea, QTextEdit,
+    QToolButton, QVBoxLayout, QWidget, QInputDialog, QMenu, QStyle, QColorDialog)
 
 # CYBERPUNK THEME PALETTE (THEME_GUIDE.md)
 CP_BG="#050505"; CP_PANEL="#111111"; CP_YELLOW="#FCEE0A"; CP_CYAN="#00F0FF"; CP_RED="#FF003C"; CP_GREEN="#00ff21"; CP_ORANGE="#ff934b"; CP_DIM="#3a3a3a"; CP_TEXT="#E0E0E0"; CP_SUBTEXT="#808080"
@@ -232,28 +231,397 @@ QPushButton:hover,QToolButton:hover{{background:#2a2a2a;border-color:{CP_YELLOW}
 QTextEdit{{background:{CP_PANEL};color:{CP_CYAN};border:1px solid {CP_DIM};padding:5px;selection-background-color:{CP_CYAN};selection-color:#000;}}
 QScrollArea{{background:transparent;border:none;}} QScrollBar:vertical{{background:{CP_BG};width:10px;}} QScrollBar::handle:vertical{{background:{CP_CYAN};min-height:20px;border-radius:5px;}} QScrollBar::add-line:vertical,QScrollBar::sub-line:vertical{{height:0;}}"""
 
+CAPTURE_MODE_SVGS={
+    "rect":'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="{c}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="16" height="14" rx="2"/><path d="M19 15v6M16 18h6"/></svg>',
+    "window":'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="{c}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/><circle cx="6.5" cy="6.5" r="0.8" fill="{c}" stroke="none"/><circle cx="9.5" cy="6.5" r="0.8" fill="{c}" stroke="none"/></svg>',
+    "fullscreen":'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="{c}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4"/><rect x="8" y="8" width="8" height="8" rx="1"/></svg>',
+    "freeform":'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="{c}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 4c4.5 0 7 2.8 7 6.5 0 2.5-1.4 3.5-3.2 3.5-1.2 0-2 .6-2 1.8 0 2.3-1.8 4.2-5 4.2C6 20 3.5 17 3.5 12.5 3.5 7.2 7.5 4 13 4z"/></svg>',
+    "close":'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="{c}" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+}
+
+def get_virtual_screen_origin(image):
+    """Return physical (x, y, w, h) of the Windows virtual screen."""
+    try:
+        import ctypes
+        u=ctypes.windll.user32
+        x,y,w,h=u.GetSystemMetrics(76),u.GetSystemMetrics(77),u.GetSystemMetrics(78),u.GetSystemMetrics(79)
+        if w>0 and h>0: return (x,y,w,h)
+    except Exception: pass
+    return (0,0,image.width,image.height)
+
+def enumerate_windows(image,origin,exclude_hwnd=None):
+    """Collect visible, non-cloaked top-level window bounds in z-order (image coords)."""
+    windows=[]
+    try:
+        import ctypes, ctypes.wintypes
+        import win32gui
+        dwmapi=ctypes.windll.dwmapi
+        ox,oy=origin[0],origin[1]
+        iw,ih=image.width,image.height
+        skip_classes={"Progman","WorkerW","ApplicationFrameInputSinkWindow"}
+        def _cb(hwnd,_):
+            if exclude_hwnd and hwnd==exclude_hwnd: return
+            if not win32gui.IsWindowVisible(hwnd) or win32gui.IsIconic(hwnd): return
+            cls_name=win32gui.GetClassName(hwnd)
+            if cls_name in skip_classes: return
+            cloaked=ctypes.c_int(0)
+            try:
+                if dwmapi.DwmGetWindowAttribute(ctypes.wintypes.HWND(hwnd),ctypes.wintypes.DWORD(14),ctypes.byref(cloaked),ctypes.sizeof(cloaked))==0 and cloaked.value!=0:
+                    return
+            except Exception: pass
+            rect=ctypes.wintypes.RECT()
+            bounds=None
+            try:
+                if dwmapi.DwmGetWindowAttribute(ctypes.wintypes.HWND(hwnd),ctypes.wintypes.DWORD(9),ctypes.byref(rect),ctypes.sizeof(rect))==0:
+                    bounds=(rect.left,rect.top,rect.right,rect.bottom)
+            except Exception: pass
+            if bounds is None:
+                bounds=win32gui.GetWindowRect(hwnd)
+            x1=max(0,bounds[0]-ox); y1=max(0,bounds[1]-oy)
+            x2=min(iw,bounds[2]-ox); y2=min(ih,bounds[3]-oy)
+            if x2-x1<20 or y2-y1<20: return
+            title=win32gui.GetWindowText(hwnd).strip()
+            windows.append({"hwnd":hwnd,"title":title or cls_name,"box":(x1,y1,x2,y2)})
+        win32gui.EnumWindows(_cb,None)
+    except Exception: pass
+    return windows
+
 class RegionSelector(QDialog):
-    def __init__(self,image):
-        super().__init__(None,Qt.WindowType.FramelessWindowHint|Qt.WindowType.WindowStaysOnTopHint); self.image=image; self.start=self.end=self.selection=None; self.setCursor(Qt.CursorShape.CrossCursor); self.setWindowState(Qt.WindowState.WindowFullScreen); self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
-    def showEvent(self,event): self.pixmap=pil_to_pixmap(self.image).scaled(self.size(),Qt.AspectRatioMode.IgnoreAspectRatio,Qt.TransformationMode.FastTransformation); super().showEvent(event)
-    def paintEvent(self,event):
-        p=QPainter(self); p.drawPixmap(0,0,self.pixmap); p.fillRect(self.rect(),QColor(0,0,0,85))
-        if self.start and self.end:
-            r=QRect(self.start,self.end).normalized(); p.drawPixmap(r,self.pixmap,r); p.setPen(QPen(QColor(CP_CYAN),2)); p.drawRect(r); p.setPen(QPen(QColor(CP_YELLOW),1)); p.drawText(r.topLeft()+QPoint(8,-8),f"{r.width()} x {r.height()}")
-    def mousePressEvent(self,e):
-        if e.button()==Qt.MouseButton.LeftButton: self.start=self.end=e.position().toPoint(); self.update()
-    def mouseMoveEvent(self,e):
-        if self.start: self.end=e.position().toPoint(); self.update()
-    def mouseReleaseEvent(self,e):
-        if self.start and self.end:
-            r=QRect(self.start,self.end).normalized()
-            if r.width()>2 and r.height()>2: self.selection=(r.left(),r.top(),r.right()+1,r.bottom()+1)
+    def __init__(self,image,windows=None):
+        super().__init__(None,Qt.WindowType.FramelessWindowHint|Qt.WindowType.WindowStaysOnTopHint)
+        self.image=image
+        self.origin=get_virtual_screen_origin(image)
+        self.windows=windows if windows is not None else enumerate_windows(image,self.origin)
+        self.mode="rect"
+        self.start=self.end=self.selection=None
+        self.lasso_points=[]
+        self.hover_window=None
+        self.hover_monitor=None
+        self.result_image=None
+        self.pixmap=QPixmap()
+        self.setMouseTracking(True)
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self.setCursor(Qt.CursorShape.CrossCursor)
+
+        screens=QApplication.screens()
+        self.virtual_rect=QRect()
+        for s in screens: self.virtual_rect=self.virtual_rect.united(s.geometry())
+        if self.virtual_rect.isEmpty():
+            self.virtual_rect=QRect(0,0,image.width,image.height)
+        self.monitors=[s.geometry().translated(-self.virtual_rect.topLeft()) for s in screens] or [QRect(0,0,self.virtual_rect.width(),self.virtual_rect.height())]
+        primary=QApplication.primaryScreen()
+        self.primary_local=primary.geometry().translated(-self.virtual_rect.topLeft()) if primary else QRect(0,0,self.virtual_rect.width(),self.virtual_rect.height())
+        self.setGeometry(self.virtual_rect)
+
+        self._build_toolbar()
+
+    def _build_toolbar(self):
+        self.toolbar=QFrame(self)
+        self.toolbar.setObjectName("captureBar")
+        self.toolbar.setAttribute(Qt.WidgetAttribute.WA_NoMousePropagation,True)
+        self.toolbar.setCursor(Qt.CursorShape.ArrowCursor)
+        self.toolbar.setStyleSheet(f"""
+            QFrame#captureBar {{
+                background: rgba(17, 17, 17, 238);
+                border: 1px solid {CP_DIM};
+                border-radius: 10px;
+            }}
+            QToolButton {{
+                background: transparent;
+                border: 1px solid transparent;
+                border-radius: 7px;
+                color: {CP_TEXT};
+                font-family: '{UI_FONT}';
+                font-size: 9pt;
+                font-weight: bold;
+                padding: 6px 10px;
+            }}
+            QToolButton:hover {{
+                background: #252525;
+                border-color: {CP_DIM};
+                color: {CP_YELLOW};
+            }}
+            QToolButton:checked {{
+                background: rgba(0, 240, 255, 36);
+                border: 1px solid {CP_CYAN};
+                color: {CP_CYAN};
+            }}
+            QToolButton#cancelBtn:hover {{
+                background: rgba(255, 0, 60, 40);
+                border-color: {CP_RED};
+                color: {CP_RED};
+            }}
+        """)
+        shadow=QGraphicsDropShadowEffect(self.toolbar)
+        shadow.setBlurRadius(22); shadow.setOffset(0,6); shadow.setColor(QColor(0,0,0,180))
+        self.toolbar.setGraphicsEffect(shadow)
+
+        bar=QHBoxLayout(self.toolbar); bar.setContentsMargins(6,5,6,5); bar.setSpacing(4)
+        self.mode_buttons={}
+        for mode,label,tip in (
+            ("rect","Rectangle","Rectangle snip (1 / R)"),
+            ("window","Window","Window snip (2 / W)"),
+            ("fullscreen","Full screen","Full screen snip (3 / F)"),
+            ("freeform","Freeform","Freeform snip (4 / L)"),
+        ):
+            btn=QToolButton(self.toolbar)
+            btn.setText(label); btn.setToolTip(tip)
+            btn.setCheckable(True); btn.setAutoExclusive(True)
+            btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+            btn.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+            btn.setIconSize(QSize(17,17))
+            btn.setCursor(Qt.CursorShape.PointingHandCursor)
+            btn.setChecked(mode==self.mode)
+            btn.clicked.connect(lambda checked=False,m=mode:self.set_mode(m))
+            self.mode_buttons[mode]=btn
+            bar.addWidget(btn)
+
+        sep=QFrame(self.toolbar); sep.setFixedSize(1,22); sep.setStyleSheet(f"background:{CP_DIM};border:none;")
+        bar.addWidget(sep)
+
+        cancel=QToolButton(self.toolbar)
+        cancel.setObjectName("cancelBtn")
+        cancel.setToolTip("Cancel (Esc)")
+        cancel.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        cancel.setIcon(svg_icon(CAPTURE_MODE_SVGS["close"].format(c=CP_TEXT)))
+        cancel.setIconSize(QSize(16,16))
+        cancel.setFixedSize(32,32)
+        cancel.setCursor(Qt.CursorShape.PointingHandCursor)
+        cancel.clicked.connect(self.reject)
+        bar.addWidget(cancel)
+
+        self._refresh_mode_icons()
+        self.toolbar.adjustSize()
+        self._position_toolbar()
+
+    def _refresh_mode_icons(self):
+        for mode,btn in self.mode_buttons.items():
+            color=CP_CYAN if mode==self.mode else CP_TEXT
+            btn.setIcon(svg_icon(CAPTURE_MODE_SVGS[mode].format(c=color)))
+
+    def _position_toolbar(self):
+        self.toolbar.adjustSize()
+        x=self.primary_local.center().x()-self.toolbar.width()//2
+        y=self.primary_local.top()+18
+        self.toolbar.move(x,y)
+        self.toolbar.raise_()
+
+    def _refresh_pixmap(self):
+        if self.width()>0 and self.height()>0:
+            self.pixmap=pil_to_pixmap(self.image).scaled(self.size(),Qt.AspectRatioMode.IgnoreAspectRatio,Qt.TransformationMode.FastTransformation)
+
+    def _widget_to_image(self,pt):
+        if self.width()<=0 or self.height()<=0: return (0,0)
+        ix=int(round(pt.x()*self.image.width/self.width()))
+        iy=int(round(pt.y()*self.image.height/self.height()))
+        return (max(0,min(self.image.width,ix)),max(0,min(self.image.height,iy)))
+
+    def _widget_rect_to_image_box(self,r):
+        x1,y1=self._widget_to_image(r.topLeft())
+        x2,y2=self._widget_to_image(QPoint(r.right()+1,r.bottom()+1))
+        return (min(x1,x2),min(y1,y2),max(x1,x2),max(y1,y2))
+
+    def _image_box_to_widget_rect(self,box):
+        if self.image.width<=0 or self.image.height<=0: return QRect()
+        sx=self.width()/self.image.width; sy=self.height()/self.image.height
+        x1=int(round(box[0]*sx)); y1=int(round(box[1]*sy))
+        x2=int(round(box[2]*sx)); y2=int(round(box[3]*sy))
+        return QRect(x1,y1,max(1,x2-x1),max(1,y2-y1))
+
+    def _window_at(self,pos):
+        ix,iy=self._widget_to_image(pos)
+        for win in self.windows:
+            x1,y1,x2,y2=win["box"]
+            if x1<=ix<x2 and y1<=iy<y2: return win
+        return None
+
+    def _monitor_at(self,pos):
+        for i,m in enumerate(self.monitors):
+            if m.contains(pos): return (i,m)
+        return (0,self.monitors[0]) if self.monitors else None
+
+    def _draw_badge(self,p,text,anchor_rect):
+        metrics=p.fontMetrics()
+        tw=metrics.horizontalAdvance(text); th=metrics.height()
+        bw=tw+16; bh=th+8
+        bx=max(8,min(self.width()-bw-8,anchor_rect.left()+8))
+        by=anchor_rect.top()-bh-6
+        if by<8 or (QRect(bx,by,bw,bh).intersects(self.toolbar.geometry())):
+            by=min(self.height()-bh-8,max(anchor_rect.top()+10,self.toolbar.geometry().bottom()+8 if QRect(bx,anchor_rect.top()+10,bw,bh).intersects(self.toolbar.geometry()) else anchor_rect.top()+10))
+        badge=QRect(bx,by,bw,bh)
+        p.setPen(QPen(QColor(CP_CYAN),1))
+        p.setBrush(QColor(17,17,17,230))
+        p.drawRoundedRect(badge,5,5)
+        p.setPen(QPen(QColor(CP_YELLOW),1))
+        p.drawText(badge,Qt.AlignmentFlag.AlignCenter,text)
+
+    def set_mode(self,mode):
+        if mode=="fullscreen" and len(self.monitors)<=1:
+            self.selection=(0,0,self.image.width,self.image.height)
+            self.result_image=self.image.copy()
             self.accept()
+            return
+        self.mode=mode
+        self.start=self.end=None
+        self.lasso_points=[]
+        self.hover_window=None
+        self.hover_monitor=None
+        for m,btn in self.mode_buttons.items(): btn.setChecked(m==mode)
+        self._refresh_mode_icons()
+        cursor=Qt.CursorShape.CrossCursor if mode in ("rect","freeform") else Qt.CursorShape.PointingHandCursor
+        self.setCursor(cursor)
+        pos=self.mapFromGlobal(self.cursor().pos())
+        if mode=="window": self.hover_window=self._window_at(pos)
+        elif mode=="fullscreen": self.hover_monitor=self._monitor_at(pos)
+        self.setFocus()
+        self.update()
+
+    def _finish_box(self,box):
+        x1,y1,x2,y2=box
+        x1=max(0,min(self.image.width-1,x1)); y1=max(0,min(self.image.height-1,y1))
+        x2=max(x1+1,min(self.image.width,x2)); y2=max(y1+1,min(self.image.height,y2))
+        self.selection=(x1,y1,x2,y2)
+        self.result_image=self.image.crop(self.selection)
+        self.accept()
+
+    def _finish_freeform(self):
+        if len(self.lasso_points)<3:
+            self.lasso_points=[]; self.update(); return
+        img_pts=[self._widget_to_image(pt) for pt in self.lasso_points]
+        xs=[pt[0] for pt in img_pts]; ys=[pt[1] for pt in img_pts]
+        x1,y1,x2,y2=min(xs),min(ys),max(xs)+1,max(ys)+1
+        x1=max(0,x1); y1=max(0,y1); x2=min(self.image.width,x2); y2=min(self.image.height,y2)
+        if x2-x1<=2 or y2-y1<=2:
+            self.lasso_points=[]; self.update(); return
+        crop=self.image.crop((x1,y1,x2,y2)).convert("RGBA")
+        mask=Image.new("L",crop.size,0)
+        shifted=[(px-x1,py-y1) for px,py in img_pts]
+        ImageDraw.Draw(mask).polygon(shifted,fill=255)
+        crop.putalpha(mask)
+        self.selection=(x1,y1,x2,y2)
+        self.result_image=crop
+        self.accept()
+
+    def showEvent(self,event):
+        self.setGeometry(self.virtual_rect)
+        self._refresh_pixmap()
+        self._position_toolbar()
+        super().showEvent(event)
+
+    def resizeEvent(self,event):
+        self._refresh_pixmap()
+        self._position_toolbar()
+        super().resizeEvent(event)
+
+    def paintEvent(self,event):
+        if self.pixmap.isNull(): return
+        p=QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing,True)
+        p.drawPixmap(0,0,self.pixmap)
+        p.fillRect(self.rect(),QColor(0,0,0,105))
+
+        if self.mode=="rect" and self.start and self.end:
+            r=QRect(self.start,self.end).normalized()
+            p.drawPixmap(r,self.pixmap,r)
+            p.setPen(QPen(QColor(CP_CYAN),2)); p.drawRect(r)
+            x1,y1,x2,y2=self._widget_rect_to_image_box(r)
+            self._draw_badge(p,f"{x2-x1} x {y2-y1}",r)
+        elif self.mode=="window" and self.hover_window:
+            r=self._image_box_to_widget_rect(self.hover_window["box"])
+            p.drawPixmap(r,self.pixmap,r)
+            p.setPen(QPen(QColor(CP_CYAN),3)); p.drawRect(r.adjusted(1,1,-1,-1))
+            bx1,by1,bx2,by2=self.hover_window["box"]
+            title=self.hover_window["title"]
+            if len(title)>40: title=title[:39]+"…"
+            self._draw_badge(p,f"{title}  •  {bx2-bx1} x {by2-by1}",r)
+        elif self.mode=="fullscreen" and self.hover_monitor:
+            idx,r=self.hover_monitor
+            p.drawPixmap(r,self.pixmap,r)
+            p.setPen(QPen(QColor(CP_CYAN),3)); p.drawRect(r.adjusted(1,1,-1,-1))
+            x1,y1,x2,y2=self._widget_rect_to_image_box(r)
+            text=f"MONITOR {idx+1}  •  {x2-x1} x {y2-y1}  (Click to capture • A = All)"
+            metrics=p.fontMetrics(); bw=metrics.horizontalAdvance(text)+28; bh=metrics.height()+16
+            badge=QRect(r.center().x()-bw//2,r.center().y()-bh//2,bw,bh)
+            p.setPen(QPen(QColor(CP_CYAN),1)); p.setBrush(QColor(17,17,17,230))
+            p.drawRoundedRect(badge,8,8)
+            p.setPen(QPen(QColor(CP_YELLOW),1)); p.drawText(badge,Qt.AlignmentFlag.AlignCenter,text)
+        elif self.mode=="freeform" and len(self.lasso_points)>=2:
+            path=QPainterPath(); path.addPolygon(QPolygon(self.lasso_points)); path.closeSubpath()
+            p.save(); p.setClipPath(path); p.drawPixmap(0,0,self.pixmap); p.restore()
+            pen=QPen(QColor(CP_CYAN),2,Qt.PenStyle.SolidLine,Qt.PenCapStyle.RoundCap,Qt.PenJoinStyle.RoundJoin)
+            p.setPen(pen); p.drawPolyline(QPolygon(self.lasso_points))
+            dash=QPen(QColor(CP_YELLOW),1.5,Qt.PenStyle.DashLine)
+            p.setPen(dash); p.drawLine(self.lasso_points[-1],self.lasso_points[0])
+
+    def mousePressEvent(self,e):
+        pos=e.position().toPoint()
+        if e.button()==Qt.MouseButton.RightButton:
+            if self.mode=="rect" and self.start:
+                self.start=self.end=None; self.update(); return
+            if self.mode=="freeform" and self.lasso_points:
+                self.lasso_points=[]; self.update(); return
+            self.reject(); return
+        if e.button()!=Qt.MouseButton.LeftButton: return
+        if self.toolbar.geometry().contains(pos): return
+        if self.mode=="rect":
+            self.start=self.end=pos; self.update()
+        elif self.mode=="window":
+            win=self._window_at(pos)
+            if win: self._finish_box(win["box"])
+        elif self.mode=="fullscreen":
+            mon=self._monitor_at(pos)
+            if mon: self._finish_box(self._widget_rect_to_image_box(mon[1]))
+        elif self.mode=="freeform":
+            self.lasso_points=[pos]; self.update()
+
+    def mouseMoveEvent(self,e):
+        pos=e.position().toPoint()
+        if self.mode=="rect" and self.start:
+            self.end=pos; self.update()
+        elif self.mode=="freeform" and self.lasso_points:
+            if (pos-self.lasso_points[-1]).manhattanLength()>=2:
+                self.lasso_points.append(pos); self.update()
+        elif self.mode=="window":
+            if self.toolbar.geometry().contains(pos): return
+            win=self._window_at(pos)
+            if win is not self.hover_window:
+                self.hover_window=win; self.update()
+        elif self.mode=="fullscreen":
+            if self.toolbar.geometry().contains(pos): return
+            mon=self._monitor_at(pos)
+            if mon!=self.hover_monitor:
+                self.hover_monitor=mon; self.update()
+
+    def mouseReleaseEvent(self,e):
+        if e.button()!=Qt.MouseButton.LeftButton: return
+        if self.mode=="rect" and self.start and self.end:
+            r=QRect(self.start,self.end).normalized()
+            self.start=self.end=None
+            if r.width()>2 and r.height()>2:
+                self._finish_box(self._widget_rect_to_image_box(r))
+            else:
+                self.update()
+        elif self.mode=="freeform" and self.lasso_points:
+            self._finish_freeform()
+
     def keyPressEvent(self,e):
-        if e.key()==Qt.Key.Key_Escape: self.reject()
+        k=e.key()
+        if k==Qt.Key.Key_Escape: self.reject()
+        elif k in (Qt.Key.Key_1,Qt.Key.Key_R): self.set_mode("rect")
+        elif k in (Qt.Key.Key_2,Qt.Key.W): self.set_mode("window")
+        elif k in (Qt.Key.Key_3,Qt.Key.Key_F): self.set_mode("fullscreen")
+        elif k in (Qt.Key.Key_4,Qt.Key.Key_L): self.set_mode("freeform")
+        elif self.mode=="fullscreen" and k in (Qt.Key.Key_A,Qt.Key.Key_Return,Qt.Key.Key_Enter):
+            self._finish_box((0,0,self.image.width,self.image.height))
+
     @classmethod
     def select(cls,image):
-        d=cls(image); d.show(); d.raise_(); d.activateWindow(); return d.exec()==QDialog.DialogCode.Accepted and d.selection
+        origin=get_virtual_screen_origin(image)
+        windows=enumerate_windows(image,origin)
+        d=cls(image,windows); d.show(); d.raise_(); d.activateWindow()
+        if d.exec()==QDialog.DialogCode.Accepted:
+            return d.result_image
+        return None
 
 class SettingsDialog(QDialog):
     def __init__(self,parent=None):
@@ -452,9 +820,9 @@ def main():
     app=QApplication.instance() or QApplication(sys.argv)
     app.setStyleSheet(GLOBAL_QSS); app.setFont(QFont(UI_FONT,10))
     try:
-        screen=capture_screen(); selection=RegionSelector.select(screen)
-        if not selection: return 0
-        x1,y1,x2,y2=selection; image=screen.crop((x1,y1,x2,y2)); chooser=FolderChooser(load_folders(),image)
+        screen=capture_screen(); image=RegionSelector.select(screen)
+        if image is None: return 0
+        chooser=FolderChooser(load_folders(),image)
         chooser.show(); chooser.raise_(); chooser.activateWindow()
         if chooser.exec()!=QDialog.DialogCode.Accepted or not chooser.choice: return 0
         target=chooser.choice
