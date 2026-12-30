@@ -1663,10 +1663,17 @@ def create_flask_app(ctrl, on_restart, on_shutdown):
         template_folder=os.path.join(BASE_DIR, "templates"),
         static_folder=os.path.join(BASE_DIR, "static"),
     )
+    app.config["SEND_FILE_MAX_AGE_DEFAULT"] = 0
+    asset_version = int(time.time())
+
+    @app.after_request
+    def _no_cache(resp):
+        resp.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+        return resp
 
     @app.route("/")
     def index():
-        return render_template("index.html")
+        return render_template("index.html", asset_v=asset_version)
 
     @app.route("/api/state")
     def api_state():

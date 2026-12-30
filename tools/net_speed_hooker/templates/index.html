@@ -4,36 +4,37 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>NetGuard // GlassWire-Style Monitor</title>
-  <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="/static/style.css?v={{ asset_v }}">
 </head>
 <body>
 <div class="app-shell">
   <!-- TOP NAVIGATION -->
   <header class="topbar">
     <div class="brand">
-      <div class="brand-title"><span class="brand-dot" id="statusDot"></span>NetGuard</div>
+      <div class="brand-title"><span class="brand-dot" id="statusDot"></span><span class="brand-name">NetGuard</span></div>
       <div class="brand-sub" id="statusText">INITIALIZING...</div>
     </div>
-    <nav class="nav-tabs">
-      <button class="nav-btn active" data-page="monitor">
+    <nav class="nav-tabs" aria-label="Main navigation">
+      <button class="nav-btn active" data-page="monitor" title="Traffic Monitor">
         <svg viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8"/><path d="M3 21h18"/></svg>
-        Traffic Monitor
+        <span class="nav-label">Traffic Monitor</span>
       </button>
-      <button class="nav-btn" data-page="protect">
+      <button class="nav-btn" data-page="protect" title="Protect (Firewall & Alerts)">
         <svg viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 5-3.5 8-7 9-3.5-1-7-4-7-9V6l7-3z"/></svg>
-        Protect <span class="badge hidden" id="alertBadge">0</span>
+        <span class="nav-label">Protect</span>
+        <span class="badge hidden" id="alertBadge">0</span>
       </button>
-      <button class="nav-btn" data-page="connections">
+      <button class="nav-btn" data-page="connections" title="Connections">
         <svg viewBox="0 0 24 24"><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.5 11l7-4M8.5 13l7 4"/></svg>
-        Connections
+        <span class="nav-label">Connections</span>
       </button>
-      <button class="nav-btn" data-page="resources">
+      <button class="nav-btn" data-page="resources" title="Resources">
         <svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v4M15 1v4M9 19v4M15 19v4M1 9h4M1 15h4M19 9h4M19 15h4"/></svg>
-        Resources
+        <span class="nav-label">Resources</span>
       </button>
-      <button class="nav-btn" data-page="settings">
+      <button class="nav-btn" data-page="settings" title="Settings">
         <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 .99-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51.99H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-        Settings
+        <span class="nav-label">Settings</span>
       </button>
     </nav>
     <div class="topbar-right">
@@ -50,27 +51,29 @@
   <section class="main-area view-panel active" id="page-monitor">
     <div class="subbar">
       <div class="subbar-left">
-        <button class="pill-btn" id="filterToggleBtn">☰ Filter</button>
+        <button class="pill-btn" id="filterToggleBtn">☰ <span class="pill-text">Filter</span></button>
         <div class="active-filters" id="activeFilters"></div>
       </div>
       <div class="segmented">
         <button class="seg-btn active" data-subview="graph" title="Traffic Graph">
           <svg viewBox="0 0 24 24"><path d="M3 14c3-8 6 8 9 0s6-6 9-2"/></svg>
         </button>
-        <button class="seg-btn" data-subview="usage" title="Usage Breakdown">
+        <button class="seg-btn" data-subview="usage" title="Usage Breakdown & Charts">
           <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M15 4v16"/></svg>
         </button>
         <button class="seg-btn" data-subview="calendar" title="Daily History">
           <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg>
         </button>
       </div>
-      <select class="pill-select" id="windowSelect">
-        <option value="60">1 Minute</option>
-        <option value="300" selected>5 Minutes</option>
-        <option value="900">15 Minutes</option>
-        <option value="3600">1 Hour</option>
-        <option value="86400">24 Hours</option>
-      </select>
+      <div class="subbar-right">
+        <select class="pill-select" id="windowSelect" title="Time Window">
+          <option value="60">1 Minute</option>
+          <option value="300" selected>5 Minutes</option>
+          <option value="900">15 Minutes</option>
+          <option value="3600">1 Hour</option>
+          <option value="86400">24 Hours</option>
+        </select>
+      </div>
     </div>
 
     <div class="filter-drawer" id="filterDrawer">
@@ -97,8 +100,8 @@
     <!-- SUBVIEW: GRAPH -->
     <div class="view-panel active" id="subview-graph">
       <div class="graph-wrap">
-        <div class="y-scale-wrap">
-          <select class="y-scale-select" id="yScaleSelect">
+        <div class="graph-overlay-controls">
+          <select class="overlay-select" id="yScaleSelect" title="Y-Axis Scale">
             <option value="0" selected>Auto Scale</option>
             <option value="102400">100 KB/s</option>
             <option value="409600">400 KB/s</option>
@@ -108,31 +111,85 @@
             <option value="52428800">50 MB/s</option>
             <option value="104857600">100 MB/s</option>
           </select>
+          <select class="overlay-select" id="smoothSelect" title="Curve Smoothing">
+            <option value="smooth" selected>Smooth Waves</option>
+            <option value="balanced">Balanced</option>
+            <option value="raw">Raw</option>
+          </select>
+          <div class="graph-legend">
+            <span><i class="lg-dot dl"></i>Download</span>
+            <span><i class="lg-dot ul"></i>Upload</span>
+          </div>
         </div>
-        <canvas id="mainGraph"></canvas>
-        <div class="graph-tooltip" id="graphTooltip"></div>
+        <div class="graph-stage">
+          <canvas id="mainGraph"></canvas>
+          <div class="graph-tooltip" id="graphTooltip"></div>
+        </div>
         <div class="graph-axis-line" id="graphAxis"></div>
       </div>
     </div>
 
-    <!-- SUBVIEW: 4-COLUMN USAGE BREAKDOWN -->
+    <!-- SUBVIEW: USAGE DASHBOARD (Donut + Bars + 4 Breakdown Columns) -->
     <div class="view-panel" id="subview-usage">
-      <div class="usage-grid">
-        <div class="usage-col">
-          <div class="col-title"><span>Apps</span><span id="cntApps">0</span></div>
-          <div id="listApps"></div>
-        </div>
-        <div class="usage-col">
-          <div class="col-title"><span>Hosts</span><span id="cntHosts">0</span></div>
-          <div id="listHosts"></div>
-        </div>
-        <div class="usage-col">
-          <div class="col-title"><span>Traffic Type</span><span id="cntProtos">0</span></div>
-          <div id="listProtos"></div>
-        </div>
-        <div class="usage-col">
-          <div class="col-title"><span>Countries</span><span id="cntCountries">0</span></div>
-          <div id="listCountries"></div>
+      <div class="usage-layout">
+        <aside class="usage-charts-col">
+          <div class="usage-chart-card">
+            <div class="usage-donut-wrap">
+              <svg viewBox="0 0 156 156" class="usage-donut-svg">
+                <circle cx="78" cy="78" r="58" fill="none" stroke="var(--bg-pill)" stroke-width="16"/>
+                <circle id="usageDonutDl" cx="78" cy="78" r="58" fill="none" stroke="var(--dl)" stroke-width="16" stroke-linecap="butt" stroke-dasharray="0 364.42" transform="rotate(-90 78 78)"/>
+                <circle id="usageDonutUl" cx="78" cy="78" r="58" fill="none" stroke="var(--ul)" stroke-width="16" stroke-linecap="butt" stroke-dasharray="0 364.42" transform="rotate(-90 78 78)"/>
+              </svg>
+              <div class="usage-donut-center">
+                <div class="arc-label">Total</div>
+                <div class="donut-total" id="usageDonutTotal">0 B</div>
+              </div>
+            </div>
+            <div class="usage-io-row">
+              <div class="io-stat">
+                <span class="io-label"><i class="lg-dot dl"></i>Incoming</span>
+                <span class="io-val" id="usageInVal">0 B</span>
+                <span class="io-pct" id="usageInPct">0%</span>
+              </div>
+              <div class="io-stat right">
+                <span class="io-label"><i class="lg-dot ul"></i>Outgoing</span>
+                <span class="io-val" id="usageOutVal">0 B</span>
+                <span class="io-pct" id="usageOutPct">0%</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="usage-chart-card">
+            <div class="col-title"><span>WAN vs LAN Split</span></div>
+            <div class="usage-bar-box">
+              <canvas id="usageBarChart"></canvas>
+            </div>
+          </div>
+
+          <div class="usage-chart-card">
+            <div class="col-title"><span>Top Apps Share</span></div>
+            <div class="share-bar-track" id="usageTopShare"></div>
+            <div class="share-legend" id="usageShareLegend"></div>
+          </div>
+        </aside>
+
+        <div class="usage-grid">
+          <div class="usage-col">
+            <div class="col-title"><span>Apps</span><span id="cntApps">0</span></div>
+            <div id="listApps"></div>
+          </div>
+          <div class="usage-col">
+            <div class="col-title"><span>Hosts</span><span id="cntHosts">0</span></div>
+            <div id="listHosts"></div>
+          </div>
+          <div class="usage-col">
+            <div class="col-title"><span>Traffic Type</span><span id="cntProtos">0</span></div>
+            <div id="listProtos"></div>
+          </div>
+          <div class="usage-col">
+            <div class="col-title"><span>Countries</span><span id="cntCountries">0</span></div>
+            <div id="listCountries"></div>
+          </div>
         </div>
       </div>
     </div>
@@ -149,15 +206,26 @@
             </div>
             <div class="cal-grid" id="calGrid"></div>
           </div>
-          <div class="card">
-            <div class="card-header">
-              <div class="card-title" id="calDayTitle">Daily Breakdown</div>
-              <div id="calDayTotals" class="cal-day-totals"></div>
+          <div class="cal-right-stack">
+            <div class="card">
+              <div class="card-header">
+                <div class="card-title">Monthly Daily Activity</div>
+                <div class="graph-legend"><span><i class="lg-dot dl"></i>DL</span><span><i class="lg-dot ul"></i>UL</span></div>
+              </div>
+              <div class="cal-chart-box"><canvas id="calBarChart"></canvas></div>
             </div>
-            <table class="data-table">
-              <thead><tr><th>Application</th><th>Download</th><th>Upload</th><th>Total</th></tr></thead>
-              <tbody id="calTableBody"></tbody>
-            </table>
+            <div class="card">
+              <div class="card-header">
+                <div class="card-title" id="calDayTitle">Daily Breakdown</div>
+                <div id="calDayTotals" class="cal-day-totals"></div>
+              </div>
+              <div class="table-wrap">
+                <table class="data-table">
+                  <thead><tr><th>Application</th><th>Download</th><th>Upload</th><th>Total</th></tr></thead>
+                  <tbody id="calTableBody"></tbody>
+                </table>
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -230,10 +298,12 @@
             <div class="card-title">Firewall Control</div>
             <input class="filter-input fw-search" id="fwSearch" placeholder="Search app..." />
           </div>
-          <table class="data-table">
-            <thead><tr><th>App</th><th>Total</th><th>Status</th><th></th></tr></thead>
-            <tbody id="fwTableBody"></tbody>
-          </table>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>App</th><th>Total</th><th>Status</th><th></th></tr></thead>
+              <tbody id="fwTableBody"></tbody>
+            </table>
+          </div>
         </div>
         <div class="card">
           <div class="card-header">
@@ -243,10 +313,12 @@
               <button class="btn" id="clearAlertsBtn">Clear</button>
             </div>
           </div>
-          <table class="data-table">
-            <thead><tr><th>Time</th><th>Type</th><th>App</th><th>Details</th></tr></thead>
-            <tbody id="alertsTableBody"></tbody>
-          </table>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>Time</th><th>Type</th><th>App</th><th>Details</th></tr></thead>
+              <tbody id="alertsTableBody"></tbody>
+            </table>
+          </div>
         </div>
       </div>
     </div>
@@ -256,17 +328,19 @@
   <section class="main-area view-panel" id="page-connections">
     <div class="page-scroll">
       <div class="card">
-        <div class="card-header">
+        <div class="card-header wrap-header">
           <div class="card-title">Active Network Connections <span id="connCount" class="conn-count"></span></div>
-          <div class="btn-group">
+          <div class="btn-group wrap">
             <input class="filter-input" id="connSearch" placeholder="Filter app / host / port..." />
             <button class="btn" id="refreshConnBtn">Refresh</button>
           </div>
         </div>
-        <table class="data-table">
-          <thead><tr><th>App</th><th>PID</th><th>Proto</th><th>Service</th><th>Local</th><th>Remote Host</th><th>Country</th><th>State</th><th>Scope</th></tr></thead>
-          <tbody id="connTableBody"></tbody>
-        </table>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>App</th><th>PID</th><th>Proto</th><th>Service</th><th>Local</th><th>Remote Host</th><th>Country</th><th>State</th><th>Scope</th></tr></thead>
+            <tbody id="connTableBody"></tbody>
+          </table>
+        </div>
       </div>
     </div>
   </section>
@@ -275,35 +349,41 @@
   <section class="main-area view-panel" id="page-resources">
     <div class="page-scroll">
       <div class="kpi-grid">
-        <div class="card">
+        <div class="card kpi-card">
           <div class="kpi-label">CPU USAGE</div>
           <div class="kpi-val" id="resCpu">0%</div>
           <div class="meter"><div class="meter-fill" id="resCpuBar"></div></div>
+          <div class="kpi-spark-wrap"><canvas id="cpuSpark"></canvas></div>
           <div id="resCpuSub" class="kpi-sub"></div>
         </div>
-        <div class="card">
+        <div class="card kpi-card">
           <div class="kpi-label">MEMORY</div>
           <div class="kpi-val" id="resRam">0%</div>
           <div class="meter"><div class="meter-fill" id="resRamBar"></div></div>
+          <div class="kpi-spark-wrap"><canvas id="ramSpark"></canvas></div>
           <div id="resRamSub" class="kpi-sub"></div>
         </div>
-        <div class="card">
+        <div class="card kpi-card">
           <div class="kpi-label">DISK READ</div>
           <div class="kpi-val" id="resDiskR">0 B/s</div>
+          <div class="kpi-spark-wrap"><canvas id="diskRSpark"></canvas></div>
           <div class="kpi-sub">Throughput</div>
         </div>
-        <div class="card">
+        <div class="card kpi-card">
           <div class="kpi-label">DISK WRITE</div>
           <div class="kpi-val" id="resDiskW">0 B/s</div>
+          <div class="kpi-spark-wrap"><canvas id="diskWSpark"></canvas></div>
           <div class="kpi-sub">Throughput</div>
         </div>
       </div>
       <div class="card">
         <div class="card-header"><div class="card-title">Network Adapters</div></div>
-        <table class="data-table">
-          <thead><tr><th>Adapter</th><th>Status</th><th>IPs</th><th>Link</th><th>DL Speed</th><th>UL Speed</th><th>Total In</th><th>Total Out</th></tr></thead>
-          <tbody id="nicTableBody"></tbody>
-        </table>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>Adapter</th><th>Status</th><th>IPs</th><th>Link</th><th>DL Speed</th><th>UL Speed</th><th>Total In</th><th>Total Out</th></tr></thead>
+            <tbody id="nicTableBody"></tbody>
+          </table>
+        </div>
       </div>
     </div>
   </section>
@@ -366,6 +446,6 @@
     </div>
   </section>
 </div>
-<script src="/static/app.js"></script>
+<script src="/static/app.js?v={{ asset_v }}"></script>
 </body>
 </html>

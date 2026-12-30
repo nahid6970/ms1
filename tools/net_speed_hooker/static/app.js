@@ -8,6 +8,7 @@ const STATE = {
   scope: "all",
   minBytes: 0,
   yScaleMax: 0,
+  smoothMode: localStorage.getItem("ng_smooth") || "smooth",
   filterApp: "",
   filterHost: "",
   filterProto: "",
@@ -20,9 +21,16 @@ const STATE = {
   calMonth: new Date().getMonth(),
   calDate: new Date().toISOString().slice(0, 10),
   calDatesMap: {},
+  calBarHitboxes: [],
+  resHist: { cpu: [], ram: [], diskR: [], diskW: [] },
 };
 
 const THEMES = ["dark", "light", "cyber"];
+const SHARE_COLORS = ["#5ca2ff", "#d65db1", "#34e29a", "#ffd166", "#ff7a59", "#9b87f5"];
+
+function clamp(v, lo, hi) {
+  return Math.max(lo, Math.min(hi, v));
+}
 
 function cssVar(name) {
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -77,27 +85,43 @@ function appGlyph(name) {
   if (n.includes("discord")) return "D";
   if (n.includes("system")) return "S";
   if (n.includes("python")) return "Py";
+  if (n.includes("qbittorrent")) return "qB";
   return (name[0] || "?").toUpperCase();
 }
 
-// ── Monotone Cubic Spline (smooth GlassWire curves, zero overshoot) ──────────
-function buildMonotonePath(ctx, pts, baselineY) {
-  const n = pts.length;
-  if (n === 0) return;
-  if (n === 1) {
-    ctx.beginPath();
-    ctx.moveTo(pts[0].x, baselineY);
-    ctx.lineTo(pts[0].x, pts[0].y);
-    ctx.lineTo(pts[0].x, baselineY);
-    ctx.closePath();
-    return;
+// ── Gaussian Smoothing for Silky GlassWire Hills ─────────────────────────────
+function smoothSeries(vals, mode) {
+  if (mode === "raw" || vals.length < 3) return vals.slice();
+  const radius = mode === "smooth" ? 3 : 1;
+  const sigma = mode === "smooth" ? 1.65 : 0.85;
+  const kernel = [];
+  for (let k = -radius; k <= radius; k++) {
+    kernel.push(Math.exp(-(k * k) / (2 * sigma * sigma)));
   }
-  const dx = [], dy = [], m = [], t = new Array(n).fill(0);
+  const out = new Array(vals.length);
+  for (let i = 0; i < vals.length; i++) {
+    let acc = 0, wAcc = 0;
+    for (let k = -radius; k <= radius; k++) {
+      const idx = i + k;
+      if (idx >= 0 && idx < vals.length) {
+        const w = kernel[k + radius];
+        acc += vals[idx] * w;
+        wAcc += w;
+      }
+    }
+    out[i] = wAcc > 0 ? acc / wAcc : vals[i];
+  }
+  return out;
+}
+
+// ── Monotone Cubic Spline (shared by fill AND stroke, clamped inside plot) ───
+function computeTangents(pts) {
+  const n = pts.length;
+  const dx = [], m = [], t = new Array(n).fill(0);
   for (let i = 0; i < n - 1; i++) {
     const d = pts[i + 1].x - pts[i].x || 1e-6;
     dx.push(d);
-    dy.push(pts[i + 1].y - pts[i].y);
-    m.push(dy[i] / d);
+    m.push((pts[i + 1].y - pts[i].y) / d);
   }
   t[0] = m[0];
   t[n - 1] = m[n - 2];
@@ -114,102 +138,173 @@ function buildMonotonePath(ctx, pts, baselineY) {
       t[i + 1] = k * b * m[i];
     }
   }
-  ctx.beginPath();
-  ctx.moveTo(pts[0].x, baselineY);
-  ctx.lineTo(pts[0].x, pts[0].y);
-  for (let i = 0; i < n - 1; i++) {
-    const d = dx[i];
-    ctx.bezierCurveTo(
-      pts[i].x + d / 3, pts[i].y + t[i] * d / 3,
-      pts[i + 1].x - d / 3, pts[i + 1].y - t[i + 1] * d / 3,
-      pts[i + 1].x, pts[i + 1].y
-    );
-  }
-  ctx.lineTo(pts[n - 1].x, baselineY);
-  ctx.closePath();
+  return { dx, t };
 }
 
-function drawSplineChart(canvas, timeline, opts = {}) {
-  const rect = canvas.getBoundingClientRect();
-  if (rect.width < 10 || rect.height < 10) return null;
+function traceSmoothCurve(ctx, pts, closeToY = null, minY = 0, maxY = Infinity) {
+  const n = pts.length;
+  if (n === 0) return;
+  ctx.beginPath();
+  if (n === 1) {
+    if (closeToY !== null) {
+      ctx.moveTo(pts[0].x, closeToY);
+      ctx.lineTo(pts[0].x, pts[0].y);
+      ctx.lineTo(pts[0].x, closeToY);
+      ctx.closePath();
+    } else {
+      ctx.moveTo(pts[0].x, pts[0].y);
+    }
+    return;
+  }
+  const { dx, t } = computeTangents(pts);
+  if (closeToY !== null) {
+    ctx.moveTo(pts[0].x, closeToY);
+    ctx.lineTo(pts[0].x, clamp(pts[0].y, minY, maxY));
+  } else {
+    ctx.moveTo(pts[0].x, clamp(pts[0].y, minY, maxY));
+  }
+  for (let i = 0; i < n - 1; i++) {
+    const d = dx[i];
+    const cp1y = clamp(pts[i].y + (t[i] * d) / 3, minY, maxY);
+    const cp2y = clamp(pts[i + 1].y - (t[i + 1] * d) / 3, minY, maxY);
+    ctx.bezierCurveTo(
+      pts[i].x + d / 3, cp1y,
+      pts[i + 1].x - d / 3, cp2y,
+      pts[i + 1].x, clamp(pts[i + 1].y, minY, maxY)
+    );
+  }
+  if (closeToY !== null) {
+    ctx.lineTo(pts[n - 1].x, closeToY);
+    ctx.closePath();
+  }
+}
+
+function setupHiDPI(canvas) {
+  const host = canvas.parentElement || canvas;
+  const rect = host.getBoundingClientRect();
+  if (rect.width < 8 || rect.height < 8) return null;
   const dpr = window.devicePixelRatio || 1;
-  const w = Math.round(rect.width), h = Math.round(rect.height);
-  if (canvas.width !== w * dpr || canvas.height !== h * dpr) {
-    canvas.width = w * dpr;
-    canvas.height = h * dpr;
+  const w = Math.floor(rect.width), h = Math.floor(rect.height);
+  const bw = Math.round(w * dpr), bh = Math.round(h * dpr);
+  if (canvas.width !== bw || canvas.height !== bh) {
+    canvas.width = bw;
+    canvas.height = bh;
   }
   const ctx = canvas.getContext("2d");
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, w, h);
+  return { ctx, w, h };
+}
 
-  if (!timeline || timeline.length < 2) return null;
+function drawSplineChart(canvas, timeline, opts = {}) {
+  const surface = setupHiDPI(canvas);
+  if (!surface || !timeline || timeline.length < 2) return null;
+  const { ctx, w, h } = surface;
+
+  const smoothMode = opts.mini ? "smooth" : (STATE.smoothMode || "smooth");
+  const dlVals = smoothSeries(timeline.map(p => p.dl), smoothMode);
+  const ulVals = smoothSeries(timeline.map(p => p.ul), smoothMode);
 
   let maxVal = opts.fixedMax || 0;
   if (!maxVal) {
-    for (const p of timeline) maxVal = Math.max(maxVal, p.dl, p.ul);
-    maxVal = Math.max(maxVal * 1.18, 10240);
+    for (let i = 0; i < timeline.length; i++) {
+      maxVal = Math.max(maxVal, dlVals[i], ulVals[i]);
+    }
+    maxVal = Math.max(maxVal * 1.22, 10240);
   }
 
-  const topPad = opts.mini ? 4 : 28;
-  const plotH = h - topPad;
+  const topPad = opts.mini ? 4 : 42;
+  const plotH = Math.max(10, h - topPad);
 
   if (!opts.mini) {
     ctx.strokeStyle = cssVar("--border");
     ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(0, topPad);
-    ctx.lineTo(w, topPad);
-    ctx.stroke();
+    [0, 0.5].forEach(frac => {
+      const gy = Math.round(topPad + plotH * frac) + 0.5;
+      ctx.beginPath();
+      ctx.moveTo(0, gy);
+      ctx.lineTo(w, gy);
+      ctx.stroke();
+    });
   }
 
-  const dlPts = timeline.map((p, i) => ({
+  const dlPts = dlVals.map((v, i) => ({
     x: (i / (timeline.length - 1)) * w,
-    y: h - Math.min(1, p.dl / maxVal) * plotH,
+    y: h - clamp(v / maxVal, 0, 1) * plotH,
   }));
-  const ulPts = timeline.map((p, i) => ({
+  const ulPts = ulVals.map((v, i) => ({
     x: (i / (timeline.length - 1)) * w,
-    y: h - Math.min(1, p.ul / maxVal) * plotH,
+    y: h - clamp(v / maxVal, 0, 1) * plotH,
   }));
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, topPad - 2, w, h - topPad + 2);
+  ctx.clip();
 
   const gDl = ctx.createLinearGradient(0, topPad, 0, h);
   gDl.addColorStop(0, cssVar("--dl-fill-top"));
   gDl.addColorStop(1, cssVar("--dl-fill-bot"));
-  buildMonotonePath(ctx, dlPts, h);
+  traceSmoothCurve(ctx, dlPts, h, topPad, h);
   ctx.fillStyle = gDl;
   ctx.fill();
 
   const gUl = ctx.createLinearGradient(0, topPad, 0, h);
   gUl.addColorStop(0, cssVar("--ul-fill-top"));
   gUl.addColorStop(1, cssVar("--ul-fill-bot"));
-  buildMonotonePath(ctx, ulPts, h);
+  traceSmoothCurve(ctx, ulPts, h, topPad, h);
   ctx.fillStyle = gUl;
   ctx.fill();
 
   if (!opts.mini) {
-    ctx.lineWidth = 1.6;
+    ctx.lineJoin = "round";
+    ctx.lineCap = "round";
+
+    ctx.lineWidth = 2;
     ctx.strokeStyle = cssVar("--dl");
-    ctx.beginPath();
-    dlPts.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+    traceSmoothCurve(ctx, dlPts, null, topPad, h);
     ctx.stroke();
 
+    ctx.lineWidth = 2;
     ctx.strokeStyle = cssVar("--ul");
-    ctx.beginPath();
-    ulPts.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+    traceSmoothCurve(ctx, ulPts, null, topPad, h);
     ctx.stroke();
   }
+  ctx.restore();
 
+  // Soft hover glow spotlight + dual-ring active dots (no dashed bar!)
   if (!opts.mini && opts.hoverIdx >= 0 && opts.hoverIdx < timeline.length) {
     const dp = dlPts[opts.hoverIdx];
     const up = ulPts[opts.hoverIdx];
-    ctx.strokeStyle = "rgba(255,255,255,0.4)";
-    ctx.setLineDash([4, 4]);
+    const hx = dp.x;
+
+    const bandW = Math.max(18, Math.min(34, (w / timeline.length) * 1.6));
+    const bandGrad = ctx.createLinearGradient(hx - bandW / 2, 0, hx + bandW / 2, 0);
+    bandGrad.addColorStop(0, "rgba(255,255,255,0)");
+    bandGrad.addColorStop(0.5, cssVar("--hover-band"));
+    bandGrad.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.fillStyle = bandGrad;
+    ctx.fillRect(hx - bandW / 2, topPad, bandW, plotH);
+
+    const lineGrad = ctx.createLinearGradient(0, topPad, 0, h);
+    lineGrad.addColorStop(0, "rgba(255,255,255,0)");
+    lineGrad.addColorStop(0.3, cssVar("--hover-line"));
+    lineGrad.addColorStop(1, cssVar("--hover-line"));
+    ctx.strokeStyle = lineGrad;
     ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.moveTo(dp.x, topPad);
-    ctx.lineTo(dp.x, h);
+    ctx.moveTo(hx, topPad);
+    ctx.lineTo(hx, h);
     ctx.stroke();
-    ctx.setLineDash([]);
+
     [[dp, cssVar("--dl")], [up, cssVar("--ul")]].forEach(([pt, col]) => {
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, 9, 0, Math.PI * 2);
+      ctx.fillStyle = col;
+      ctx.globalAlpha = 0.24;
+      ctx.fill();
+      ctx.globalAlpha = 1;
+
       ctx.beginPath();
       ctx.arc(pt.x, pt.y, 4.5, 0, Math.PI * 2);
       ctx.fillStyle = col;
@@ -241,7 +336,7 @@ function renderGraphs() {
     }
     const axis = document.getElementById("graphAxis");
     if (sliced.length >= 2) {
-      const ticks = 6;
+      const ticks = window.innerWidth < 560 ? 4 : 6;
       const html = [];
       for (let i = 0; i < ticks; i++) {
         const idx = Math.round((i / (ticks - 1)) * (sliced.length - 1));
@@ -282,6 +377,75 @@ function renderSummary(s) {
   document.getElementById("wanBarUl").style.width = `${(s.wan_ul / maxWL) * 100}%`;
   document.getElementById("lanBarDl").style.width = `${(s.lan_dl / maxWL) * 100}%`;
   document.getElementById("lanBarUl").style.width = `${(s.lan_ul / maxWL) * 100}%`;
+}
+
+// ── Usage Visual Charts (Donut Ring + WAN/LAN Vertical Bars + Top Apps Share) ─
+function renderUsageCharts(d) {
+  const s = d.summary;
+  const tot = s.total || 0;
+  const circ = 2 * Math.PI * 58;
+  const dlFrac = tot > 0 ? s.dl_total / tot : 0;
+  const ulFrac = tot > 0 ? s.ul_total / tot : 0;
+
+  document.getElementById("usageDonutDl").setAttribute("stroke-dasharray", `${(dlFrac * circ).toFixed(2)} ${circ.toFixed(2)}`);
+  document.getElementById("usageDonutDl").setAttribute("stroke-dashoffset", "0");
+  document.getElementById("usageDonutUl").setAttribute("stroke-dasharray", `${(ulFrac * circ).toFixed(2)} ${circ.toFixed(2)}`);
+  document.getElementById("usageDonutUl").setAttribute("stroke-dashoffset", `${(-(dlFrac * circ)).toFixed(2)}`);
+  document.getElementById("usageDonutTotal").textContent = fmtBytes(tot);
+  document.getElementById("usageInVal").textContent = fmtBytes(s.dl_total);
+  document.getElementById("usageOutVal").textContent = fmtBytes(s.ul_total);
+  document.getElementById("usageInPct").textContent = `${Math.round(dlFrac * 100)}%`;
+  document.getElementById("usageOutPct").textContent = `${Math.round(ulFrac * 100)}%`;
+
+  const canvas = document.getElementById("usageBarChart");
+  const surface = setupHiDPI(canvas);
+  if (surface) {
+    const { ctx, w, h } = surface;
+    const maxV = Math.max(s.wan_dl, s.wan_ul, s.lan_dl, s.lan_ul, 1);
+    const botPad = 20, topPad = 12;
+    const plotH = Math.max(10, h - botPad - topPad);
+    const barW = Math.min(24, w * 0.14);
+    const groups = [
+      { label: "WAN", dl: s.wan_dl, ul: s.wan_ul, cx: w * 0.28 },
+      { label: "LAN", dl: s.lan_dl, ul: s.lan_ul, cx: w * 0.72 },
+    ];
+
+    ctx.strokeStyle = cssVar("--border");
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(8, h - botPad + 0.5);
+    ctx.lineTo(w - 8, h - botPad + 0.5);
+    ctx.stroke();
+
+    groups.forEach(g => {
+      [[g.dl, cssVar("--dl"), g.cx - barW - 3], [g.ul, cssVar("--ul"), g.cx + 3]].forEach(([val, col, x]) => {
+        const bh = Math.max(val > 0 ? 3 : 0, (val / maxV) * plotH);
+        const y = h - botPad - bh;
+        ctx.fillStyle = col;
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(x, y, barW, bh, [4, 4, 0, 0]);
+        else ctx.rect(x, y, barW, bh);
+        ctx.fill();
+      });
+      ctx.fillStyle = cssVar("--text-muted");
+      ctx.font = "600 11px Segoe UI, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(g.label, g.cx, h - 5);
+    });
+  }
+
+  const apps = (d.apps || []).slice(0, 5);
+  const appSum = apps.reduce((a, b) => a + b.total, 0) || 1;
+  document.getElementById("usageTopShare").innerHTML = apps.length
+    ? apps.map((a, i) => `<div style="width:${((a.total / appSum) * 100).toFixed(1)}%;background:${SHARE_COLORS[i % SHARE_COLORS.length]};"></div>`).join("")
+    : "";
+  document.getElementById("usageShareLegend").innerHTML = apps.length
+    ? apps.map((a, i) => `
+      <div class="share-legend-row">
+        <span class="share-legend-name"><i class="share-dot" style="background:${SHARE_COLORS[i % SHARE_COLORS.length]}"></i>${esc(a.name)}</span>
+        <b>${Math.round((a.total / appSum) * 100)}%</b>
+      </div>`).join("")
+    : `<span style="color:var(--text-dim);">No active apps</span>`;
 }
 
 function renderColumn(elId, countId, items, kind, blockedMap) {
@@ -346,6 +510,7 @@ function renderColumn(elId, countId, items, kind, blockedMap) {
 function renderUsage() {
   const d = STATE.lastData;
   if (!d) return;
+  renderUsageCharts(d);
   const blk = d.blocked || {};
   renderColumn("listApps", "cntApps", d.apps || [], "apps", blk);
   renderColumn("listHosts", "cntHosts", d.hosts || [], "hosts", blk);
@@ -409,6 +574,8 @@ function applyTheme(theme) {
   STATE.settings.theme = theme;
   document.documentElement.setAttribute("data-theme", theme);
   renderGraphs();
+  if (STATE.page === "monitor" && STATE.subview === "usage" && STATE.lastData) renderUsageCharts(STATE.lastData);
+  if (STATE.page === "monitor" && STATE.subview === "calendar") renderCalBarChart();
 }
 
 async function pollState() {
@@ -474,10 +641,10 @@ function renderFirewallTable() {
   document.getElementById("fwTableBody").innerHTML = list.length ? list.map(([name, tot]) => {
     const isB = name in blk;
     return `<tr>
-      <td><div style="display:flex;align-items:center;gap:8px;"><span class="app-avatar" style="background:${avatarColor(name)}">${esc(appGlyph(name))}</span><b>${esc(name)}</b></div></td>
-      <td>${fmtBytes(tot)}</td>
-      <td>${isB ? `<span class="tag blocked">Blocked</span>` : `<span class="tag lan">Allowed</span>`}</td>
-      <td style="text-align:right;"><button class="btn ${isB ? "" : "danger"}" onclick="toggleBlock(${esc(JSON.stringify(name))}, ${!isB})">${isB ? "Unblock" : "Block"}</button></td>
+      <td><div class="fw-app-cell"><span class="app-avatar" style="background:${avatarColor(name)}">${esc(appGlyph(name))}</span><b class="fw-app-name" title="${esc(name)}">${esc(name)}</b></div></td>
+      <td class="nowrap">${fmtBytes(tot)}</td>
+      <td class="nowrap">${isB ? `<span class="tag blocked">Blocked</span>` : `<span class="tag lan">Allowed</span>`}</td>
+      <td class="nowrap" style="text-align:right;"><button class="btn ${isB ? "" : "danger"}" onclick="toggleBlock(${esc(JSON.stringify(name))}, ${!isB})">${isB ? "Unblock" : "Block"}</button></td>
     </tr>`;
   }).join("") : `<tr><td colspan="4" class="empty-state">No apps found</td></tr>`;
 }
@@ -487,9 +654,9 @@ async function loadEvents() {
   const data = await res.json();
   document.getElementById("alertsTableBody").innerHTML = data.items.length ? data.items.map(e => `
     <tr style="${e.is_read ? "" : "font-weight:700;"}">
-      <td style="white-space:nowrap;color:var(--text-muted);">${new Date(e.ts * 1000).toLocaleString()}</td>
-      <td><span class="tag ${esc(e.severity)}">${esc(e.type)}</span></td>
-      <td>${esc(e.app)}</td>
+      <td class="nowrap" style="color:var(--text-muted);">${new Date(e.ts * 1000).toLocaleString()}</td>
+      <td class="nowrap"><span class="tag ${esc(e.severity)}">${esc(e.type)}</span></td>
+      <td class="nowrap">${esc(e.app)}</td>
       <td>${esc(e.detail)}</td>
     </tr>`).join("") : `<tr><td colspan="4" class="empty-state">No alerts logged yet</td></tr>`;
   updateStatus(STATE.lastData ? STATE.lastData.status : {}, data.unread);
@@ -506,22 +673,53 @@ async function loadConnections() {
   document.getElementById("connCount").textContent = `(${items.length} shown / ${data.total || 0} total)`;
   document.getElementById("connTableBody").innerHTML = items.length ? items.map(c => `
     <tr>
-      <td><b>${esc(c.app)}</b></td>
-      <td>${c.pid || "-"}</td>
-      <td>${esc(c.proto)}</td>
-      <td>${esc(c.service)}</td>
-      <td style="color:var(--text-muted);">${esc(c.local)}</td>
+      <td class="nowrap"><b>${esc(c.app)}</b></td>
+      <td class="nowrap">${c.pid || "-"}</td>
+      <td class="nowrap">${esc(c.proto)}</td>
+      <td class="nowrap">${esc(c.service)}</td>
+      <td class="nowrap" style="color:var(--text-muted);">${esc(c.local)}</td>
       <td title="${esc(c.remote)}">${esc(c.host)}</td>
-      <td>${countryFlag(c.code)} ${esc(c.country)}</td>
-      <td>${esc(c.state)}</td>
-      <td><span class="tag ${c.scope.toLowerCase()}">${c.scope}</span></td>
+      <td class="nowrap">${countryFlag(c.code)} ${esc(c.country)}</td>
+      <td class="nowrap">${esc(c.state)}</td>
+      <td class="nowrap"><span class="tag ${c.scope.toLowerCase()}">${c.scope}</span></td>
     </tr>`).join("") : `<tr><td colspan="9" class="empty-state">No matching connections</td></tr>`;
 }
 
-// ── Resources Tab ────────────────────────────────────────────────────────────
+// ── Resources Tab + Mini Live Sparklines ─────────────────────────────────────
+function drawSparkline(canvasId, values, colorVar, fixedMax = null) {
+  const canvas = document.getElementById(canvasId);
+  const surface = setupHiDPI(canvas);
+  if (!surface || values.length < 2) return;
+  const { ctx, w, h } = surface;
+  const maxV = fixedMax || Math.max(...values, 1024);
+  const pts = values.map((v, i) => ({
+    x: (i / (values.length - 1)) * w,
+    y: h - clamp(v / maxV, 0, 1) * (h - 4) - 2,
+  }));
+  const col = cssVar(colorVar);
+  const grad = ctx.createLinearGradient(0, 0, 0, h);
+  grad.addColorStop(0, col);
+  grad.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.globalAlpha = 0.25;
+  traceSmoothCurve(ctx, pts, h, 0, h);
+  ctx.fillStyle = grad;
+  ctx.fill();
+  ctx.globalAlpha = 1;
+  ctx.strokeStyle = col;
+  ctx.lineWidth = 1.6;
+  traceSmoothCurve(ctx, pts, null, 0, h);
+  ctx.stroke();
+}
+
 async function loadResources() {
   const res = await fetch("/api/resources");
   const d = await res.json();
+  const push = (arr, v) => { arr.push(v); if (arr.length > 40) arr.shift(); };
+  push(STATE.resHist.cpu, d.cpu_percent);
+  push(STATE.resHist.ram, d.ram_percent);
+  push(STATE.resHist.diskR, d.disk_read_speed);
+  push(STATE.resHist.diskW, d.disk_write_speed);
+
   document.getElementById("resCpu").textContent = `${d.cpu_percent.toFixed(1)}%`;
   document.getElementById("resCpuBar").style.width = `${d.cpu_percent}%`;
   document.getElementById("resCpuSub").textContent = `${d.cpu_cores} logical cores`;
@@ -530,26 +728,87 @@ async function loadResources() {
   document.getElementById("resRamSub").textContent = `${fmtBytes(d.ram_used)} / ${fmtBytes(d.ram_total)}`;
   document.getElementById("resDiskR").textContent = fmtBytes(d.disk_read_speed, true);
   document.getElementById("resDiskW").textContent = fmtBytes(d.disk_write_speed, true);
+
+  drawSparkline("cpuSpark", STATE.resHist.cpu, "--dl", 100);
+  drawSparkline("ramSpark", STATE.resHist.ram, "--ul", 100);
+  drawSparkline("diskRSpark", STATE.resHist.diskR, "--good");
+  drawSparkline("diskWSpark", STATE.resHist.diskW, "--warn");
+
   document.getElementById("nicTableBody").innerHTML = (d.nics || []).map(n => `
     <tr>
-      <td><b>${esc(n.name)}</b></td>
-      <td><span class="tag ${n.is_up ? "lan" : "blocked"}">${n.is_up ? "UP" : "DOWN"}</span></td>
+      <td class="nowrap"><b>${esc(n.name)}</b></td>
+      <td class="nowrap"><span class="tag ${n.is_up ? "lan" : "blocked"}">${n.is_up ? "UP" : "DOWN"}</span></td>
       <td style="color:var(--text-muted);font-size:11px;">${esc((n.ips || []).join(", ") || "-")}</td>
-      <td>${n.speed_mbps ? `${n.speed_mbps} Mbps` : "-"}</td>
-      <td style="color:var(--dl);font-weight:700;">${fmtBytes(n.dl_speed, true)}</td>
-      <td style="color:var(--ul);font-weight:700;">${fmtBytes(n.ul_speed, true)}</td>
-      <td>${fmtBytes(n.bytes_recv)}</td>
-      <td>${fmtBytes(n.bytes_sent)}</td>
+      <td class="nowrap">${n.speed_mbps ? `${n.speed_mbps} Mbps` : "-"}</td>
+      <td class="nowrap" style="color:var(--dl);font-weight:700;">${fmtBytes(n.dl_speed, true)}</td>
+      <td class="nowrap" style="color:var(--ul);font-weight:700;">${fmtBytes(n.ul_speed, true)}</td>
+      <td class="nowrap">${fmtBytes(n.bytes_recv)}</td>
+      <td class="nowrap">${fmtBytes(n.bytes_sent)}</td>
     </tr>`).join("");
 }
 
-// ── Calendar History ─────────────────────────────────────────────────────────
+// ── Calendar History + Clickable Monthly Bar Chart ───────────────────────────
+function renderCalBarChart() {
+  const canvas = document.getElementById("calBarChart");
+  const surface = setupHiDPI(canvas);
+  if (!surface) return;
+  const { ctx, w, h } = surface;
+  const y = STATE.calYear, m = STATE.calMonth;
+  const days = new Date(y, m + 1, 0).getDate();
+  const botPad = 18, topPad = 10;
+  const plotH = Math.max(10, h - botPad - topPad);
+  const slotW = w / days;
+  const barW = Math.max(3, slotW * 0.62);
+
+  let maxTot = 1;
+  for (let d = 1; d <= days; d++) {
+    const ds = `${y}-${String(m + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+    const info = STATE.calDatesMap[ds];
+    if (info) maxTot = Math.max(maxTot, (info.dl || 0) + (info.ul || 0));
+  }
+
+  STATE.calBarHitboxes = [];
+  ctx.strokeStyle = cssVar("--border");
+  ctx.beginPath();
+  ctx.moveTo(0, h - botPad + 0.5);
+  ctx.lineTo(w, h - botPad + 0.5);
+  ctx.stroke();
+
+  for (let d = 1; d <= days; d++) {
+    const ds = `${y}-${String(m + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+    const info = STATE.calDatesMap[ds] || { dl: 0, ul: 0 };
+    const x = (d - 1) * slotW + (slotW - barW) / 2;
+    const dlH = (info.dl / maxTot) * plotH;
+    const ulH = (info.ul / maxTot) * plotH;
+    if (ds === STATE.calDate) {
+      ctx.fillStyle = cssVar("--hover-band");
+      ctx.fillRect((d - 1) * slotW, 0, slotW, h - botPad);
+    }
+    if (dlH > 0) {
+      ctx.fillStyle = cssVar("--dl");
+      ctx.fillRect(x, h - botPad - dlH, barW, dlH);
+    }
+    if (ulH > 0) {
+      ctx.fillStyle = cssVar("--ul");
+      ctx.fillRect(x, h - botPad - dlH - ulH, barW, ulH);
+    }
+    if (d === 1 || d % 5 === 0 || d === days) {
+      ctx.fillStyle = cssVar("--text-dim");
+      ctx.font = "600 9.5px Segoe UI, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(String(d), (d - 0.5) * slotW, h - 4);
+    }
+    STATE.calBarHitboxes.push({ x0: (d - 1) * slotW, x1: d * slotW, date: ds });
+  }
+}
+
 async function loadCalendar() {
   const res = await fetch(`/api/calendar?date=${STATE.calDate}`);
   const d = await res.json();
   STATE.calDatesMap = {};
   (d.dates || []).forEach(x => (STATE.calDatesMap[x.date] = x));
   renderCalendarGrid();
+  renderCalBarChart();
   const rows = d.usage || [];
   let tDl = 0, tUl = 0;
   rows.forEach(r => { tDl += r.dl; tUl += r.ul; });
@@ -558,9 +817,9 @@ async function loadCalendar() {
   document.getElementById("calTableBody").innerHTML = rows.length ? rows.map(r => `
     <tr>
       <td><b>${esc(r.name)}</b></td>
-      <td style="color:var(--dl);">${fmtBytes(r.dl)}</td>
-      <td style="color:var(--ul);">${fmtBytes(r.ul)}</td>
-      <td><b>${fmtBytes(r.dl + r.ul)}</b></td>
+      <td class="nowrap" style="color:var(--dl);">${fmtBytes(r.dl)}</td>
+      <td class="nowrap" style="color:var(--ul);">${fmtBytes(r.ul)}</td>
+      <td class="nowrap"><b>${fmtBytes(r.dl + r.ul)}</b></td>
     </tr>`).join("") : `<tr><td colspan="4" class="empty-state">No data recorded on ${STATE.calDate}</td></tr>`;
 }
 
@@ -614,11 +873,11 @@ function initScrubber() {
   window.addEventListener("mousemove", e => {
     if (!mode) return;
     const dx = (e.clientX - startX) / (wrap.getBoundingClientRect().width || 1);
-    if (mode === "left") STATE.startPct = Math.max(0, Math.min(initEnd - 0.04, initStart + dx));
-    else if (mode === "right") STATE.endPct = Math.min(1, Math.max(initStart + 0.04, initEnd + dx));
+    if (mode === "left") STATE.startPct = clamp(initStart + dx, 0, initEnd - 0.04);
+    else if (mode === "right") STATE.endPct = clamp(initEnd + dx, initStart + 0.04, 1);
     else {
       const span = initEnd - initStart;
-      const ns = Math.max(0, Math.min(1 - span, initStart + dx));
+      const ns = clamp(initStart + dx, 0, 1 - span);
       STATE.startPct = ns;
       STATE.endPct = ns + span;
     }
@@ -628,7 +887,7 @@ function initScrubber() {
   window.addEventListener("mouseup", () => { if (mode) { mode = null; pollState(); } });
 }
 
-// ── Graph Hover Tooltip ──────────────────────────────────────────────────────
+// ── Modern Floating Hover Tooltip ────────────────────────────────────────────
 function initGraphHover() {
   const canvas = document.getElementById("mainGraph");
   const tt = document.getElementById("graphTooltip");
@@ -640,17 +899,28 @@ function initGraphHover() {
     const sliced = tl.slice(i0, i1);
     const rect = canvas.getBoundingClientRect();
     const x = e.clientX - rect.left;
-    const idx = Math.max(0, Math.min(sliced.length - 1, Math.round((x / rect.width) * (sliced.length - 1))));
+    const y = e.clientY - rect.top;
+    const idx = clamp(Math.round((x / rect.width) * (sliced.length - 1)), 0, sliced.length - 1);
     STATE.hoverIdx = idx;
     const p = sliced[idx];
+    const sum = (p.dl || 0) + (p.ul || 0);
+    const dlPct = sum > 0 ? (p.dl / sum) * 100 : 50;
+    const ulPct = sum > 0 ? (p.ul / sum) * 100 : 50;
+
     tt.style.display = "block";
     tt.innerHTML = `
-      <div style="font-weight:700;margin-bottom:4px;">${fmtClock(p.ts)}</div>
-      <div class="tt-row"><span><span class="tt-dot" style="background:var(--dl)"></span>Download</span><b>${fmtBytes(p.dl, true)}</b></div>
-      <div class="tt-row"><span><span class="tt-dot" style="background:var(--ul)"></span>Upload</span><b>${fmtBytes(p.ul, true)}</b></div>
-      ${p.top_app ? `<div style="margin-top:4px;font-size:10.5px;opacity:0.78;">Top: ${esc(p.top_app)}</div>` : ""}`;
-    tt.style.left = `${Math.min(rect.width - 175, Math.max(10, x + 14))}px`;
-    tt.style.top = "36px";
+      <div class="tt-time">${fmtClock(p.ts)}</div>
+      <div class="tt-row"><span><i class="lg-dot dl"></i>Download</span><b>${fmtBytes(p.dl, true)}</b></div>
+      <div class="tt-row"><span><i class="lg-dot ul"></i>Upload</span><b>${fmtBytes(p.ul, true)}</b></div>
+      <div class="tt-split-bar"><div class="bar-dl" style="width:${dlPct.toFixed(1)}%"></div><div class="bar-ul" style="width:${ulPct.toFixed(1)}%"></div></div>
+      ${p.top_app ? `<div class="tt-app">Top app: <b>${esc(p.top_app)}</b></div>` : `<div class="tt-app">Idle</div>`}`;
+
+    const ttW = tt.offsetWidth || 180;
+    const ttH = tt.offsetHeight || 105;
+    const left = x + 18 + ttW > rect.width ? Math.max(8, x - ttW - 18) : x + 18;
+    const top = clamp(y - ttH / 2, 10, Math.max(10, rect.height - ttH - 10));
+    tt.style.left = `${left}px`;
+    tt.style.top = `${top}px`;
     renderGraphs();
   });
   canvas.addEventListener("mouseleave", () => {
@@ -668,7 +938,7 @@ document.querySelectorAll(".nav-btn").forEach(btn => {
     STATE.page = btn.dataset.page;
     document.querySelectorAll(".app-shell > .view-panel").forEach(p => p.classList.remove("active"));
     document.getElementById(`page-${STATE.page}`).classList.add("active");
-    if (STATE.page === "monitor") pollState();
+    if (STATE.page === "monitor") { pollState(); requestAnimationFrame(renderGraphs); }
     if (STATE.page === "protect") { renderFirewallTable(); loadEvents(); }
     if (STATE.page === "connections") loadConnections();
     if (STATE.page === "resources") loadResources();
@@ -685,8 +955,20 @@ document.querySelectorAll(".seg-btn").forEach(btn => {
     document.getElementById(`subview-${STATE.subview}`).classList.add("active");
     document.getElementById("bottomDock").style.display = STATE.subview === "calendar" ? "none" : "block";
     if (STATE.subview === "calendar") loadCalendar();
-    else { renderGraphs(); if (STATE.subview === "usage") renderUsage(); }
+    else {
+      requestAnimationFrame(() => {
+        renderGraphs();
+        if (STATE.subview === "usage") renderUsage();
+      });
+    }
   });
+});
+
+document.getElementById("calBarChart").addEventListener("click", e => {
+  const rect = e.target.getBoundingClientRect();
+  const x = e.clientX - rect.left;
+  const hit = STATE.calBarHitboxes.find(h => x >= h.x0 && x <= h.x1);
+  if (hit) { STATE.calDate = hit.date; loadCalendar(); }
 });
 
 document.getElementById("filterToggleBtn").addEventListener("click", () => {
@@ -716,6 +998,13 @@ document.getElementById("windowSelect").addEventListener("change", e => {
 document.getElementById("yScaleSelect").addEventListener("change", e => {
   STATE.yScaleMax = Number(e.target.value) || 0; renderGraphs();
 });
+const smoothSel = document.getElementById("smoothSelect");
+smoothSel.value = STATE.smoothMode;
+smoothSel.addEventListener("change", e => {
+  STATE.smoothMode = e.target.value;
+  localStorage.setItem("ng_smooth", STATE.smoothMode);
+  renderGraphs();
+});
 document.getElementById("pauseBtn").addEventListener("click", () => {
   STATE.paused = !STATE.paused;
   document.getElementById("pauseIcon").innerHTML = STATE.paused
@@ -737,10 +1026,10 @@ document.getElementById("clearAlertsBtn").addEventListener("click", async () => 
 document.getElementById("connSearch").addEventListener("input", loadConnections);
 document.getElementById("refreshConnBtn").addEventListener("click", loadConnections);
 document.getElementById("calPrev").addEventListener("click", () => {
-  STATE.calMonth--; if (STATE.calMonth < 0) { STATE.calMonth = 11; STATE.calYear--; } renderCalendarGrid();
+  STATE.calMonth--; if (STATE.calMonth < 0) { STATE.calMonth = 11; STATE.calYear--; } renderCalendarGrid(); renderCalBarChart();
 });
 document.getElementById("calNext").addEventListener("click", () => {
-  STATE.calMonth++; if (STATE.calMonth > 11) { STATE.calMonth = 0; STATE.calYear++; } renderCalendarGrid();
+  STATE.calMonth++; if (STATE.calMonth > 11) { STATE.calMonth = 0; STATE.calYear++; } renderCalendarGrid(); renderCalBarChart();
 });
 document.getElementById("saveSettingsBtn").addEventListener("click", async () => {
   const payload = {
@@ -774,7 +1063,11 @@ document.getElementById("shutdownBtn").addEventListener("click", async () => {
   document.body.innerHTML = `<div style="display:flex;height:100vh;align-items:center;justify-content:center;font-family:sans-serif;color:#ccc;background:#111;">NetGuard stopped. You can close this window.</div>`;
 });
 
-window.addEventListener("resize", () => renderGraphs());
+window.addEventListener("resize", () => {
+  renderGraphs();
+  if (STATE.page === "monitor" && STATE.subview === "usage" && STATE.lastData) renderUsageCharts(STATE.lastData);
+  if (STATE.page === "monitor" && STATE.subview === "calendar") renderCalBarChart();
+});
 
 initScrubber();
 initGraphHover();
