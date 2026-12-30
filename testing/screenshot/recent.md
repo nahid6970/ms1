@@ -5,6 +5,8 @@ Windows screenshot utility built with PyQt6 and Pillow, using a single Qt event 
 # 2. Latest Implementation
 
 - `region_screenshot.py` — Replaced Tkinter/bootstrap flow with PyQt6; added cyberpunk QSS, explicit screenshot action row, “MOVE TO FOLDER”, a four-column destination grid with native default folder icons, restart/settings controls, responsive OCR worker, and right-click folder menus for Rename/Color/Remove.
+- `region_screenshot.py` — Added a capture-mode toolbar with rectangle (default), window, full-screen, and freeform snips. Window mode highlights visible, non-cloaked top-level windows; full-screen mode selects a monitor or all monitors; freeform mode creates a transparent alpha mask around the lasso. Shortcuts: 1/R rectangle, 2/W window, 3/F full screen, 4/L freeform, Esc cancel, and A/Enter all monitors in full-screen mode. Full-screen mode on a single monitor captures immediately.
+- `paste_to_claude.py` — Updated Claude/Chrome detection to wait up to 60 seconds for a stable Claude window title, prefer a loaded “New chat” title, foreground and verify Chrome, then send Ctrl+V through `WScript.Shell.SendKeys`. If no Claude title appears, it falls back to a visible Chrome window. Debug output remains in `%TEMP%\\claude_paste_debug.txt`; a foreground-confirmed attempt does not guarantee that Claude accepted the paste.
 
 # 3. Critical Context
 

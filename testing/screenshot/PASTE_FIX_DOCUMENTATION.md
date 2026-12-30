@@ -57,6 +57,12 @@ user32.SendInput(4, seq, ctypes.sizeof(INPUT))
 
 ## Final Solution
 
+### Current implementation (latest update)
+
+The standalone `paste_to_claude.py` helper no longer uses `AttachThreadInput()` or `keybd_event()`. It waits up to 60 seconds for a stable Claude window title in Chrome, prefers a loaded “New chat” window, restores and foregrounds that window, verifies Chrome is foreground, then sends Ctrl+V with `WScript.Shell.SendKeys("^v")`. It adds a 1.5-second page-settle delay before focusing the window and a 1.2-second focus-settle delay before sending the shortcut. If no Claude title appears, it falls back to the first visible Chrome window; if no Chrome window exists, it logs that and exits.
+
+This is a paste attempt, not confirmation that Claude accepted the image. The helper records the foreground title and final attempt status in `%TEMP%\\claude_paste_debug.txt`. The implementation details below that refer to `AttachThreadInput()` and `keybd_event()` are historical and describe the superseded version.
+
 The fix involved three key changes:
 
 ### 1. Separate Process for Paste Logic
