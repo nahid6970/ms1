@@ -276,6 +276,67 @@ def save_blocked_json(name_exe_map):
         json.dump(name_exe_map, f, indent=2)
 
 
+DEFAULT_FONTS = {
+    "body": {"family": "", "size": 13},
+    "headings": {"family": "", "size": 14},
+    "numbers": {"family": "", "size": 14},
+    "tables": {"family": "", "size": 12},
+    "nav": {"family": "", "size": 12.5},
+    "graph": {"family": "", "size": 11},
+}
+
+
+def list_system_fonts():
+    """Return sorted unique font family names installed on the system."""
+    families = set()
+    if os.name == "nt":
+        try:
+            import winreg
+            import re
+
+            reg_paths = (
+                (winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Fonts"),
+                (winreg.HKEY_CURRENT_USER, r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Fonts"),
+            )
+            strip_re = re.compile(
+                r"\s*\((TrueType|OpenType|All res)\)\s*$"
+                r"|\s+(Bold|Italic|Oblique|Regular|Light|Medium|SemiBold|Semibold|"
+                r"ExtraBold|Black|Thin|Narrow|Condensed|Demi|Book|Roman|ExtraLight|Heavy)+\b.*$",
+                re.IGNORECASE,
+            )
+            for root, path in reg_paths:
+                try:
+                    with winreg.OpenKey(root, path) as key:
+                        i = 0
+                        while True:
+                            try:
+                                name, _, _ = winreg.EnumValue(key, i)
+                            except OSError:
+                                break
+                            i += 1
+                            if "&" in name:
+                                # Collection entries like "Arial & Arial Bold"
+                                parts = [p.strip() for p in name.split("&")]
+                            else:
+                                parts = [name]
+                            for part in parts:
+                                clean = strip_re.sub("", part).strip(" -_,")
+                                if clean and not clean.startswith("@"):
+                                    families.add(clean)
+                except OSError:
+                    continue
+        except ImportError:
+            pass
+    if not families:
+        families.update((
+            "Segoe UI", "Segoe UI Variable", "Inter", "Roboto", "Calibri",
+            "Candara", "Arial", "Verdana", "Tahoma", "Trebuchet MS",
+            "Consolas", "Cascadia Code", "Cascadia Mono", "Courier New",
+            "Georgia", "Times New Roman",
+        ))
+    return sorted(families, key=lambda s: s.lower())
+
+
 def load_gw_settings():
     defaults = {
         "theme": "dark",
@@ -285,19 +346,30 @@ def load_gw_settings():
         "alert_new_app": True,
         "alert_spike_mbs": 25.0,
         "default_window": 300,
+        "fonts": {k: dict(v) for k, v in DEFAULT_FONTS.items()},
     }
     try:
         if os.path.exists(GW_SETTINGS_FILE):
             with open(GW_SETTINGS_FILE, "r", encoding="utf-8") as f:
                 saved = json.load(f)
                 if isinstance(saved, dict):
-                    defaults.update({k: saved[k] for k in defaults if k in saved})
+                    for k in defaults:
+                        if k == "fonts" and isinstance(saved.get("fonts"), dict):
+                            for fk, fdef in DEFAULT_FONTS.items():
+                                sv = saved["fonts"].get(fk)
+                                if isinstance(sv, dict):
+                                    defaults["fonts"][fk] = {
+                                        "family": str(sv.get("family", fdef["family"]) or ""),
+                                        "size": float(sv.get("size", fdef["size"]) or fdef["size"]),
+                                    }
+                        elif k in saved:
+                            defaults[k] = saved[k]
         elif os.path.exists(SETTINGS_FILE):
             with open(SETTINGS_FILE, "r", encoding="utf-8") as f:
                 old = json.load(f)
                 if isinstance(old, dict) and old.get("unit") in ("MB/s", "Mbps"):
                     defaults["unit"] = old["unit"]
-    except (OSError, json.JSONDecodeError):
+    except (OSError, json.JSONDecodeError, ValueError, TypeError):
         pass
     return defaults
 
@@ -1737,6 +1809,10 @@ def create_flask_app(ctrl, on_restart, on_shutdown):
         ok, msg = ctrl.set_block(body.get("name", ""), bool(body.get("block", False)))
         return jsonify({"ok": ok, "message": msg})
 
+    @app.route("/api/fonts")
+    def api_fonts():
+        return jsonify({"fonts": list_system_fonts(), "defaults": DEFAULT_FONTS})
+
     @app.route("/api/settings", methods=["GET", "POST"])
     def api_settings():
         if request.method == "POST":
@@ -1745,6 +1821,15 @@ def create_flask_app(ctrl, on_restart, on_shutdown):
             for k in allowed:
                 if k in body:
                     ctrl.settings[k] = body[k]
+            if isinstance(body.get("fonts"), dict):
+                cur_fonts = ctrl.settings.setdefault("fonts", {k: dict(v) for k, v in DEFAULT_FONTS.items()})
+                for fk, fdef in DEFAULT_FONTS.items():
+                    sv = body["fonts"].get(fk)
+                    if isinstance(sv, dict):
+                        cur_fonts[fk] = {
+                            "family": str(sv.get("family", "") or "").replace('"', "").replace("'", "")[:80],
+                            "size": max(9.0, min(28.0, float(sv.get("size", fdef["size"]) or fdef["size"]))),
+                        }
             save_gw_settings(ctrl.settings)
         return jsonify(ctrl.settings)
 

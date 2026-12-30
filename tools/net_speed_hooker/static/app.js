@@ -1,3 +1,21 @@
+const DEFAULT_FONTS = {
+  body: { family: "", size: 13 },
+  headings: { family: "", size: 14 },
+  numbers: { family: "", size: 14 },
+  tables: { family: "", size: 12 },
+  nav: { family: "", size: 12.5 },
+  graph: { family: "", size: 11 },
+};
+
+const FONT_TARGETS = [
+  { key: "body", label: "Body & UI Text", desc: "General descriptions, settings & buttons", sample: "NetGuard network monitor interface" },
+  { key: "headings", label: "Headings & Titles", desc: "Brand name, card titles & column headers", sample: "Firewall Control • Traffic Monitor" },
+  { key: "numbers", label: "Numbers & Speeds", desc: "Speeds, totals, gauge & KPI values", sample: "42.3 MB  ↓ 8.64 MB/s  ↑ 218 KB/s" },
+  { key: "tables", label: "Tables & Lists", desc: "Apps, hosts, connections & alerts rows", sample: "chrome.exe  HTTPS / TLS  192.168.1.1" },
+  { key: "nav", label: "Navigation & Toolbar", desc: "Top tabs, Filter pill & timeframe menu", sample: "Traffic Monitor  Protect  Connections" },
+  { key: "graph", label: "Graph & Tooltip", desc: "Axis timestamps, scale label & hover card", sample: "19:08:38 • Auto (2.95 MB/s)" },
+];
+
 const STATE = {
   page: "monitor",
   subview: "graph",
@@ -14,7 +32,16 @@ const STATE = {
   filterProto: "",
   filterCountry: "",
   expand: { apps: false, hosts: false, protos: false, countries: false },
-  settings: { theme: "dark", unit: "MB/s", geo_enabled: true, dns_enabled: true, alert_new_app: true, alert_spike_mbs: 25 },
+  settings: {
+    theme: "dark",
+    unit: "MB/s",
+    geo_enabled: true,
+    dns_enabled: true,
+    alert_new_app: true,
+    alert_spike_mbs: 25,
+    fonts: structuredClone(DEFAULT_FONTS),
+  },
+  systemFonts: [],
   lastData: null,
   hoverIdx: -1,
   calYear: new Date().getFullYear(),
@@ -26,7 +53,7 @@ const STATE = {
 };
 
 const THEMES = ["dark", "light", "cyber"];
-const SHARE_COLORS = ["#5ca2ff", "#d65db1", "#34e29a", "#ffd166", "#ff7a59", "#9b87f5"];
+const SHARE_COLORS = ["#5aa8ff", "#d45cb0", "#34e29a", "#ffd166", "#ff7a59", "#9b87f5"];
 
 function clamp(v, lo, hi) {
   return Math.max(lo, Math.min(hi, v));
@@ -89,11 +116,95 @@ function appGlyph(name) {
   return (name[0] || "?").toUpperCase();
 }
 
-// ── Gaussian Smoothing for Silky GlassWire Hills ─────────────────────────────
+// ── System Font Application & Picker UI ──────────────────────────────────────
+function applyFonts(fontsObj) {
+  const f = fontsObj || STATE.settings.fonts || DEFAULT_FONTS;
+  const root = document.documentElement.style;
+  for (const t of FONT_TARGETS) {
+    const cfg = f[t.key] || DEFAULT_FONTS[t.key];
+    if (cfg.family) {
+      root.setProperty(`--font-${t.key}`, `"${cfg.family}", "Segoe UI", system-ui, sans-serif`);
+    } else {
+      root.setProperty(`--font-${t.key}`, `var(--font-default)`);
+    }
+    const sz = clamp(Number(cfg.size) || DEFAULT_FONTS[t.key].size, 9, 28);
+    root.setProperty(`--size-${t.key}`, `${sz}px`);
+  }
+}
+
+function renderFontControls() {
+  const grid = document.getElementById("fontControlsGrid");
+  const cur = STATE.settings.fonts || DEFAULT_FONTS;
+  const optionsHtml = [`<option value="">System Default (Segoe UI)</option>`]
+    .concat(STATE.systemFonts.map(fn => `<option value="${esc(fn)}">${esc(fn)}</option>`))
+    .join("");
+
+  grid.innerHTML = FONT_TARGETS.map(t => {
+    const cfg = cur[t.key] || DEFAULT_FONTS[t.key];
+    return `
+      <div class="font-item">
+        <div class="font-item-head">
+          <div>
+            <div class="font-item-title">${esc(t.label)}</div>
+            <div class="font-item-desc">${esc(t.desc)}</div>
+          </div>
+        </div>
+        <div class="font-item-controls">
+          <select class="filter-input" data-font-key="${t.key}">${optionsHtml}</select>
+          <input type="number" class="filter-input font-size-input" data-font-size="${t.key}" min="9" max="28" step="0.5" value="${cfg.size ?? DEFAULT_FONTS[t.key].size}" title="Font size (px)" />
+        </div>
+        <div class="font-preview" data-font-preview="${t.key}">${esc(t.sample)}</div>
+      </div>`;
+  }).join("");
+
+  FONT_TARGETS.forEach(t => {
+    const cfg = cur[t.key] || DEFAULT_FONTS[t.key];
+    const sel = grid.querySelector(`select[data-font-key="${t.key}"]`);
+    const inp = grid.querySelector(`input[data-font-size="${t.key}"]`);
+    const prev = grid.querySelector(`[data-font-preview="${t.key}"]`);
+    if (cfg.family && ![...sel.options].some(o => o.value === cfg.family)) {
+      sel.insertAdjacentHTML("beforeend", `<option value="${esc(cfg.family)}">${esc(cfg.family)}</option>`);
+    }
+    sel.value = cfg.family || "";
+    const updatePreview = () => {
+      const fam = sel.value;
+      const sz = clamp(Number(inp.value) || DEFAULT_FONTS[t.key].size, 9, 28);
+      if (!STATE.settings.fonts) STATE.settings.fonts = structuredClone(DEFAULT_FONTS);
+      STATE.settings.fonts[t.key] = { family: fam, size: sz };
+      prev.style.fontFamily = fam ? `"${fam}", "Segoe UI", sans-serif` : "var(--font-default)";
+      prev.style.fontSize = `${sz}px`;
+      applyFonts(STATE.settings.fonts);
+      renderGraphs();
+      if (STATE.lastData && STATE.subview === "usage") renderUsageCharts(STATE.lastData);
+    };
+    sel.addEventListener("change", updatePreview);
+    inp.addEventListener("input", updatePreview);
+    prev.style.fontFamily = cfg.family ? `"${cfg.family}", "Segoe UI", sans-serif` : "var(--font-default)";
+    prev.style.fontSize = `${cfg.size ?? DEFAULT_FONTS[t.key].size}px`;
+  });
+}
+
+async function loadSystemFonts() {
+  if (STATE.systemFonts.length > 0) {
+    renderFontControls();
+    return;
+  }
+  try {
+    const res = await fetch("/api/fonts");
+    const data = await res.json();
+    STATE.systemFonts = data.fonts || [];
+    document.getElementById("fontCountHint").textContent = `${STATE.systemFonts.length} system fonts detected • Live preview enabled`;
+  } catch {
+    document.getElementById("fontCountHint").textContent = "Could not enumerate system fonts";
+  }
+  renderFontControls();
+}
+
+// ── Gaussian Smoothing for Velvety GlassWire Hills ───────────────────────────
 function smoothSeries(vals, mode) {
   if (mode === "raw" || vals.length < 3) return vals.slice();
   const radius = mode === "smooth" ? 3 : 1;
-  const sigma = mode === "smooth" ? 1.65 : 0.85;
+  const sigma = mode === "smooth" ? 1.85 : 0.9;
   const kernel = [];
   for (let k = -radius; k <= radius; k++) {
     kernel.push(Math.exp(-(k * k) / (2 * sigma * sigma)));
@@ -114,7 +225,7 @@ function smoothSeries(vals, mode) {
   return out;
 }
 
-// ── Monotone Cubic Spline (shared by fill AND stroke, clamped inside plot) ───
+// ── Monotone Cubic Spline (shared, strictly clamped inside plot) ─────────────
 function computeTangents(pts) {
   const n = pts.length;
   const dx = [], m = [], t = new Array(n).fill(0);
@@ -165,11 +276,9 @@ function traceSmoothCurve(ctx, pts, closeToY = null, minY = 0, maxY = Infinity) 
   }
   for (let i = 0; i < n - 1; i++) {
     const d = dx[i];
-    const cp1y = clamp(pts[i].y + (t[i] * d) / 3, minY, maxY);
-    const cp2y = clamp(pts[i + 1].y - (t[i + 1] * d) / 3, minY, maxY);
     ctx.bezierCurveTo(
-      pts[i].x + d / 3, cp1y,
-      pts[i + 1].x - d / 3, cp2y,
+      pts[i].x + d / 3, clamp(pts[i].y + (t[i] * d) / 3, minY, maxY),
+      pts[i + 1].x - d / 3, clamp(pts[i + 1].y - (t[i + 1] * d) / 3, minY, maxY),
       pts[i + 1].x, clamp(pts[i + 1].y, minY, maxY)
     );
   }
@@ -196,6 +305,7 @@ function setupHiDPI(canvas) {
   return { ctx, w, h };
 }
 
+// ── Velvety Borderless GlassWire Waves ───────────────────────────────────────
 function drawSplineChart(canvas, timeline, opts = {}) {
   const surface = setupHiDPI(canvas);
   if (!surface || !timeline || timeline.length < 2) return null;
@@ -210,23 +320,11 @@ function drawSplineChart(canvas, timeline, opts = {}) {
     for (let i = 0; i < timeline.length; i++) {
       maxVal = Math.max(maxVal, dlVals[i], ulVals[i]);
     }
-    maxVal = Math.max(maxVal * 1.22, 10240);
+    maxVal = Math.max(maxVal * 1.24, 10240);
   }
 
-  const topPad = opts.mini ? 4 : 42;
+  const topPad = opts.mini ? 4 : 36;
   const plotH = Math.max(10, h - topPad);
-
-  if (!opts.mini) {
-    ctx.strokeStyle = cssVar("--border");
-    ctx.lineWidth = 1;
-    [0, 0.5].forEach(frac => {
-      const gy = Math.round(topPad + plotH * frac) + 0.5;
-      ctx.beginPath();
-      ctx.moveTo(0, gy);
-      ctx.lineTo(w, gy);
-      ctx.stroke();
-    });
-  }
 
   const dlPts = dlVals.map((v, i) => ({
     x: (i / (timeline.length - 1)) * w,
@@ -242,6 +340,7 @@ function drawSplineChart(canvas, timeline, opts = {}) {
   ctx.rect(0, topPad - 2, w, h - topPad + 2);
   ctx.clip();
 
+  // Pure soft gradient fills — no harsh thick border lines!
   const gDl = ctx.createLinearGradient(0, topPad, 0, h);
   gDl.addColorStop(0, cssVar("--dl-fill-top"));
   gDl.addColorStop(1, cssVar("--dl-fill-bot"));
@@ -256,29 +355,30 @@ function drawSplineChart(canvas, timeline, opts = {}) {
   ctx.fillStyle = gUl;
   ctx.fill();
 
+  // Whisper-soft top highlight sheen for crisp separation where waves overlap
   if (!opts.mini) {
     ctx.lineJoin = "round";
     ctx.lineCap = "round";
-
-    ctx.lineWidth = 2;
+    ctx.globalAlpha = 0.28;
+    ctx.lineWidth = 1;
     ctx.strokeStyle = cssVar("--dl");
     traceSmoothCurve(ctx, dlPts, null, topPad, h);
     ctx.stroke();
 
-    ctx.lineWidth = 2;
     ctx.strokeStyle = cssVar("--ul");
     traceSmoothCurve(ctx, ulPts, null, topPad, h);
     ctx.stroke();
+    ctx.globalAlpha = 1;
   }
   ctx.restore();
 
-  // Soft hover glow spotlight + dual-ring active dots (no dashed bar!)
+  // Soft hover spotlight band + dual-ring active dots
   if (!opts.mini && opts.hoverIdx >= 0 && opts.hoverIdx < timeline.length) {
     const dp = dlPts[opts.hoverIdx];
     const up = ulPts[opts.hoverIdx];
     const hx = dp.x;
 
-    const bandW = Math.max(18, Math.min(34, (w / timeline.length) * 1.6));
+    const bandW = Math.max(20, Math.min(38, (w / timeline.length) * 1.8));
     const bandGrad = ctx.createLinearGradient(hx - bandW / 2, 0, hx + bandW / 2, 0);
     bandGrad.addColorStop(0, "rgba(255,255,255,0)");
     bandGrad.addColorStop(0.5, cssVar("--hover-band"));
@@ -288,7 +388,7 @@ function drawSplineChart(canvas, timeline, opts = {}) {
 
     const lineGrad = ctx.createLinearGradient(0, topPad, 0, h);
     lineGrad.addColorStop(0, "rgba(255,255,255,0)");
-    lineGrad.addColorStop(0.3, cssVar("--hover-line"));
+    lineGrad.addColorStop(0.35, cssVar("--hover-line"));
     lineGrad.addColorStop(1, cssVar("--hover-line"));
     ctx.strokeStyle = lineGrad;
     ctx.lineWidth = 1;
@@ -306,10 +406,10 @@ function drawSplineChart(canvas, timeline, opts = {}) {
       ctx.globalAlpha = 1;
 
       ctx.beginPath();
-      ctx.arc(pt.x, pt.y, 4.5, 0, Math.PI * 2);
+      ctx.arc(pt.x, pt.y, 4.2, 0, Math.PI * 2);
       ctx.fillStyle = col;
       ctx.fill();
-      ctx.lineWidth = 2;
+      ctx.lineWidth = 1.8;
       ctx.strokeStyle = "#fff";
       ctx.stroke();
     });
@@ -332,7 +432,7 @@ function renderGraphs() {
       hoverIdx: STATE.hoverIdx,
     });
     if (meta && STATE.yScaleMax === 0) {
-      document.getElementById("yScaleSelect").options[0].textContent = `Auto (${fmtBytes(meta.maxVal, true)})`;
+      document.getElementById("yScaleSelect").options[0].textContent = `${fmtBytes(meta.maxVal, true)}`;
     }
     const axis = document.getElementById("graphAxis");
     if (sliced.length >= 2) {
@@ -379,7 +479,7 @@ function renderSummary(s) {
   document.getElementById("lanBarUl").style.width = `${(s.lan_ul / maxWL) * 100}%`;
 }
 
-// ── Usage Visual Charts (Donut Ring + WAN/LAN Vertical Bars + Top Apps Share) ─
+// ── Usage Charts ─────────────────────────────────────────────────────────────
 function renderUsageCharts(d) {
   const s = d.summary;
   const tot = s.total || 0;
@@ -409,7 +509,6 @@ function renderUsageCharts(d) {
       { label: "WAN", dl: s.wan_dl, ul: s.wan_ul, cx: w * 0.28 },
       { label: "LAN", dl: s.lan_dl, ul: s.lan_ul, cx: w * 0.72 },
     ];
-
     ctx.strokeStyle = cssVar("--border");
     ctx.lineWidth = 1;
     ctx.beginPath();
@@ -417,6 +516,7 @@ function renderUsageCharts(d) {
     ctx.lineTo(w - 8, h - botPad + 0.5);
     ctx.stroke();
 
+    const lblFont = cssVar("--font-graph") || "Segoe UI, sans-serif";
     groups.forEach(g => {
       [[g.dl, cssVar("--dl"), g.cx - barW - 3], [g.ul, cssVar("--ul"), g.cx + 3]].forEach(([val, col, x]) => {
         const bh = Math.max(val > 0 ? 3 : 0, (val / maxV) * plotH);
@@ -428,7 +528,7 @@ function renderUsageCharts(d) {
         ctx.fill();
       });
       ctx.fillStyle = cssVar("--text-muted");
-      ctx.font = "600 11px Segoe UI, sans-serif";
+      ctx.font = `600 11px ${lblFont}`;
       ctx.textAlign = "center";
       ctx.fillText(g.label, g.cx, h - 5);
     });
@@ -596,11 +696,12 @@ async function pollState() {
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
     STATE.lastData = data;
-    if (data.settings && data.settings.theme !== STATE.settings.theme) {
+    if (data.settings) {
       STATE.settings = data.settings;
-      applyTheme(data.settings.theme);
-    } else if (data.settings) {
-      STATE.settings = data.settings;
+      if (data.settings.theme !== document.documentElement.getAttribute("data-theme")) {
+        applyTheme(data.settings.theme);
+      }
+      if (data.settings.fonts) applyFonts(data.settings.fonts);
     }
     updateStatus(data.status, data.unread_alerts);
     if (STATE.page === "monitor") {
@@ -747,7 +848,7 @@ async function loadResources() {
     </tr>`).join("");
 }
 
-// ── Calendar History + Clickable Monthly Bar Chart ───────────────────────────
+// ── Calendar History ─────────────────────────────────────────────────────────
 function renderCalBarChart() {
   const canvas = document.getElementById("calBarChart");
   const surface = setupHiDPI(canvas);
@@ -784,14 +885,8 @@ function renderCalBarChart() {
       ctx.fillStyle = cssVar("--hover-band");
       ctx.fillRect((d - 1) * slotW, 0, slotW, h - botPad);
     }
-    if (dlH > 0) {
-      ctx.fillStyle = cssVar("--dl");
-      ctx.fillRect(x, h - botPad - dlH, barW, dlH);
-    }
-    if (ulH > 0) {
-      ctx.fillStyle = cssVar("--ul");
-      ctx.fillRect(x, h - botPad - dlH - ulH, barW, ulH);
-    }
+    if (dlH > 0) { ctx.fillStyle = cssVar("--dl"); ctx.fillRect(x, h - botPad - dlH, barW, dlH); }
+    if (ulH > 0) { ctx.fillStyle = cssVar("--ul"); ctx.fillRect(x, h - botPad - dlH - ulH, barW, ulH); }
     if (d === 1 || d % 5 === 0 || d === days) {
       ctx.fillStyle = cssVar("--text-dim");
       ctx.font = "600 9.5px Segoe UI, sans-serif";
@@ -844,12 +939,15 @@ async function loadSettingsUI() {
   const res = await fetch("/api/settings");
   const s = await res.json();
   STATE.settings = s;
+  if (!STATE.settings.fonts) STATE.settings.fonts = structuredClone(DEFAULT_FONTS);
   document.getElementById("setTheme").value = s.theme;
   document.getElementById("setUnit").value = s.unit;
   document.getElementById("setGeo").checked = !!s.geo_enabled;
   document.getElementById("setDns").checked = !!s.dns_enabled;
   document.getElementById("setNewApp").checked = !!s.alert_new_app;
   document.getElementById("setSpike").value = s.alert_spike_mbs ?? 25;
+  applyFonts(STATE.settings.fonts);
+  if (STATE.page === "settings") loadSystemFonts();
 }
 
 // ── Timeline Scrubber ────────────────────────────────────────────────────────
@@ -887,7 +985,7 @@ function initScrubber() {
   window.addEventListener("mouseup", () => { if (mode) { mode = null; pollState(); } });
 }
 
-// ── Modern Floating Hover Tooltip ────────────────────────────────────────────
+// ── Floating Hover Tooltip ───────────────────────────────────────────────────
 function initGraphHover() {
   const canvas = document.getElementById("mainGraph");
   const tt = document.getElementById("graphTooltip");
@@ -942,7 +1040,7 @@ document.querySelectorAll(".nav-btn").forEach(btn => {
     if (STATE.page === "protect") { renderFirewallTable(); loadEvents(); }
     if (STATE.page === "connections") loadConnections();
     if (STATE.page === "resources") loadResources();
-    if (STATE.page === "settings") loadSettingsUI();
+    if (STATE.page === "settings") { loadSettingsUI(); loadSystemFonts(); }
   });
 });
 
@@ -1031,6 +1129,12 @@ document.getElementById("calPrev").addEventListener("click", () => {
 document.getElementById("calNext").addEventListener("click", () => {
   STATE.calMonth++; if (STATE.calMonth > 11) { STATE.calMonth = 0; STATE.calYear++; } renderCalendarGrid(); renderCalBarChart();
 });
+document.getElementById("resetFontsBtn").addEventListener("click", async () => {
+  STATE.settings.fonts = structuredClone(DEFAULT_FONTS);
+  applyFonts(STATE.settings.fonts);
+  renderFontControls();
+  await fetch("/api/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fonts: STATE.settings.fonts }) });
+});
 document.getElementById("saveSettingsBtn").addEventListener("click", async () => {
   const payload = {
     theme: document.getElementById("setTheme").value,
@@ -1039,9 +1143,15 @@ document.getElementById("saveSettingsBtn").addEventListener("click", async () =>
     dns_enabled: document.getElementById("setDns").checked,
     alert_new_app: document.getElementById("setNewApp").checked,
     alert_spike_mbs: Number(document.getElementById("setSpike").value) || 0,
+    fonts: STATE.settings.fonts || DEFAULT_FONTS,
   };
   await fetch("/api/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
   applyTheme(payload.theme);
+  applyFonts(payload.fonts);
+  const btn = document.getElementById("saveSettingsBtn");
+  const old = btn.textContent;
+  btn.textContent = "Saved ✓";
+  setTimeout(() => (btn.textContent = old), 1400);
   pollState();
 });
 document.getElementById("clearCacheBtn").addEventListener("click", async () => {
@@ -1071,7 +1181,7 @@ window.addEventListener("resize", () => {
 
 initScrubber();
 initGraphHover();
-loadSettingsUI().then(() => applyTheme(STATE.settings.theme));
+loadSettingsUI().then(() => { applyTheme(STATE.settings.theme); applyFonts(STATE.settings.fonts); });
 pollState();
 setInterval(() => {
   if (STATE.page === "monitor" || STATE.page === "protect") pollState();

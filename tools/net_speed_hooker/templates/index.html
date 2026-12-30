@@ -16,7 +16,7 @@
     </div>
     <nav class="nav-tabs" aria-label="Main navigation">
       <button class="nav-btn active" data-page="monitor" title="Traffic Monitor">
-        <svg viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8"/><path d="M3 21h18"/></svg>
+        <svg viewBox="0 0 24 24"><path d="M4 17l5.5-7 3.5 4 4.5-6L20 17z" stroke-linejoin="round"/><path d="M3 20h18"/></svg>
         <span class="nav-label">Traffic Monitor</span>
       </button>
       <button class="nav-btn" data-page="protect" title="Protect (Firewall & Alerts)">
@@ -25,11 +25,11 @@
         <span class="badge hidden" id="alertBadge">0</span>
       </button>
       <button class="nav-btn" data-page="connections" title="Connections">
-        <svg viewBox="0 0 24 24"><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.5 11l7-4M8.5 13l7 4"/></svg>
+        <svg viewBox="0 0 24 24"><circle cx="6" cy="12" r="2.3"/><circle cx="18" cy="6" r="2.3"/><circle cx="18" cy="18" r="2.3"/><path d="M8.3 11l7.4-4M8.3 13l7.4 4"/></svg>
         <span class="nav-label">Connections</span>
       </button>
       <button class="nav-btn" data-page="resources" title="Resources">
-        <svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v4M15 1v4M9 19v4M15 19v4M1 9h4M1 15h4M19 9h4M19 15h4"/></svg>
+        <svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><rect x="9.5" y="9.5" width="5" height="5"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg>
         <span class="nav-label">Resources</span>
       </button>
       <button class="nav-btn" data-page="settings" title="Settings">
@@ -51,7 +51,10 @@
   <section class="main-area view-panel active" id="page-monitor">
     <div class="subbar">
       <div class="subbar-left">
-        <button class="pill-btn" id="filterToggleBtn">☰ <span class="pill-text">Filter</span></button>
+        <button class="pill-btn" id="filterToggleBtn">
+          <svg viewBox="0 0 24 24" class="pill-ico"><path d="M4 6h16M7 12h10M10 18h4"/></svg>
+          <span class="pill-text">Filter</span>
+        </button>
         <div class="active-filters" id="activeFilters"></div>
       </div>
       <div class="segmented">
@@ -97,12 +100,12 @@
       <button class="btn" id="clearFiltersBtn">Clear Filters</button>
     </div>
 
-    <!-- SUBVIEW: GRAPH -->
+    <!-- SUBVIEW: GRAPH (Sleek GlassWire borderless velvety waves) -->
     <div class="view-panel active" id="subview-graph">
       <div class="graph-wrap">
         <div class="graph-overlay-controls">
-          <select class="overlay-select" id="yScaleSelect" title="Y-Axis Scale">
-            <option value="0" selected>Auto Scale</option>
+          <select class="ghost-select" id="yScaleSelect" title="Y-Axis Scale">
+            <option value="0" selected>Auto</option>
             <option value="102400">100 KB/s</option>
             <option value="409600">400 KB/s</option>
             <option value="1048576">1 MB/s</option>
@@ -111,14 +114,15 @@
             <option value="52428800">50 MB/s</option>
             <option value="104857600">100 MB/s</option>
           </select>
-          <select class="overlay-select" id="smoothSelect" title="Curve Smoothing">
-            <option value="smooth" selected>Smooth Waves</option>
+          <span class="top-scale-rule"></span>
+          <select class="ghost-select" id="smoothSelect" title="Curve Smoothing">
+            <option value="smooth" selected>Smooth</option>
             <option value="balanced">Balanced</option>
             <option value="raw">Raw</option>
           </select>
           <div class="graph-legend">
-            <span><i class="lg-dot dl"></i>Download</span>
-            <span><i class="lg-dot ul"></i>Upload</span>
+            <span><i class="lg-dot dl"></i>DL</span>
+            <span><i class="lg-dot ul"></i>UL</span>
           </div>
         </div>
         <div class="graph-stage">
@@ -129,7 +133,7 @@
       </div>
     </div>
 
-    <!-- SUBVIEW: USAGE DASHBOARD (Donut + Bars + 4 Breakdown Columns) -->
+    <!-- SUBVIEW: USAGE DASHBOARD -->
     <div class="view-panel" id="subview-usage">
       <div class="usage-layout">
         <aside class="usage-charts-col">
@@ -242,9 +246,9 @@
           <div class="arrow-ind dl">↓</div>
           <div class="arc-box">
             <svg viewBox="0 0 132 74">
-              <path d="M 14 68 A 52 52 0 0 1 118 68" fill="none" stroke="var(--bg-pill)" stroke-width="8" stroke-linecap="round"/>
-              <path id="arcDl" d="M 14 68 A 52 52 0 0 1 118 68" fill="none" stroke="var(--dl)" stroke-width="8" stroke-linecap="round" stroke-dasharray="163.36" stroke-dashoffset="163.36"/>
-              <path id="arcUl" d="M 14 68 A 52 52 0 0 1 118 68" fill="none" stroke="var(--ul)" stroke-width="8" stroke-linecap="round" stroke-dasharray="0 163.36" stroke-dashoffset="0"/>
+              <path d="M 14 68 A 52 52 0 0 1 118 68" fill="none" stroke="var(--bg-pill)" stroke-width="6.5" stroke-linecap="round"/>
+              <path id="arcDl" d="M 14 68 A 52 52 0 0 1 118 68" fill="none" stroke="var(--dl)" stroke-width="6.5" stroke-linecap="round" stroke-dasharray="163.36" stroke-dashoffset="163.36"/>
+              <path id="arcUl" d="M 14 68 A 52 52 0 0 1 118 68" fill="none" stroke="var(--ul)" stroke-width="6.5" stroke-linecap="round" stroke-dasharray="0 163.36" stroke-dashoffset="0"/>
             </svg>
             <div class="arc-center">
               <div class="arc-label">Total</div>
@@ -279,11 +283,11 @@
           <div class="scrub-mask mask-right" id="maskRight"></div>
           <div class="scrub-window" id="scrubWindow"></div>
         </div>
+        <div class="scrub-times" id="scrubTimes"></div>
         <div class="scrub-track">
           <div class="scrub-rail"></div>
           <div class="scrub-handle handle-left" id="handleLeft"></div>
           <div class="scrub-handle handle-right" id="handleRight"></div>
-          <div class="scrub-times" id="scrubTimes"></div>
         </div>
       </div>
     </div>
@@ -388,59 +392,79 @@
     </div>
   </section>
 
-  <!-- ══ PAGE 5: SETTINGS ══════════════════════════════════ -->
+  <!-- ══ PAGE 5: SETTINGS (Centered 2-col layout + System Font Picker) ══ -->
   <section class="main-area view-panel" id="page-settings">
-    <div class="page-scroll settings-scroll">
-      <div class="card">
-        <div class="card-header"><div class="card-title">Appearance & Units</div></div>
-        <div class="form-row">
-          <div><div class="form-label">Theme</div><div class="form-desc">GlassWire Purple Dark, Clean Light, or Cyberpunk Dark</div></div>
-          <select class="filter-input" id="setTheme">
-            <option value="dark">Dark Purple (GlassWire)</option>
-            <option value="light">Clean Light (GlassWire)</option>
-            <option value="cyber">Cyberpunk Dark</option>
-          </select>
+    <div class="page-scroll">
+      <div class="settings-inner">
+        <div class="settings-grid">
+          <div class="card">
+            <div class="card-header"><div class="card-title">Appearance & Units</div></div>
+            <div class="form-row">
+              <div><div class="form-label">Theme</div><div class="form-desc">Dark Purple, Clean Light, or Cyberpunk Dark</div></div>
+              <select class="filter-input" id="setTheme">
+                <option value="dark">Dark Purple (GlassWire)</option>
+                <option value="light">Clean Light (GlassWire)</option>
+                <option value="cyber">Cyberpunk Dark</option>
+              </select>
+            </div>
+            <div class="form-row">
+              <div><div class="form-label">Speed Unit</div><div class="form-desc">Bytes (base 1024) or Networking Bits (base 1000)</div></div>
+              <select class="filter-input" id="setUnit">
+                <option value="MB/s">MB/s (Bytes)</option>
+                <option value="Mbps">Mbps (Bits)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header"><div class="card-title">Privacy & Enrichment</div></div>
+            <div class="form-row">
+              <div><div class="form-label">GeoIP Country Lookup</div><div class="form-desc">Cached ip-api.com batch queries (off = 100% offline)</div></div>
+              <label class="switch"><input type="checkbox" id="setGeo" /><span></span></label>
+            </div>
+            <div class="form-row">
+              <div><div class="form-label">Reverse DNS Hostnames</div><div class="form-desc">Resolve remote IPs to domain names in background</div></div>
+              <label class="switch"><input type="checkbox" id="setDns" /><span></span></label>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header"><div class="card-title">Protect Alerts</div></div>
+            <div class="form-row">
+              <div><div class="form-label">First-Seen App Alert</div><div class="form-desc">Alert when a new executable contacts the internet</div></div>
+              <label class="switch"><input type="checkbox" id="setNewApp" /><span></span></label>
+            </div>
+            <div class="form-row">
+              <div><div class="form-label">Spike Threshold (MB/s)</div><div class="form-desc">0 disables spike alerts (60s cooldown per app)</div></div>
+              <input type="number" class="filter-input spike-input" id="setSpike" min="0" step="1" />
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header"><div class="card-title">Maintenance & Controls</div></div>
+            <div class="form-desc" style="margin-bottom:12px;">Manage local DNS/GeoIP cache, database totals, or stop the WinDivert monitor cleanly.</div>
+            <div class="btn-group wrap">
+              <button class="btn" id="clearCacheBtn">Clear Cache</button>
+              <button class="btn" id="restartBtn">Restart</button>
+              <button class="btn danger" id="resetDbBtn">Reset DB</button>
+              <button class="btn danger" id="shutdownBtn">Exit App</button>
+            </div>
+          </div>
         </div>
-        <div class="form-row">
-          <div><div class="form-label">Speed Unit</div><div class="form-desc">Bytes (base 1024) or Networking Bits (base 1000)</div></div>
-          <select class="filter-input" id="setUnit">
-            <option value="MB/s">MB/s (Bytes)</option>
-            <option value="Mbps">Mbps (Bits)</option>
-          </select>
-        </div>
-      </div>
-      <div class="card">
-        <div class="card-header"><div class="card-title">Privacy & Enrichment</div></div>
-        <div class="form-row">
-          <div><div class="form-label">GeoIP Country Lookup</div><div class="form-desc">Resolves public IPs via cached ip-api.com batch queries (disable for 100% offline mode)</div></div>
-          <input type="checkbox" id="setGeo" />
-        </div>
-        <div class="form-row">
-          <div><div class="form-label">Reverse DNS Hostnames</div><div class="form-desc">Resolves remote IPs to domain names in background</div></div>
-          <input type="checkbox" id="setDns" />
-        </div>
-      </div>
-      <div class="card">
-        <div class="card-header"><div class="card-title">Protect Alerts</div></div>
-        <div class="form-row">
-          <div><div class="form-label">First-Seen App Alert</div><div class="form-desc">Notify in Protect tab when a new executable accesses the internet</div></div>
-          <input type="checkbox" id="setNewApp" />
-        </div>
-        <div class="form-row">
-          <div><div class="form-label">High-Bandwidth Spike Threshold (MB/s)</div><div class="form-desc">0 disables spike alerts (60s cooldown per app)</div></div>
-          <input type="number" class="filter-input spike-input" id="setSpike" min="0" step="1" />
-        </div>
-        <div class="save-row">
-          <button class="btn primary" id="saveSettingsBtn">Save Settings</button>
-        </div>
-      </div>
-      <div class="card">
-        <div class="card-header"><div class="card-title">Maintenance & Controls</div></div>
-        <div class="btn-group wrap">
-          <button class="btn" id="clearCacheBtn">Clear DNS / GeoIP Cache</button>
-          <button class="btn" id="restartBtn">Restart Monitor</button>
-          <button class="btn danger" id="resetDbBtn">Reset Traffic DB</button>
-          <button class="btn danger" id="shutdownBtn">Exit App</button>
+
+        <!-- SYSTEM FONT PICKER -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Typography & System Fonts</div>
+              <div class="form-desc" id="fontCountHint">Loading installed system fonts...</div>
+            </div>
+            <div class="btn-group">
+              <button class="btn" id="resetFontsBtn">Reset Fonts</button>
+              <button class="btn primary" id="saveSettingsBtn">Save Settings</button>
+            </div>
+          </div>
+          <div class="font-grid" id="fontControlsGrid"></div>
         </div>
       </div>
     </div>
