@@ -1,18 +1,20 @@
-"""GlassWire-inspired Network Speed Monitor — WinDivert + Flask backend.
+"""GlassWire-inspired Network Speed Monitor — Rust Ring Buffer + WinDivert + Flask.
+
+Dependencies are managed via pyproject.toml (install with `uv sync` or `pip install .`).
 
 Layout:
-  glasswire_monitor.py   — WinDivert capture, SQLite storage, Flask API
-  templates/index.html   — Frontend HTML markup
-  static/style.css       — Themes & styling (Dark Purple, Clean Light, Cyber)
-  static/app.js          — Canvas spline graphs, scrubber, tables & polling
+  glasswire_monitor.py        — Capture orchestration, async enrichment, batched SQLite, Flask API
+  native_capture/src/lib.rs   — Rust zero-alloc packet parser, SPSC ring buffer & WinDivert thread
+  pyproject.toml              — Standardized Python project & dependency manifest
+  templates/index.html        — Frontend HTML markup
+  static/style.css            — Themes & styling (Dark Purple, Clean Light, Cyber)
+  static/app.js               — Offscreen-cached spline graphs, rAF batching & polling
 """
-# /// script
-# requires-python = ">=3.10"
-# dependencies = ["psutil", "pydivert", "flask"]
-# ///
 
 import argparse
+import asyncio
 import collections
+import ctypes
 import functools
 import hashlib
 import importlib.util
@@ -20,7 +22,7 @@ import ipaddress
 import json
 import logging
 import os
-import shutil
+import queue
 import signal
 import socket
 import sqlite3
@@ -35,40 +37,25 @@ import webbrowser
 from datetime import datetime
 from multiprocessing.shared_memory import SharedMemory
 
-DEPENDENCIES = (
-    ("psutil", "psutil"),
-    ("pydivert", "pydivert"),
-    ("flask", "flask"),
-)
+try:
+    import psutil
+    import pydivert
+    from flask import Flask, Response, jsonify, render_template, request, send_file
+except ImportError as exc:
+    raise SystemExit(
+        f"Missing dependency ({exc.name}). Install project dependencies from pyproject.toml "
+        f"using `uv sync` or `pip install .`."
+    ) from exc
 
+try:
+    import aiohttp
+except ImportError:
+    aiohttp = None
 
-def ensure_dependencies():
-    missing = [
-        package
-        for module, package in DEPENDENCIES
-        if importlib.util.find_spec(module) is None
-    ]
-    if not missing:
-        return
-    uv = shutil.which("uv")
-    if uv:
-        command = [uv, "pip", "install", "--python", sys.executable, *missing]
-    else:
-        command = [sys.executable, "-m", "pip", "install", *missing]
-    try:
-        subprocess.check_call(command)
-    except subprocess.CalledProcessError as exc:
-        raise RuntimeError(
-            f"Could not install dependencies {', '.join(missing)} "
-            f"for interpreter {sys.executable}."
-        ) from exc
-
-
-ensure_dependencies()
-
-import psutil
-import pydivert
-from flask import Flask, Response, jsonify, render_template, request, send_file
+try:
+    import aiodns
+except ImportError:
+    aiodns = None
 
 logging.getLogger("werkzeug").setLevel(logging.ERROR)
 
@@ -84,8 +71,11 @@ ICONS_DIR = os.path.join(SETTINGS_DIR, "icons")
 SHM_NAME = "mypygui_netspeed"
 SHM_SIZE = 65536
 
-DB_FLUSH_INTERVAL = 5.0
+DB_FLUSH_INTERVAL = 1.0
 MAX_ITEMS_PER_BUCKET = 64
+ENRICH_LRU_MAXSIZE = 4096
+RUST_RING_CAPACITY = 65536
+RUST_BATCH_SIZE = 1024
 
 # ── Network Classification ───────────────────────────────────────────────────
 _LAN_NETWORKS_V4 = (
@@ -383,100 +373,342 @@ def save_gw_settings(settings):
         json.dump(settings, f, indent=2)
 
 
-# ── SQLite Storage (Backward-compatible with net_speed_monitor_wd.py) ────────
+# ── Batched Memory-Mapped SQLite Storage (WAL + 1s async writer thread) ──────
 class TrafficDB:
+    @staticmethod
+    def _configure_conn(conn):
+        conn.execute("PRAGMA journal_mode=WAL")
+        conn.execute("PRAGMA synchronous=NORMAL")
+        conn.execute("PRAGMA temp_store=MEMORY")
+        conn.execute("PRAGMA cache_size=-32768")      # 32 MB page cache
+        conn.execute("PRAGMA mmap_size=268435456")    # 256 MB memory-mapped I/O
+        conn.execute("PRAGMA busy_timeout=5000")
+
     def __init__(self):
         os.makedirs(SETTINGS_DIR, exist_ok=True)
-        self.lock = threading.Lock()
-        self.conn = sqlite3.connect(DB_FILE, check_same_thread=False)
-        self.conn.execute("PRAGMA journal_mode=WAL")
-        self.conn.execute("PRAGMA synchronous=NORMAL")
-        self.conn.execute(
+        self._read_lock = threading.Lock()
+        self._write_queue = queue.Queue()
+        self._running = True
+        self._last_prune_ts = 0.0
+
+        # Dedicated writer connection (owned exclusively by _writer_loop after init)
+        self._wconn = sqlite3.connect(DB_FILE, check_same_thread=False)
+        self._configure_conn(self._wconn)
+        self._wconn.execute(
             "CREATE TABLE IF NOT EXISTS traffic "
             "(name TEXT PRIMARY KEY, dl_total INTEGER DEFAULT 0, ul_total INTEGER DEFAULT 0)"
         )
-        self.conn.execute(
+        self._wconn.execute(
             "CREATE TABLE IF NOT EXISTS daily_traffic "
             "(date TEXT, name TEXT, dl INTEGER DEFAULT 0, ul INTEGER DEFAULT 0, PRIMARY KEY(date, name))"
         )
-        self.conn.execute(
+        self._wconn.execute(
             "CREATE TABLE IF NOT EXISTS history_points "
             "(ts INTEGER PRIMARY KEY, wan_dl INTEGER DEFAULT 0, wan_ul INTEGER DEFAULT 0, "
             "lan_dl INTEGER DEFAULT 0, lan_ul INTEGER DEFAULT 0)"
         )
-        self.conn.execute(
+        self._wconn.execute(
             "CREATE TABLE IF NOT EXISTS hourly_history "
             "(ts INTEGER PRIMARY KEY, wan_dl INTEGER DEFAULT 0, wan_ul INTEGER DEFAULT 0, "
             "lan_dl INTEGER DEFAULT 0, lan_ul INTEGER DEFAULT 0)"
         )
-        self.conn.execute(
+        self._wconn.execute(
             "CREATE TABLE IF NOT EXISTS events "
             "(id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER, etype TEXT, severity TEXT, "
             "app TEXT, detail TEXT, is_read INTEGER DEFAULT 0)"
         )
-        self.conn.execute(
+        self._wconn.execute(
             "CREATE TABLE IF NOT EXISTS seen_apps "
             "(name TEXT PRIMARY KEY, first_seen INTEGER, exe TEXT)"
         )
-        self.conn.execute(
+        self._wconn.execute(
             "CREATE TABLE IF NOT EXISTS geo_cache "
             "(ip TEXT PRIMARY KEY, country TEXT, code TEXT, isp TEXT, updated INTEGER)"
         )
-        self.conn.execute(
+        self._wconn.execute(
             "CREATE TABLE IF NOT EXISTS dns_cache "
             "(ip TEXT PRIMARY KEY, hostname TEXT, updated INTEGER)"
         )
-        self.conn.commit()
+        self._wconn.commit()
         self._seed_seen_apps()
 
+        # Dedicated reader connection so UI reads never stall behind write commits
+        self._rconn = sqlite3.connect(DB_FILE, check_same_thread=False)
+        self._configure_conn(self._rconn)
+
+        self._writer_thread = threading.Thread(target=self._writer_loop, name="ng-db-writer", daemon=True)
+        self._writer_thread.start()
+
     def _seed_seen_apps(self):
-        with self.lock:
+        now_ts = int(time.time())
+        existing = self._wconn.execute("SELECT COUNT(*) FROM seen_apps").fetchone()[0]
+        if existing == 0:
+            rows = self._wconn.execute("SELECT name FROM traffic").fetchall()
+            if rows:
+                self._wconn.executemany(
+                    "INSERT OR IGNORE INTO seen_apps(name, first_seen, exe) VALUES(?,?,?)",
+                    [(r[0], now_ts, "") for r in rows],
+                )
+                self._wconn.commit()
+
+    def _apply_ops(self, ops):
+        """Apply a batch of queued DB write operations inside a single transaction."""
+        totals_agg = {}
+        daily_agg = {}
+        history_agg = {}
+        hourly_agg = {}
+        geo_agg = {}
+        dns_agg = {}
+        seen_agg = {}
+        events_new = []
+        barriers = []
+        prune_history = False
+        prune_events = False
+        dirty = False
+
+        for op in ops:
+            kind = op[0]
+            if kind == "flush":
+                _, totals_map, daily_map, history_rows = op
+                if totals_map:
+                    totals_agg.update(totals_map)
+                if daily_map:
+                    for key, (dl, ul) in daily_map.items():
+                        if dl > 0 or ul > 0:
+                            cur = daily_agg.get(key)
+                            if cur is None:
+                                daily_agg[key] = [dl, ul]
+                            else:
+                                cur[0] += dl
+                                cur[1] += ul
+                if history_rows:
+                    prune_history = True
+                    for ts, w_dl, w_ul, l_dl, l_ul in history_rows:
+                        its = int(ts)
+                        cur = history_agg.get(its)
+                        if cur is None:
+                            history_agg[its] = [w_dl, w_ul, l_dl, l_ul]
+                        else:
+                            cur[0] += w_dl
+                            cur[1] += w_ul
+                            cur[2] += l_dl
+                            cur[3] += l_ul
+                        hts = (its // 3600) * 3600
+                        hcur = hourly_agg.get(hts)
+                        if hcur is None:
+                            hourly_agg[hts] = [w_dl, w_ul, l_dl, l_ul]
+                        else:
+                            hcur[0] += w_dl
+                            hcur[1] += w_ul
+                            hcur[2] += l_dl
+                            hcur[3] += l_ul
+            elif kind == "geo":
+                for ip, info, ts in op[1]:
+                    geo_agg[ip] = (info["country"], info["code"], info["isp"], ts)
+            elif kind == "dns":
+                for ip, host, ts in op[1]:
+                    dns_agg[ip] = (host, ts)
+            elif kind == "seen":
+                _, name, ts, exe = op
+                prev = seen_agg.get(name)
+                if prev is None or (exe and not prev[1]):
+                    seen_agg[name] = (ts, exe)
+            elif kind == "event":
+                events_new.append(op[1])
+                prune_events = True
+            elif kind == "barrier":
+                barriers.append(op[1])
+                continue
+            elif kind == "exec":
+                # Execute ordered maintenance ops after flushing pending coalesced batches
+                self._commit_coalesced(
+                    totals_agg, daily_agg, history_agg, hourly_agg,
+                    geo_agg, dns_agg, seen_agg, events_new, prune_history, prune_events,
+                )
+                totals_agg.clear(); daily_agg.clear(); history_agg.clear(); hourly_agg.clear()
+                geo_agg.clear(); dns_agg.clear(); seen_agg.clear(); events_new.clear()
+                prune_history = prune_events = False
+                for sql in op[1]:
+                    self._wconn.execute(sql)
+                dirty = True
+                continue
+            dirty = True
+
+        wrote = self._commit_coalesced(
+            totals_agg, daily_agg, history_agg, hourly_agg,
+            geo_agg, dns_agg, seen_agg, events_new, prune_history, prune_events,
+        )
+        if dirty or wrote:
+            self._wconn.commit()
+        for ev in barriers:
+            ev.set()
+
+    def _commit_coalesced(
+        self,
+        totals_agg, daily_agg, history_agg, hourly_agg,
+        geo_agg, dns_agg, seen_agg, events_new, prune_history, prune_events,
+    ):
+        wrote = False
+        if totals_agg:
+            self._wconn.executemany(
+                "INSERT INTO traffic(name, dl_total, ul_total) VALUES(?,?,?) "
+                "ON CONFLICT(name) DO UPDATE SET dl_total=excluded.dl_total, ul_total=excluded.ul_total",
+                [(n, dl, ul) for n, (dl, ul) in totals_agg.items()],
+            )
+            wrote = True
+        if daily_agg:
+            self._wconn.executemany(
+                "INSERT INTO daily_traffic(date, name, dl, ul) VALUES(?,?,?,?) "
+                "ON CONFLICT(date, name) DO UPDATE SET dl=dl+excluded.dl, ul=ul+excluded.ul",
+                [(d, n, v[0], v[1]) for (d, n), v in daily_agg.items()],
+            )
+            wrote = True
+        if history_agg:
+            self._wconn.executemany(
+                "INSERT INTO history_points(ts, wan_dl, wan_ul, lan_dl, lan_ul) VALUES(?,?,?,?,?) "
+                "ON CONFLICT(ts) DO UPDATE SET wan_dl=wan_dl+excluded.wan_dl, "
+                "wan_ul=wan_ul+excluded.wan_ul, lan_dl=lan_dl+excluded.lan_dl, lan_ul=lan_ul+excluded.lan_ul",
+                [(ts, v[0], v[1], v[2], v[3]) for ts, v in history_agg.items()],
+            )
+            wrote = True
+        if hourly_agg:
+            self._wconn.executemany(
+                "INSERT INTO hourly_history(ts, wan_dl, wan_ul, lan_dl, lan_ul) VALUES(?,?,?,?,?) "
+                "ON CONFLICT(ts) DO UPDATE SET wan_dl=wan_dl+excluded.wan_dl, "
+                "wan_ul=wan_ul+excluded.wan_ul, lan_dl=lan_dl+excluded.lan_dl, lan_ul=lan_ul+excluded.lan_ul",
+                [(hts, v[0], v[1], v[2], v[3]) for hts, v in hourly_agg.items()],
+            )
+            wrote = True
+        if geo_agg:
+            self._wconn.executemany(
+                "INSERT INTO geo_cache(ip, country, code, isp, updated) VALUES(?,?,?,?,?) "
+                "ON CONFLICT(ip) DO UPDATE SET country=excluded.country, code=excluded.code, "
+                "isp=excluded.isp, updated=excluded.updated",
+                [(ip, c, code, isp, ts) for ip, (c, code, isp, ts) in geo_agg.items()],
+            )
+            wrote = True
+        if dns_agg:
+            self._wconn.executemany(
+                "INSERT INTO dns_cache(ip, hostname, updated) VALUES(?,?,?) "
+                "ON CONFLICT(ip) DO UPDATE SET hostname=excluded.hostname, updated=excluded.updated",
+                [(ip, host, ts) for ip, (host, ts) in dns_agg.items()],
+            )
+            wrote = True
+        if seen_agg:
+            self._wconn.executemany(
+                "INSERT INTO seen_apps(name, first_seen, exe) VALUES(?,?,?) "
+                "ON CONFLICT(name) DO UPDATE SET exe=CASE WHEN excluded.exe != '' THEN excluded.exe ELSE seen_apps.exe END",
+                [(name, ts, exe or "") for name, (ts, exe) in seen_agg.items()],
+            )
+            wrote = True
+        if events_new:
+            self._wconn.executemany(
+                "INSERT INTO events(ts, etype, severity, app, detail, is_read) VALUES(?,?,?,?,?,0)",
+                events_new,
+            )
+            wrote = True
+        now_mono = time.monotonic()
+        if prune_history and (now_mono - self._last_prune_ts) > 60.0:
             now_ts = int(time.time())
-            existing = self.conn.execute("SELECT COUNT(*) FROM seen_apps").fetchone()[0]
-            if existing == 0:
-                rows = self.conn.execute("SELECT name FROM traffic").fetchall()
-                if rows:
-                    self.conn.executemany(
-                        "INSERT OR IGNORE INTO seen_apps(name, first_seen, exe) VALUES(?,?,?)",
-                        [(r[0], now_ts, "") for r in rows],
-                    )
-                    self.conn.commit()
+            self._wconn.execute("DELETE FROM history_points WHERE ts < ?", (now_ts - 8 * 86400,))
+            self._wconn.execute("DELETE FROM hourly_history WHERE ts < ?", (now_ts - 400 * 86400,))
+            self._last_prune_ts = now_mono
+            wrote = True
+        if prune_events:
+            self._wconn.execute(
+                "DELETE FROM events WHERE id NOT IN (SELECT id FROM events ORDER BY id DESC LIMIT 500)"
+            )
+            wrote = True
+        return wrote
+
+    def _writer_loop(self):
+        pending = []
+        next_commit = time.monotonic() + DB_FLUSH_INTERVAL
+        while True:
+            timeout = max(0.05, next_commit - time.monotonic())
+            has_barrier = False
+            try:
+                item = self._write_queue.get(timeout=timeout)
+                if item is None:
+                    self._running = False
+                else:
+                    pending.append(item)
+                    if item[0] == "barrier":
+                        has_barrier = True
+                while True:
+                    try:
+                        nxt = self._write_queue.get_nowait()
+                        if nxt is None:
+                            self._running = False
+                        else:
+                            pending.append(nxt)
+                            if nxt[0] == "barrier":
+                                has_barrier = True
+                    except queue.Empty:
+                        break
+            except queue.Empty:
+                pass
+
+            now = time.monotonic()
+            if pending and (now >= next_commit or has_barrier or not self._running):
+                batch = pending
+                pending = []
+                try:
+                    self._apply_ops(batch)
+                except sqlite3.Error as exc:
+                    print(f"[db writer error] {exc}")
+                    for op in batch:
+                        if op[0] == "barrier":
+                            op[1].set()
+                next_commit = now + DB_FLUSH_INTERVAL
+            elif now >= next_commit:
+                next_commit = now + DB_FLUSH_INTERVAL
+
+            if not self._running and self._write_queue.empty() and not pending:
+                break
+
+    def flush_sync(self, timeout=5.0):
+        if not self._running:
+            return
+        ev = threading.Event()
+        self._write_queue.put(("barrier", ev))
+        ev.wait(timeout=timeout)
 
     def load_traffic(self):
-        with self.lock:
-            rows = self.conn.execute("SELECT name, dl_total, ul_total FROM traffic").fetchall()
+        with self._read_lock:
+            rows = self._rconn.execute("SELECT name, dl_total, ul_total FROM traffic").fetchall()
         return {r[0]: (r[1], r[2]) for r in rows}
 
     def load_seen_apps(self):
-        with self.lock:
-            rows = self.conn.execute("SELECT name FROM seen_apps").fetchall()
+        with self._read_lock:
+            rows = self._rconn.execute("SELECT name FROM seen_apps").fetchall()
         return {r[0] for r in rows}
 
     def load_history_points(self, since_ts, until_ts=None):
-        with self.lock:
+        with self._read_lock:
             if until_ts is None:
-                return self.conn.execute(
+                return self._rconn.execute(
                     "SELECT ts, wan_dl, wan_ul, lan_dl, lan_ul FROM history_points "
                     "WHERE ts >= ? ORDER BY ts ASC",
                     (int(since_ts),),
                 ).fetchall()
-            return self.conn.execute(
+            return self._rconn.execute(
                 "SELECT ts, wan_dl, wan_ul, lan_dl, lan_ul FROM history_points "
                 "WHERE ts >= ? AND ts <= ? ORDER BY ts ASC",
                 (int(since_ts), int(until_ts)),
             ).fetchall()
 
     def load_hourly_points(self, since_ts, until_ts):
-        with self.lock:
-            return self.conn.execute(
+        with self._read_lock:
+            return self._rconn.execute(
                 "SELECT ts, wan_dl, wan_ul, lan_dl, lan_ul FROM hourly_history "
                 "WHERE ts >= ? AND ts <= ? ORDER BY ts ASC",
                 (int(since_ts), int(until_ts)),
             ).fetchall()
 
     def get_daily_range_apps(self, start_date, end_date):
-        with self.lock:
-            rows = self.conn.execute(
+        with self._read_lock:
+            rows = self._rconn.execute(
                 "SELECT name, SUM(dl), SUM(ul) FROM daily_traffic "
                 "WHERE date >= ? AND date <= ? GROUP BY name ORDER BY SUM(dl + ul) DESC",
                 (start_date, end_date),
@@ -484,8 +716,8 @@ class TrafficDB:
         return [(r[0], r[1] or 0, r[2] or 0) for r in rows]
 
     def get_daily_range_totals(self, start_date, end_date):
-        with self.lock:
-            rows = self.conn.execute(
+        with self._read_lock:
+            rows = self._rconn.execute(
                 "SELECT date, SUM(dl), SUM(ul) FROM daily_traffic "
                 "WHERE date >= ? AND date <= ? GROUP BY date ORDER BY date ASC",
                 (start_date, end_date),
@@ -493,86 +725,55 @@ class TrafficDB:
         return [(r[0], r[1] or 0, r[2] or 0) for r in rows]
 
     def load_geo_cache(self):
-        with self.lock:
-            rows = self.conn.execute("SELECT ip, country, code, isp FROM geo_cache").fetchall()
+        with self._read_lock:
+            rows = self._rconn.execute("SELECT ip, country, code, isp FROM geo_cache ORDER BY updated DESC LIMIT ?", (ENRICH_LRU_MAXSIZE,)).fetchall()
         return {r[0]: {"country": r[1], "code": r[2], "isp": r[3]} for r in rows}
 
     def load_dns_cache(self):
-        with self.lock:
-            rows = self.conn.execute("SELECT ip, hostname FROM dns_cache").fetchall()
+        with self._read_lock:
+            rows = self._rconn.execute("SELECT ip, hostname FROM dns_cache ORDER BY updated DESC LIMIT ?", (ENRICH_LRU_MAXSIZE,)).fetchall()
         return {r[0]: r[1] for r in rows}
 
     def save_geo_batch(self, items):
         if not items:
             return
         now_ts = int(time.time())
-        with self.lock:
-            self.conn.executemany(
-                "INSERT INTO geo_cache(ip, country, code, isp, updated) VALUES(?,?,?,?,?) "
-                "ON CONFLICT(ip) DO UPDATE SET country=excluded.country, code=excluded.code, "
-                "isp=excluded.isp, updated=excluded.updated",
-                [(ip, info["country"], info["code"], info["isp"], now_ts) for ip, info in items],
-            )
-            self.conn.commit()
+        self._write_queue.put(("geo", [(ip, info, now_ts) for ip, info in items]))
 
     def save_dns_batch(self, items):
         if not items:
             return
         now_ts = int(time.time())
-        with self.lock:
-            self.conn.executemany(
-                "INSERT INTO dns_cache(ip, hostname, updated) VALUES(?,?,?) "
-                "ON CONFLICT(ip) DO UPDATE SET hostname=excluded.hostname, updated=excluded.updated",
-                [(ip, host, now_ts) for ip, host in items],
-            )
-            self.conn.commit()
+        self._write_queue.put(("dns", [(ip, host, now_ts) for ip, host in items]))
 
     def clear_lookup_caches(self):
-        with self.lock:
-            self.conn.execute("DELETE FROM geo_cache")
-            self.conn.execute("DELETE FROM dns_cache")
-            self.conn.commit()
+        self._write_queue.put(("exec", ("DELETE FROM geo_cache", "DELETE FROM dns_cache")))
+        self.flush_sync()
 
     def add_seen_app(self, name, exe=""):
-        with self.lock:
-            self.conn.execute(
-                "INSERT INTO seen_apps(name, first_seen, exe) VALUES(?,?,?) "
-                "ON CONFLICT(name) DO UPDATE SET exe=CASE WHEN excluded.exe != '' THEN excluded.exe ELSE seen_apps.exe END",
-                (name, int(time.time()), exe or ""),
-            )
-            self.conn.commit()
+        self._write_queue.put(("seen", name, int(time.time()), exe or ""))
 
     def get_app_exe(self, name):
-        with self.lock:
-            row = self.conn.execute("SELECT exe FROM seen_apps WHERE name = ?", (name,)).fetchone()
+        with self._read_lock:
+            row = self._rconn.execute("SELECT exe FROM seen_apps WHERE name = ?", (name,)).fetchone()
         return row[0] if row and row[0] else ""
 
     def load_app_exes(self):
-        with self.lock:
-            rows = self.conn.execute("SELECT name, exe FROM seen_apps WHERE exe IS NOT NULL AND exe != ''").fetchall()
+        with self._read_lock:
+            rows = self._rconn.execute("SELECT name, exe FROM seen_apps WHERE exe IS NOT NULL AND exe != ''").fetchall()
         return {r[0]: r[1] for r in rows}
 
     def add_event(self, etype, severity, app, detail):
-        now_ts = int(time.time())
-        with self.lock:
-            cur = self.conn.execute(
-                "INSERT INTO events(ts, etype, severity, app, detail, is_read) VALUES(?,?,?,?,?,0)",
-                (now_ts, etype, severity, app, detail),
-            )
-            self.conn.execute(
-                "DELETE FROM events WHERE id NOT IN (SELECT id FROM events ORDER BY id DESC LIMIT 500)"
-            )
-            self.conn.commit()
-            return cur.lastrowid
+        self._write_queue.put(("event", (int(time.time()), etype, severity, app, detail)))
 
     def get_events(self, limit=150):
-        with self.lock:
-            rows = self.conn.execute(
+        with self._read_lock:
+            rows = self._rconn.execute(
                 "SELECT id, ts, etype, severity, app, detail, is_read "
                 "FROM events ORDER BY id DESC LIMIT ?",
                 (limit,),
             ).fetchall()
-            unread = self.conn.execute(
+            unread = self._rconn.execute(
                 "SELECT COUNT(*) FROM events WHERE is_read = 0"
             ).fetchone()[0]
         return [
@@ -584,127 +785,102 @@ class TrafficDB:
         ], unread
 
     def get_unread_count(self):
-        with self.lock:
-            return self.conn.execute("SELECT COUNT(*) FROM events WHERE is_read = 0").fetchone()[0]
+        with self._read_lock:
+            return self._rconn.execute("SELECT COUNT(*) FROM events WHERE is_read = 0").fetchone()[0]
 
     def mark_events_read(self):
-        with self.lock:
-            self.conn.execute("UPDATE events SET is_read = 1 WHERE is_read = 0")
-            self.conn.commit()
+        self._write_queue.put(("exec", ("UPDATE events SET is_read = 1 WHERE is_read = 0",)))
+        self.flush_sync()
 
     def clear_events(self):
-        with self.lock:
-            self.conn.execute("DELETE FROM events")
-            self.conn.commit()
+        self._write_queue.put(("exec", ("DELETE FROM events",)))
+        self.flush_sync()
 
     def flush(self, totals_map, daily_map, history_rows):
         if not totals_map and not daily_map and not history_rows:
             return
-        with self.lock:
-            if totals_map:
-                self.conn.executemany(
-                    "INSERT INTO traffic(name, dl_total, ul_total) VALUES(?,?,?) "
-                    "ON CONFLICT(name) DO UPDATE SET dl_total=excluded.dl_total, ul_total=excluded.ul_total",
-                    [(n, dl, ul) for n, (dl, ul) in totals_map.items()],
-                )
-            if daily_map:
-                self.conn.executemany(
-                    "INSERT INTO daily_traffic(date, name, dl, ul) VALUES(?,?,?,?) "
-                    "ON CONFLICT(date, name) DO UPDATE SET dl=dl+excluded.dl, ul=ul+excluded.ul",
-                    [(d, n, dl, ul) for (d, n), (dl, ul) in daily_map.items() if dl > 0 or ul > 0],
-                )
-            if history_rows:
-                self.conn.executemany(
-                    "INSERT INTO history_points(ts, wan_dl, wan_ul, lan_dl, lan_ul) VALUES(?,?,?,?,?) "
-                    "ON CONFLICT(ts) DO UPDATE SET wan_dl=wan_dl+excluded.wan_dl, "
-                    "wan_ul=wan_ul+excluded.wan_ul, lan_dl=lan_dl+excluded.lan_dl, lan_ul=lan_ul+excluded.lan_ul",
-                    history_rows,
-                )
-                hourly_agg = {}
-                for ts, w_dl, w_ul, l_dl, l_ul in history_rows:
-                    hts = (int(ts) // 3600) * 3600
-                    cur = hourly_agg.get(hts)
-                    if cur is None:
-                        hourly_agg[hts] = [w_dl, w_ul, l_dl, l_ul]
-                    else:
-                        cur[0] += w_dl
-                        cur[1] += w_ul
-                        cur[2] += l_dl
-                        cur[3] += l_ul
-                self.conn.executemany(
-                    "INSERT INTO hourly_history(ts, wan_dl, wan_ul, lan_dl, lan_ul) VALUES(?,?,?,?,?) "
-                    "ON CONFLICT(ts) DO UPDATE SET wan_dl=wan_dl+excluded.wan_dl, "
-                    "wan_ul=wan_ul+excluded.wan_ul, lan_dl=lan_dl+excluded.lan_dl, lan_ul=lan_ul+excluded.lan_ul",
-                    [(hts, v[0], v[1], v[2], v[3]) for hts, v in hourly_agg.items()],
-                )
-                now_ts = int(time.time())
-                self.conn.execute("DELETE FROM history_points WHERE ts < ?", (now_ts - 8 * 86400,))
-                self.conn.execute("DELETE FROM hourly_history WHERE ts < ?", (now_ts - 400 * 86400,))
-            self.conn.commit()
+        self._write_queue.put(("flush", totals_map, daily_map, history_rows))
 
     def get_daily_usage(self, date_str):
-        with self.lock:
-            rows = self.conn.execute(
+        with self._read_lock:
+            rows = self._rconn.execute(
                 "SELECT name, dl, ul FROM daily_traffic WHERE date = ? ORDER BY (dl + ul) DESC",
                 (date_str,),
             ).fetchall()
         return [{"name": r[0], "dl": r[1], "ul": r[2]} for r in rows]
 
     def get_available_dates(self):
-        with self.lock:
-            rows = self.conn.execute(
+        with self._read_lock:
+            rows = self._rconn.execute(
                 "SELECT date, SUM(dl), SUM(ul) FROM daily_traffic GROUP BY date ORDER BY date DESC"
             ).fetchall()
         return [{"date": r[0], "dl": r[1] or 0, "ul": r[2] or 0} for r in rows]
 
     def reset_totals(self):
-        with self.lock:
-            self.conn.execute("DELETE FROM traffic")
-            self.conn.execute("DELETE FROM history_points")
-            self.conn.execute("DELETE FROM hourly_history")
-            self.conn.commit()
+        self._write_queue.put((
+            "exec",
+            ("DELETE FROM traffic", "DELETE FROM history_points", "DELETE FROM hourly_history"),
+        ))
+        self.flush_sync()
 
     def close(self):
-        with self.lock:
+        if self._running:
+            self._running = False
+            self._write_queue.put(None)
+            self._writer_thread.join(timeout=5.0)
+        with self._read_lock:
             try:
-                self.conn.close()
+                self._rconn.close()
             except sqlite3.Error:
                 pass
+        try:
+            self._wconn.close()
+        except sqlite3.Error:
+            pass
 
 
-# ── Background Async Reverse-DNS & GeoIP Enrichment ──────────────────────────
+# ── Asyncio Reverse-DNS & GeoIP Enrichment (aiohttp + aiodns + LRU cache) ────
 class EnrichmentWorker:
     def __init__(self, db, settings_getter):
         self.db = db
         self.get_settings = settings_getter
         self.running = True
         self.lock = threading.Lock()
-        self.geo_cache = db.load_geo_cache()
-        self.dns_cache = db.load_dns_cache()
-        self._geo_queue = collections.deque()
+        self.geo_cache = collections.OrderedDict(db.load_geo_cache())
+        self.dns_cache = collections.OrderedDict(db.load_dns_cache())
+        self._geo_pending = collections.deque()
         self._geo_queued = set()
-        self._dns_queue = collections.deque()
+        self._dns_pending = collections.deque()
         self._dns_queued = set()
         self._pending_geo_db = []
         self._pending_dns_db = []
-        threading.Thread(target=self._geo_loop, daemon=True).start()
-        threading.Thread(target=self._dns_loop, daemon=True).start()
+        self._loop = None
+        self._thread = threading.Thread(target=self._run_loop, name="ng-enrich-async", daemon=True)
+        self._thread.start()
 
     def stop(self):
         self.running = False
         self._flush_caches()
+        if self._thread.is_alive():
+            self._thread.join(timeout=3.0)
 
     def clear(self):
         with self.lock:
             self.geo_cache.clear()
             self.dns_cache.clear()
-            self._geo_queue.clear()
+            self._geo_pending.clear()
             self._geo_queued.clear()
-            self._dns_queue.clear()
+            self._dns_pending.clear()
             self._dns_queued.clear()
             self._pending_geo_db.clear()
             self._pending_dns_db.clear()
         self.db.clear_lookup_caches()
+
+    def _lru_set(self, cache, key, val):
+        cache[key] = val
+        cache.move_to_end(key)
+        while len(cache) > ENRICH_LRU_MAXSIZE:
+            cache.popitem(last=False)
 
     def lookup_geo(self, ip):
         if not ip:
@@ -713,11 +889,16 @@ class EnrichmentWorker:
             return {"country": "Local Network", "code": "LAN", "isp": "Private / Local"}
         with self.lock:
             cached = self.geo_cache.get(ip)
-            if cached:
+            if cached is not None:
+                self.geo_cache.move_to_end(ip)
                 return cached
-            if self.get_settings().get("geo_enabled", True) and ip not in self._geo_queued and len(self._geo_queue) < 400:
+            if (
+                self.get_settings().get("geo_enabled", True)
+                and ip not in self._geo_queued
+                and len(self._geo_pending) < 400
+            ):
                 self._geo_queued.add(ip)
-                self._geo_queue.append(ip)
+                self._geo_pending.append(ip)
         return {"country": "Resolving...", "code": "UNK", "isp": ""}
 
     def lookup_host(self, ip):
@@ -726,10 +907,15 @@ class EnrichmentWorker:
         with self.lock:
             cached = self.dns_cache.get(ip)
             if cached is not None:
+                self.dns_cache.move_to_end(ip)
                 return cached or ip
-            if self.get_settings().get("dns_enabled", True) and ip not in self._dns_queued and len(self._dns_queue) < 300:
+            if (
+                self.get_settings().get("dns_enabled", True)
+                and ip not in self._dns_queued
+                and len(self._dns_pending) < 300
+            ):
                 self._dns_queued.add(ip)
-                self._dns_queue.append(ip)
+                self._dns_pending.append(ip)
         return ip
 
     def _flush_caches(self):
@@ -743,26 +929,78 @@ class EnrichmentWorker:
         if d:
             self.db.save_dns_batch(d)
 
-    def _geo_loop(self):
-        last_flush = time.monotonic()
+    def _run_loop(self):
+        # aiodns relies on SelectorEventLoop on Windows for c-ares callbacks
+        if os.name == "nt" and aiodns is not None and hasattr(asyncio, "WindowsSelectorEventLoopPolicy"):
+            asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
+        loop = asyncio.new_event_loop()
+        asyncio.set_event_loop(loop)
+        self._loop = loop
+        try:
+            loop.run_until_complete(self._async_main())
+        finally:
+            loop.close()
+            self._loop = None
+
+    async def _async_main(self):
+        session = None
+        if aiohttp is not None:
+            session = aiohttp.ClientSession(
+                timeout=aiohttp.ClientTimeout(total=6),
+                headers={"Content-Type": "application/json", "User-Agent": "NetGuard/1.0"},
+            )
+        resolver = None
+        if aiodns is not None:
+            try:
+                resolver = aiodns.DNSResolver(timeout=2.0, tries=1)
+            except Exception:
+                resolver = None
+
+        try:
+            await asyncio.gather(
+                self._geo_task(session),
+                self._dns_task(resolver),
+                self._flush_task(),
+            )
+        finally:
+            if session is not None:
+                await session.close()
+
+    async def _flush_task(self):
+        while self.running:
+            await asyncio.sleep(3.0)
+            self._flush_caches()
+
+    async def _fetch_geo_batch_sync(self, batch):
+        payload = json.dumps(
+            [{"query": ip, "fields": "status,query,country,countryCode,isp"} for ip in batch]
+        ).encode("utf-8")
+        req = urllib.request.Request(
+            "http://ip-api.com/batch",
+            data=payload,
+            headers={"Content-Type": "application/json", "User-Agent": "NetGuard/1.0"},
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=6) as resp:
+            return json.loads(resp.read().decode("utf-8"))
+
+    async def _geo_task(self, session):
         while self.running:
             batch = []
             with self.lock:
-                while self._geo_queue and len(batch) < 80:
-                    batch.append(self._geo_queue.popleft())
+                while self._geo_pending and len(batch) < 80:
+                    batch.append(self._geo_pending.popleft())
             if batch and self.get_settings().get("geo_enabled", True):
                 try:
-                    payload = json.dumps(
-                        [{"query": ip, "fields": "status,query,country,countryCode,isp"} for ip in batch]
-                    ).encode("utf-8")
-                    req = urllib.request.Request(
-                        "http://ip-api.com/batch",
-                        data=payload,
-                        headers={"Content-Type": "application/json", "User-Agent": "NetGuard/1.0"},
-                        method="POST",
-                    )
-                    with urllib.request.urlopen(req, timeout=6) as resp:
-                        results = json.loads(resp.read().decode("utf-8"))
+                    if session is not None:
+                        payload = [
+                            {"query": ip, "fields": "status,query,country,countryCode,isp"}
+                            for ip in batch
+                        ]
+                        async with session.post("http://ip-api.com/batch", json=payload) as resp:
+                            results = await resp.json()
+                    else:
+                        results = await asyncio.to_thread(self._fetch_geo_batch_sync, batch)
                     if isinstance(results, list):
                         with self.lock:
                             for r in results:
@@ -778,48 +1016,59 @@ class EnrichmentWorker:
                                     }
                                 else:
                                     info = {"country": "Unknown", "code": "UNK", "isp": ""}
-                                self.geo_cache[q] = info
+                                self._lru_set(self.geo_cache, q, info)
                                 self._pending_geo_db.append((q, info))
-                except (urllib.error.URLError, TimeoutError, json.JSONDecodeError, OSError):
+                except (Exception,):
                     with self.lock:
                         for ip in batch:
                             self._geo_queued.discard(ip)
-                    time.sleep(8)
-            if time.monotonic() - last_flush >= 10.0:
-                self._flush_caches()
-                last_flush = time.monotonic()
-            time.sleep(4.5 if batch else 1.5)
+                    await asyncio.sleep(6.0)
+                    continue
+                await asyncio.sleep(4.2)
+            else:
+                await asyncio.sleep(1.0)
 
-    def _dns_loop(self):
-        old_timeout = socket.getdefaulttimeout()
-        last_flush = time.monotonic()
-        while self.running:
-            ip = None
-            with self.lock:
-                if self._dns_queue:
-                    ip = self._dns_queue.popleft()
-            if ip and self.get_settings().get("dns_enabled", True):
-                hostname = ip
+    async def _resolve_one_dns(self, ip, resolver, sem):
+        async with sem:
+            hostname = ip
+            if resolver is not None:
                 try:
-                    socket.setdefaulttimeout(1.5)
-                    res = socket.gethostbyaddr(ip)
-                    if res and res[0]:
-                        hostname = res[0]
-                except (socket.herror, socket.gaierror, TimeoutError, OSError):
+                    res = await resolver.gethostbyaddr(ip)
+                    if res and getattr(res, "name", None):
+                        hostname = res.name
+                except Exception:
                     hostname = ip
-                finally:
+            else:
+                def _sync_rdns():
                     try:
-                        socket.setdefaulttimeout(old_timeout)
-                    except OSError:
-                        pass
-                with self.lock:
-                    self._dns_queued.discard(ip)
-                    self.dns_cache[ip] = hostname
-                    self._pending_dns_db.append((ip, hostname))
-            if time.monotonic() - last_flush >= 10.0:
-                self._flush_caches()
-                last_flush = time.monotonic()
-            time.sleep(0.05 if ip else 0.5)
+                        r = socket.gethostbyaddr(ip)
+                        return r[0] if r and r[0] else ip
+                    except (socket.herror, socket.gaierror, TimeoutError, OSError):
+                        return ip
+                hostname = await asyncio.to_thread(_sync_rdns)
+            with self.lock:
+                self._dns_queued.discard(ip)
+                self._lru_set(self.dns_cache, ip, hostname)
+                self._pending_dns_db.append((ip, hostname))
+
+    async def _dns_task(self, resolver):
+        sem = asyncio.Semaphore(16)
+        in_flight = set()
+        while self.running:
+            batch = []
+            with self.lock:
+                while self._dns_pending and len(batch) < 16:
+                    batch.append(self._dns_pending.popleft())
+            if batch and self.get_settings().get("dns_enabled", True):
+                for ip in batch:
+                    t = asyncio.create_task(self._resolve_one_dns(ip, resolver, sem))
+                    in_flight.add(t)
+                    t.add_done_callback(in_flight.discard)
+                await asyncio.sleep(0.05)
+            else:
+                await asyncio.sleep(0.35)
+        if in_flight:
+            await asyncio.gather(*in_flight, return_exceptions=True)
 
 
 # ── Real-Time Multi-Dimensional Traffic Engine ───────────────────────────────
@@ -1090,6 +1339,8 @@ class TrafficEngine:
             self._pending_totals, self._pending_daily, self._pending_history = {}, {}, []
         if totals or daily or hist:
             self.db.flush(totals, daily, hist)
+        if force:
+            self.db.flush_sync()
 
     def get_exe_map(self):
         with self.lock:
@@ -1597,14 +1848,188 @@ class TrafficEngine:
         }
 
 
-# ── Dual-Stack IPv4+IPv6 WinDivert Capture Thread ────────────────────────────
+# ── Rust Native Ring Buffer Bridge (ctypes) ──────────────────────────────────
+class _RustPacketRecord(ctypes.Structure):
+    _fields_ = [
+        ("size", ctypes.c_uint32),
+        ("pid", ctypes.c_uint32),
+        ("sport", ctypes.c_uint16),
+        ("dport", ctypes.c_uint16),
+        ("proto", ctypes.c_uint8),
+        ("direction", ctypes.c_uint8),
+        ("is_ipv6", ctypes.c_uint8),
+        ("is_lan", ctypes.c_uint8),
+        ("remote_ip", ctypes.c_uint8 * 16),
+    ]
+
+
+def _find_rust_dll():
+    candidates = [
+        os.path.join(BASE_DIR, "native_capture", "target", "release", "netguard_capture.dll"),
+        os.path.join(BASE_DIR, "native_capture", "target", "debug", "netguard_capture.dll"),
+        os.path.join(BASE_DIR, "netguard_capture.dll"),
+    ]
+    for path in candidates:
+        if os.path.exists(path):
+            return path
+    return None
+
+
+def _find_windivert_dll():
+    spec = importlib.util.find_spec("pydivert")
+    if not spec or not spec.origin:
+        return None
+    pkg_dir = os.path.dirname(spec.origin)
+    is_64 = struct.calcsize("P") == 8
+    arch_dir = "x64" if is_64 else "x86"
+    arch_dll = "WinDivert64.dll" if is_64 else "WinDivert32.dll"
+    candidates = [
+        os.path.join(pkg_dir, "windivert_dll", arch_dir, "WinDivert.dll"),
+        os.path.join(pkg_dir, "windivert_dll", arch_dll),
+        os.path.join(pkg_dir, "windivert_dll", "WinDivert.dll"),
+        os.path.join(pkg_dir, arch_dll),
+        os.path.join(pkg_dir, "WinDivert.dll"),
+    ]
+    for p in candidates:
+        if os.path.exists(p):
+            return p
+    for root, _, files in os.walk(pkg_dir):
+        for fn in files:
+            low = fn.lower()
+            if low.endswith(".dll") and "windivert" in low:
+                if is_64 and "32" not in low:
+                    return os.path.join(root, fn)
+                if not is_64 and "64" not in low:
+                    return os.path.join(root, fn)
+    return None
+    pkg_dir = os.path.dirname(spec.origin)
+    arch_dir = "x64" if struct.calcsize("P") == 8 else "x86"
+    candidates = [
+        os.path.join(pkg_dir, "windivert_dll", arch_dir, "WinDivert.dll"),
+        os.path.join(pkg_dir, "windivert_dll", "WinDivert.dll"),
+        os.path.join(pkg_dir, "WinDivert.dll"),
+    ]
+    for p in candidates:
+        if os.path.exists(p):
+            return p
+    return None
+
+
+class _RustCaptureBridge:
+    def __init__(self, dll_path, capacity=RUST_RING_CAPACITY):
+        self.dll_path = dll_path
+        self.lib = ctypes.CDLL(dll_path)
+
+        self.lib.ng_ring_create.argtypes = [ctypes.c_size_t]
+        self.lib.ng_ring_create.restype = ctypes.c_void_p
+
+        self.lib.ng_ring_destroy.argtypes = [ctypes.c_void_p]
+        self.lib.ng_ring_destroy.restype = None
+
+        self.lib.ng_ring_parse_push.argtypes = [
+            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_size_t, ctypes.c_uint8, ctypes.c_uint32
+        ]
+        self.lib.ng_ring_parse_push.restype = ctypes.c_uint8
+
+        self.lib.ng_ring_pop_batch.argtypes = [
+            ctypes.c_void_p, ctypes.POINTER(_RustPacketRecord), ctypes.c_size_t
+        ]
+        self.lib.ng_ring_pop_batch.restype = ctypes.c_size_t
+
+        self.lib.ng_ring_dropped.argtypes = [ctypes.c_void_p]
+        self.lib.ng_ring_dropped.restype = ctypes.c_uint64
+
+        self.lib.ng_ring_is_capturing.argtypes = [ctypes.c_void_p]
+        self.lib.ng_ring_is_capturing.restype = ctypes.c_uint8
+
+        self.lib.ng_ring_flow_active.argtypes = [ctypes.c_void_p]
+        self.lib.ng_ring_flow_active.restype = ctypes.c_uint8
+
+        self.lib.ng_ring_last_error.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_size_t]
+        self.lib.ng_ring_last_error.restype = ctypes.c_size_t
+
+        self.lib.ng_ring_start_windivert.argtypes = [
+            ctypes.c_void_p, ctypes.c_char_p, ctypes.c_char_p, ctypes.c_uint8
+        ]
+        self.lib.ng_ring_start_windivert.restype = ctypes.c_uint8
+
+        self.lib.ng_ring_stop_windivert.argtypes = [ctypes.c_void_p]
+        self.lib.ng_ring_stop_windivert.restype = None
+
+        self.handle = self.lib.ng_ring_create(capacity)
+        if not self.handle:
+            raise RuntimeError("ng_ring_create returned NULL")
+        self._batch = (_RustPacketRecord * RUST_BATCH_SIZE)()
+
+    def start_native_windivert(self, wd_dll_path, flt, enable_flow=True):
+        ok = self.lib.ng_ring_start_windivert(
+            self.handle,
+            wd_dll_path.encode("utf-8"),
+            flt.encode("utf-8"),
+            1 if enable_flow else 0,
+        )
+        return bool(ok)
+
+    def stop_native_windivert(self):
+        if self.handle:
+            self.lib.ng_ring_stop_windivert(self.handle)
+
+    def parse_push(self, raw_bytes, is_outbound, pid=0):
+        return bool(
+            self.lib.ng_ring_parse_push(
+                self.handle,
+                raw_bytes,
+                len(raw_bytes),
+                1 if is_outbound else 0,
+                int(pid or 0),
+            )
+        )
+
+    def pop_batch(self):
+        n = int(self.lib.ng_ring_pop_batch(self.handle, self._batch, RUST_BATCH_SIZE))
+        return n, self._batch
+
+    def dropped(self):
+        return int(self.lib.ng_ring_dropped(self.handle)) if self.handle else 0
+
+    def is_capturing(self):
+        return bool(self.lib.ng_ring_is_capturing(self.handle)) if self.handle else False
+
+    def flow_active(self):
+        return bool(self.lib.ng_ring_flow_active(self.handle)) if self.handle else False
+
+    def last_error(self):
+        if not self.handle:
+            return ""
+        buf = ctypes.create_string_buffer(512)
+        n = self.lib.ng_ring_last_error(self.handle, buf, 512)
+        return buf.raw[:n].decode("utf-8", errors="replace") if n else ""
+
+    def close(self):
+        if self.handle:
+            h = self.handle
+            self.handle = None
+            self.lib.ng_ring_destroy(h)
+
+
+# ── Dual-Stack IPv4+IPv6 Capture Thread (Rust Ring Buffer + WinDivert fallback) ─
 class NetworkThread(threading.Thread):
+    _CAPTURE_FILTER = (
+        "(ip and ip.SrcAddr != 127.0.0.1 and ip.DstAddr != 127.0.0.1 "
+        "and ip.SrcAddr != 0.0.0.0 and ip.DstAddr != 0.0.0.0) or "
+        "(ipv6 and ipv6.SrcAddr != ::1 and ipv6.DstAddr != ::1 "
+        "and ipv6.SrcAddr != :: and ipv6.DstAddr != ::)"
+    )
+
     def __init__(self, engine):
         super().__init__(daemon=True)
         self.engine = engine
         self.running = True
         self.flow_active = False
         self.capture_error = None
+        self.capture_engine = "python"
+        self.ring_dropped = 0
+
         self._net_handle = None
         self._flow_handle = None
         self._handle_lock = threading.Lock()
@@ -1614,6 +2039,17 @@ class NetworkThread(threading.Thread):
         self._conn_tuple_map = {}
         self._conn_port_map = {}
         self._conn_lock = threading.Lock()
+        self._ip_str_cache = {}
+
+        self._rust = None
+        dll_path = _find_rust_dll()
+        if dll_path:
+            try:
+                self._rust = _RustCaptureBridge(dll_path)
+                print(f"[NetGuard] Loaded Rust capture ring buffer: {dll_path}")
+            except Exception as exc:
+                print(f"[NetGuard] Rust DLL load failed, falling back to Python: {exc}")
+                self._rust = None
 
         self._has_flow_layer = (
             hasattr(pydivert, "Layer")
@@ -1623,11 +2059,55 @@ class NetworkThread(threading.Thread):
         )
         threading.Thread(target=self._refresh_conns, daemon=True).start()
         threading.Thread(target=self._housekeeping, daemon=True).start()
-        if self._has_flow_layer:
-            threading.Thread(target=self._flow_loop, daemon=True).start()
+
+    def _ip_bytes_to_str(self, raw_arr, is_ipv6):
+        key = bytes(raw_arr) if is_ipv6 else bytes(raw_arr[:4])
+        cached = self._ip_str_cache.get(key)
+        if cached is not None:
+            return cached
+        try:
+            fam = socket.AF_INET6 if is_ipv6 else socket.AF_INET
+            s = socket.inet_ntop(fam, key)
+        except OSError:
+            s = str(ipaddress.ip_address(key))
+        if len(self._ip_str_cache) >= 8192:
+            self._ip_str_cache.clear()
+        self._ip_str_cache[key] = s
+        return s
+
+    def _drain_rust_batch(self):
+        n, batch = self._rust.pop_batch()
+        if n <= 0:
+            return 0
+        self.ring_dropped = self._rust.dropped()
+        for i in range(n):
+            rec = batch[i]
+            remote_ip = self._ip_bytes_to_str(rec.remote_ip, bool(rec.is_ipv6))
+            pid = int(rec.pid)
+            if pid == 0:
+                lport = int(rec.sport if rec.direction == 1 else rec.dport)
+                if lport:
+                    with self._conn_lock:
+                        pid = self._conn_port_map.get(("*", lport), 0) or 0
+                        if not pid:
+                            for (lip, lp), p in self._conn_port_map.items():
+                                if lp == lport:
+                                    pid = p
+                                    break
+            self.engine.record_packet(
+                pid or None,
+                int(rec.size),
+                "sent" if rec.direction == 1 else "recv",
+                bool(rec.is_lan),
+                remote_ip,
+                classify_traffic(int(rec.proto), int(rec.sport), int(rec.dport)),
+            )
+        return n
 
     def stop(self):
         self.running = False
+        if self._rust is not None:
+            self._rust.stop_native_windivert()
         with self._handle_lock:
             for h in (self._net_handle, self._flow_handle):
                 if h is not None:
@@ -1637,6 +2117,9 @@ class NetworkThread(threading.Thread):
                         pass
             self._net_handle = None
             self._flow_handle = None
+        if self._rust is not None:
+            self._rust.close()
+            self._rust = None
 
     def _flow_loop(self):
         try:
@@ -1703,7 +2186,7 @@ class NetworkThread(threading.Thread):
                 pass
             with self._conn_lock:
                 self._conn_tuple_map, self._conn_port_map = t_map, p_map
-            time.sleep(0.25)
+            time.sleep(0.25 if self.capture_engine != "rust_windivert" else 0.75)
 
     def _housekeeping(self):
         while self.running:
@@ -1767,14 +2250,31 @@ class NetworkThread(threading.Thread):
         return None
 
     def run(self):
-        flt = (
-            "(ip and ip.SrcAddr != 127.0.0.1 and ip.DstAddr != 127.0.0.1 "
-            "and ip.SrcAddr != 0.0.0.0 and ip.DstAddr != 0.0.0.0) or "
-            "(ipv6 and ipv6.SrcAddr != ::1 and ipv6.DstAddr != ::1 "
-            "and ipv6.SrcAddr != :: and ipv6.DstAddr != ::)"
-        )
+        # Tier 1: Full native Rust WinDivert NETWORK + FLOW threads + SPSC ring buffer
+        if self._rust is not None:
+            wd_dll = _find_windivert_dll()
+            if wd_dll and self._rust.start_native_windivert(wd_dll, self._CAPTURE_FILTER, self._has_flow_layer):
+                self.capture_engine = "rust_windivert"
+                self.flow_active = self._rust.flow_active()
+                print(f"[NetGuard] Native Rust WinDivert capture active (flow={self.flow_active})")
+                while self.running:
+                    self.flow_active = self._rust.flow_active()
+                    drained = self._drain_rust_batch()
+                    if drained == 0:
+                        time.sleep(0.008)
+                return
+            elif wd_dll:
+                err = self._rust.last_error()
+                print(f"[NetGuard] Rust native WinDivert fallback: {err}")
+
+        # Tier 2 / 3: pydivert capture (with Rust parser + ring buffer if DLL is loaded)
+        if self._has_flow_layer:
+            threading.Thread(target=self._flow_loop, daemon=True).start()
+
+        use_rust_parser = self._rust is not None
+        self.capture_engine = "rust_parser" if use_rust_parser else "python"
         try:
-            with pydivert.WinDivert(flt, layer=pydivert.Layer.NETWORK, flags=pydivert.Flag.SNIFF) as w:
+            with pydivert.WinDivert(self._CAPTURE_FILTER, layer=pydivert.Layer.NETWORK, flags=pydivert.Flag.SNIFF) as w:
                 with self._handle_lock:
                     if not self.running:
                         return
@@ -1785,16 +2285,20 @@ class NetworkThread(threading.Thread):
                     if getattr(packet, "is_loopback", False):
                         continue
                     src_ip, dst_ip, sport, dport, proto = self._extract(packet)
+                    pid = self._get_pid(packet, src_ip, dst_ip, sport, dport, proto) or 0
+                    if use_rust_parser:
+                        if self._rust.parse_push(bytes(packet.raw), packet.is_outbound, pid):
+                            self._drain_rust_batch()
+                        continue
                     if _is_loopback_ip(src_ip) or _is_loopback_ip(dst_ip):
                         continue
                     size = len(packet.raw)
                     if size <= 0 or size > 65535:
                         continue
-                    pid = self._get_pid(packet, src_ip, dst_ip, sport, dport, proto)
                     direction = "sent" if packet.is_outbound else "recv"
                     remote_ip = dst_ip if packet.is_outbound else src_ip
                     self.engine.record_packet(
-                        pid, size, direction, is_private_ip(remote_ip),
+                        pid or None, size, direction, is_private_ip(remote_ip),
                         remote_ip, classify_traffic(proto, sport, dport),
                     )
         except Exception as e:
@@ -2183,6 +2687,8 @@ def create_flask_app(ctrl, on_restart, on_shutdown):
         data["status"] = {
             "flow_active": ctrl.monitor.flow_active,
             "error": ctrl.monitor.capture_error,
+            "capture_engine": ctrl.monitor.capture_engine,
+            "ring_dropped": ctrl.monitor.ring_dropped,
             "uptime_sec": int(time.time()) - ctrl.engine.start_ts,
         }
         data["settings"] = ctrl.settings

@@ -535,6 +535,24 @@ function traceSmoothCurve(ctx, pts, closeToY = null, minY = 0, maxY = Infinity) 
   }
 }
 
+// ── Offscreen Wave Cache & requestAnimationFrame Render Batcher ──────────────
+const _waveCaches = new WeakMap();
+let _rafPending = false;
+let _rafWaveDirty = false;
+let _waveEpoch = 0;
+let _lastAxisSig = "";
+let _lastScrubSig = "";
+
+function makeOffscreen(bw, bh) {
+  if (typeof OffscreenCanvas !== "undefined") {
+    return new OffscreenCanvas(bw, bh);
+  }
+  const c = document.createElement("canvas");
+  c.width = bw;
+  c.height = bh;
+  return c;
+}
+
 function setupHiDPI(canvas) {
   const host = canvas.parentElement || canvas;
   const rect = host.getBoundingClientRect();
@@ -549,89 +567,113 @@ function setupHiDPI(canvas) {
   const ctx = canvas.getContext("2d");
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, w, h);
-  return { ctx, w, h };
+  return { ctx, w, h, dpr, bw, bh };
 }
 
-// ── Velvety Borderless GlassWire Waves ───────────────────────────────────────
+function computeWaveKey(timeline, w, h, dpr, smoothMode, fixedMax, mini) {
+  const n = timeline.length;
+  const p0 = timeline[0];
+  const p1 = timeline[n - 1];
+  const pm = timeline[n >> 1];
+  const theme = document.documentElement.getAttribute("data-theme") || "dark";
+  return `${_waveEpoch}|${theme}|${mini ? 1 : 0}|${smoothMode}|${fixedMax}|${w}x${h}@${dpr}|${n}|${p0.ts}:${p0.dl}:${p0.ul}|${pm.ts}:${pm.dl}:${pm.ul}|${p1.ts}:${p1.dl}:${p1.ul}`;
+}
+
+// ── Velvety Borderless GlassWire Waves (Offscreen Cached) ────────────────────
 function drawSplineChart(canvas, timeline, opts = {}) {
   const surface = setupHiDPI(canvas);
   if (!surface || !timeline || timeline.length < 2) return null;
-  const { ctx, w, h } = surface;
+  const { ctx, w, h, dpr, bw, bh } = surface;
 
   const smoothMode = opts.mini ? "smooth" : (STATE.smoothMode || "smooth");
-  const dlVals = smoothSeries(timeline.map(p => p.dl), smoothMode);
-  const ulVals = smoothSeries(timeline.map(p => p.ul), smoothMode);
-
-  let maxVal = opts.fixedMax || 0;
-  if (!maxVal) {
-    for (let i = 0; i < timeline.length; i++) {
-      maxVal = Math.max(maxVal, dlVals[i], ulVals[i]);
-    }
-    maxVal = Math.max(maxVal * 1.24, 10240);
-  }
-
+  const fixedMax = opts.fixedMax || 0;
   const topPad = opts.mini ? 4 : 36;
   const plotH = Math.max(10, h - topPad);
 
-  const dlPts = dlVals.map((v, i) => ({
-    x: (i / (timeline.length - 1)) * w,
-    y: h - clamp(v / maxVal, 0, 1) * plotH,
-  }));
-  const ulPts = ulVals.map((v, i) => ({
-    x: (i / (timeline.length - 1)) * w,
-    y: h - clamp(v / maxVal, 0, 1) * plotH,
-  }));
+  const key = computeWaveKey(timeline, w, h, dpr, smoothMode, fixedMax, opts.mini);
+  let cache = _waveCaches.get(canvas);
 
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(0, topPad - 2, w, h - topPad + 2);
-  ctx.clip();
+  if (!cache || cache.key !== key || opts.forceRebuild) {
+    const dlVals = smoothSeries(timeline.map(p => p.dl), smoothMode);
+    const ulVals = smoothSeries(timeline.map(p => p.ul), smoothMode);
 
-  // Pure soft gradient fills — no harsh thick border lines!
-  const gDl = ctx.createLinearGradient(0, topPad, 0, h);
-  gDl.addColorStop(0, cssVar("--dl-fill-top"));
-  gDl.addColorStop(1, cssVar("--dl-fill-bot"));
-  traceSmoothCurve(ctx, dlPts, h, topPad, h);
-  ctx.fillStyle = gDl;
-  ctx.fill();
+    let maxVal = fixedMax;
+    if (!maxVal) {
+      for (let i = 0; i < timeline.length; i++) {
+        maxVal = Math.max(maxVal, dlVals[i], ulVals[i]);
+      }
+      maxVal = Math.max(maxVal * 1.24, 10240);
+    }
 
-  const gUl = ctx.createLinearGradient(0, topPad, 0, h);
-  gUl.addColorStop(0, cssVar("--ul-fill-top"));
-  gUl.addColorStop(1, cssVar("--ul-fill-bot"));
-  traceSmoothCurve(ctx, ulPts, h, topPad, h);
-  ctx.fillStyle = gUl;
-  ctx.fill();
+    const dlPts = dlVals.map((v, i) => ({
+      x: (i / (timeline.length - 1)) * w,
+      y: h - clamp(v / maxVal, 0, 1) * plotH,
+    }));
+    const ulPts = ulVals.map((v, i) => ({
+      x: (i / (timeline.length - 1)) * w,
+      y: h - clamp(v / maxVal, 0, 1) * plotH,
+    }));
 
-  // Whisper-soft top highlight sheen for crisp separation where waves overlap
-  if (!opts.mini) {
-    ctx.lineJoin = "round";
-    ctx.lineCap = "round";
-    ctx.globalAlpha = 0.28;
-    ctx.lineWidth = 1;
-    ctx.strokeStyle = cssVar("--dl");
-    traceSmoothCurve(ctx, dlPts, null, topPad, h);
-    ctx.stroke();
+    const off = cache && cache.off.width === bw && cache.off.height === bh
+      ? cache.off
+      : makeOffscreen(bw, bh);
+    const octx = off.getContext("2d");
+    octx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    octx.clearRect(0, 0, w, h);
 
-    ctx.strokeStyle = cssVar("--ul");
-    traceSmoothCurve(ctx, ulPts, null, topPad, h);
-    ctx.stroke();
-    ctx.globalAlpha = 1;
+    octx.save();
+    octx.beginPath();
+    octx.rect(0, topPad - 2, w, h - topPad + 2);
+    octx.clip();
+
+    const gDl = octx.createLinearGradient(0, topPad, 0, h);
+    gDl.addColorStop(0, cssVar("--dl-fill-top"));
+    gDl.addColorStop(1, cssVar("--dl-fill-bot"));
+    traceSmoothCurve(octx, dlPts, h, topPad, h);
+    octx.fillStyle = gDl;
+    octx.fill();
+
+    const gUl = octx.createLinearGradient(0, topPad, 0, h);
+    gUl.addColorStop(0, cssVar("--ul-fill-top"));
+    gUl.addColorStop(1, cssVar("--ul-fill-bot"));
+    traceSmoothCurve(octx, ulPts, h, topPad, h);
+    octx.fillStyle = gUl;
+    octx.fill();
+
+    if (!opts.mini) {
+      octx.lineJoin = "round";
+      octx.lineCap = "round";
+      octx.globalAlpha = 0.28;
+      octx.lineWidth = 1;
+      octx.strokeStyle = cssVar("--dl");
+      traceSmoothCurve(octx, dlPts, null, topPad, h);
+      octx.stroke();
+
+      octx.strokeStyle = cssVar("--ul");
+      traceSmoothCurve(octx, ulPts, null, topPad, h);
+      octx.stroke();
+      octx.globalAlpha = 1;
+    }
+    octx.restore();
+
+    cache = { key, off, maxVal, dlPts, ulPts };
+    _waveCaches.set(canvas, cache);
   }
-  ctx.restore();
 
-  // Drag-selection spotlight region (GlassWire graph slice inspector)
+  // Blit cached wave layer in a single GPU-accelerated composite pass
+  ctx.drawImage(cache.off, 0, 0, w, h);
+
+  // Drag-selection spotlight region (overlay pass only — no spline recompute)
   if (!opts.mini && STATE.selStartPctLocal >= 0 && STATE.selEndPctLocal >= 0) {
     const p0 = clamp(Math.min(STATE.selStartPctLocal, STATE.selEndPctLocal), 0, 1);
     const p1 = clamp(Math.max(STATE.selStartPctLocal, STATE.selEndPctLocal), 0, 1);
     const sx0 = p0 * w;
     const sx1 = p1 * w;
     if (sx1 - sx0 >= 4) {
-      // Gently dim unselected outside regions
       ctx.fillStyle = "rgba(8, 6, 26, 0.36)";
       ctx.fillRect(0, topPad, sx0, plotH);
       ctx.fillRect(sx1, topPad, w - sx1, plotH);
 
-      // Subtle glowing selection fill + crisp vertical boundaries
       ctx.fillStyle = "rgba(124, 182, 255, 0.11)";
       ctx.fillRect(sx0, topPad, sx1 - sx0, plotH);
 
@@ -644,10 +686,10 @@ function drawSplineChart(canvas, timeline, opts = {}) {
     }
   }
 
-  // Soft hover spotlight band + dual-ring active dots
-  if (!opts.mini && !STATE.selDragging && opts.hoverIdx >= 0 && opts.hoverIdx < timeline.length) {
-    const dp = dlPts[opts.hoverIdx];
-    const up = ulPts[opts.hoverIdx];
+  // Soft hover spotlight band + dual-ring active dots (overlay pass only)
+  if (!opts.mini && !STATE.selDragging && opts.hoverIdx >= 0 && opts.hoverIdx < cache.dlPts.length) {
+    const dp = cache.dlPts[opts.hoverIdx];
+    const up = cache.ulPts[opts.hoverIdx];
     const hx = dp.x;
 
     const bandW = Math.max(20, Math.min(38, (w / timeline.length) * 1.8));
@@ -687,10 +729,13 @@ function drawSplineChart(canvas, timeline, opts = {}) {
     });
   }
 
-  return { maxVal, dlPts, ulPts };
+  return { maxVal: cache.maxVal, dlPts: cache.dlPts, ulPts: cache.ulPts };
 }
 
-function renderGraphs() {
+function flushRenderGraphs() {
+  const rebuildWave = _rafWaveDirty;
+  _rafPending = false;
+  _rafWaveDirty = false;
   const data = STATE.lastData;
   if (!data) return;
   const tl = data.timeline || [];
@@ -702,30 +747,54 @@ function renderGraphs() {
     const meta = drawSplineChart(document.getElementById("mainGraph"), sliced, {
       fixedMax: STATE.yScaleMax || 0,
       hoverIdx: STATE.hoverIdx,
+      forceRebuild: rebuildWave,
     });
-    if (meta && STATE.yScaleMax === 0) {
-      const ySel = document.getElementById("yScaleSelect");
-      ySel.options[0].textContent = `${fmtBytes(meta.maxVal, true)}`;
-      syncCustomSelect(ySel);
-    }
-    const axis = document.getElementById("graphAxis");
-    if (sliced.length >= 2) {
-      const ticks = window.innerWidth < 560 ? 4 : 6;
-      const html = [];
-      for (let i = 0; i < ticks; i++) {
-        const idx = Math.round((i / (ticks - 1)) * (sliced.length - 1));
-        html.push(`<span>${fmtClock(sliced[idx].ts)}</span>`);
+    if (rebuildWave) {
+      if (meta && STATE.yScaleMax === 0) {
+        const ySel = document.getElementById("yScaleSelect");
+        const nextLbl = `${fmtBytes(meta.maxVal, true)}`;
+        if (ySel.options[0].textContent !== nextLbl) {
+          ySel.options[0].textContent = nextLbl;
+          syncCustomSelect(ySel);
+        }
       }
-      axis.innerHTML = html.join("");
+      if (sliced.length >= 2) {
+        const ticks = window.innerWidth < 560 ? 4 : 6;
+        const axisSig = `${ticks}|${sliced[0].ts}|${sliced[sliced.length - 1].ts}|${is12Hour()}|${STATE.windowSec}`;
+        if (axisSig !== _lastAxisSig) {
+          _lastAxisSig = axisSig;
+          const html = [];
+          for (let i = 0; i < ticks; i++) {
+            const idx = Math.round((i / (ticks - 1)) * (sliced.length - 1));
+            html.push(`<span>${fmtClock(sliced[idx].ts)}</span>`);
+          }
+          document.getElementById("graphAxis").innerHTML = html.join("");
+        }
+      }
     }
   }
 
-  drawSplineChart(document.getElementById("miniGraph"), tl, { mini: true });
-  const st = document.getElementById("scrubTimes");
-  if (tl.length >= 2) {
-    const marks = [0, 0.33, 0.66, 1].map(f => fmtClock(tl[Math.round(f * (tl.length - 1))].ts));
-    st.innerHTML = marks.map(m => `<span>${m}</span>`).join("");
+  if (rebuildWave) {
+    drawSplineChart(document.getElementById("miniGraph"), tl, { mini: true, forceRebuild: false });
+    if (tl.length >= 2) {
+      const scrubSig = `${tl[0].ts}|${tl[tl.length - 1].ts}|${is12Hour()}|${STATE.windowSec}`;
+      if (scrubSig !== _lastScrubSig) {
+        _lastScrubSig = scrubSig;
+        const marks = [0, 0.33, 0.66, 1].map(f => fmtClock(tl[Math.round(f * (tl.length - 1))].ts));
+        document.getElementById("scrubTimes").innerHTML = marks.map(m => `<span>${m}</span>`).join("");
+      }
+    }
   }
+}
+
+function renderGraphs(waveDirty = true) {
+  if (waveDirty) {
+    _rafWaveDirty = true;
+    _waveEpoch++;
+  }
+  if (_rafPending) return;
+  _rafPending = true;
+  requestAnimationFrame(flushRenderGraphs);
 }
 
 function renderSummary(s) {
@@ -927,15 +996,18 @@ function toggleFilter(key, val) {
 function updateStatus(st, unread) {
   const dot = document.getElementById("statusDot");
   const txt = document.getElementById("statusText");
+  const eng = st.capture_engine === "rust_windivert"
+    ? "RUST RING"
+    : (st.capture_engine === "rust_parser" ? "RUST PARSE" : "IPv4+IPv6");
   if (st.error) {
     dot.className = "brand-dot err";
     txt.textContent = "RUN AS ADMINISTRATOR";
   } else if (st.flow_active) {
     dot.className = "brand-dot";
-    txt.textContent = "IPv4+IPv6 • FLOW+CONN";
+    txt.textContent = `${eng} • FLOW+CONN`;
   } else {
     dot.className = "brand-dot warn";
-    txt.textContent = "IPv4+IPv6 • CONN MODE";
+    txt.textContent = `${eng} • CONN MODE`;
   }
   const badge = document.getElementById("alertBadge");
   if (unread > 0) {
@@ -1433,7 +1505,7 @@ function initGraphHover() {
     if (!STATE.selDragging) return;
     const rect = canvas.getBoundingClientRect();
     STATE.selEndPctLocal = clamp((e.clientX - rect.left) / rect.width, 0, 1);
-    renderGraphs();
+    renderGraphs(false);
   });
 
   window.addEventListener("mouseup", e => {
@@ -1455,7 +1527,7 @@ function initGraphHover() {
     const i1 = clamp(Math.ceil(p1 * (sliced.length - 1)), i0, sliced.length - 1);
     STATE.selStartTs = sliced[i0].ts;
     STATE.selEndTs = Math.max(sliced[i0].ts + 1, sliced[i1].ts);
-    renderGraphs();
+    renderGraphs(false);
     fetchSelectionBreakdown();
   });
 
@@ -1488,13 +1560,13 @@ function initGraphHover() {
     const top = clamp(y - ttH / 2, 10, Math.max(10, rect.height - ttH - 10));
     tt.style.left = `${left}px`;
     tt.style.top = `${top}px`;
-    renderGraphs();
+    renderGraphs(false);
   });
 
   canvas.addEventListener("mouseleave", () => {
     STATE.hoverIdx = -1;
     tt.style.display = "none";
-    renderGraphs();
+    renderGraphs(false);
   });
 }
 

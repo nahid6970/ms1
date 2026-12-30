@@ -1,0 +1,22 @@
+[project]
+name = "netguard-monitor"
+version = "1.0.0"
+description = "GlassWire-inspired Windows Network Speed Monitor (WinDivert + Rust ring buffer + Flask)"
+requires-python = ">=3.10"
+dependencies = [
+    "psutil>=5.9",
+    "pydivert>=2.1",
+    "flask>=3.0",
+    "aiohttp>=3.9",
+    "aiodns>=3.2; sys_platform == 'win32' or sys_platform == 'linux'",
+]
+
+[project.scripts]
+netguard = "glasswire_monitor:main"
+
+[tool.uv]
+package = false
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
