@@ -101,58 +101,84 @@
       </div>
     </div>
 
-    <div class="filter-drawer" id="filterDrawer">
-      <label for="scopeSelect">Scope</label>
-      <select id="scopeSelect">
-        <option value="all">WAN & LAN</option>
-        <option value="wan">WAN Only</option>
-        <option value="lan">LAN Only</option>
-      </select>
-      <label for="minBytesSelect">Min Usage</label>
-      <select id="minBytesSelect">
-        <option value="0">All (0 B)</option>
-        <option value="1024">1 KB+</option>
-        <option value="102400">100 KB+</option>
-        <option value="1048576">1 MB+</option>
-        <option value="10485760">10 MB+</option>
-        <option value="104857600">100 MB+</option>
-      </select>
-      <label for="hostFilterInput">Host Search</label>
-      <input class="filter-input" id="hostFilterInput" placeholder="domain or IP..." />
-      <button class="btn" id="clearFiltersBtn">Clear Filters</button>
-    </div>
-
-    <!-- SUBVIEW: GRAPH (Sleek GlassWire borderless velvety waves) -->
+    <!-- SUBVIEW: GRAPH (GlassWire left sidebar + velvety spline waves) -->
     <div class="view-panel active" id="subview-graph">
-      <div class="graph-wrap">
-        <div class="graph-overlay-controls">
-          <select class="ghost-select" id="yScaleSelect" title="Y-Axis Scale">
-            <option value="0" selected>Auto</option>
-            <option value="102400">100 KB/s</option>
-            <option value="409600">400 KB/s</option>
-            <option value="1048576">1 MB/s</option>
-            <option value="5242880">5 MB/s</option>
-            <option value="10485760">10 MB/s</option>
-            <option value="52428800">50 MB/s</option>
-            <option value="104857600">100 MB/s</option>
-          </select>
-          <span class="top-scale-rule"></span>
-          <select class="ghost-select" id="smoothSelect" title="Curve Smoothing">
-            <option value="smooth" selected>Smooth</option>
-            <option value="balanced">Balanced</option>
-            <option value="raw">Raw</option>
-          </select>
-          <div class="graph-legend">
-            <span><i class="lg-dot dl"></i>DL</span>
-            <span><i class="lg-dot ul"></i>UL</span>
+      <div class="graph-workspace">
+        <aside class="graph-sidebar" id="graphSidebar">
+          <div class="gs-controls">
+            <select id="gsKindSelect" title="Breakdown Dimension">
+              <option value="apps" selected>Apps</option>
+              <option value="hosts">Hosts</option>
+              <option value="protos">Traffic Type</option>
+              <option value="countries">Countries</option>
+            </select>
+            <select id="scopeSelect" title="Network Scope">
+              <option value="all">All</option>
+              <option value="wan">WAN</option>
+              <option value="lan">LAN</option>
+            </select>
+            <select id="gsSortSelect" title="Sort Order">
+              <option value="total">Total</option>
+              <option value="dl">↓ DL</option>
+              <option value="ul">↑ UL</option>
+            </select>
+            <button class="gs-close-btn" id="gsCloseBtn" title="Close sidebar">×</button>
           </div>
+          <div class="gs-search-row">
+            <input class="filter-input gs-search" id="gsSearchInput" placeholder="Search apps / hosts..." />
+            <select id="minBytesSelect" title="Minimum Usage">
+              <option value="0">0 B+</option>
+              <option value="1024">1 KB+</option>
+              <option value="102400">100 KB+</option>
+              <option value="1048576">1 MB+</option>
+              <option value="10485760">10 MB+</option>
+              <option value="104857600">100 MB+</option>
+            </select>
+          </div>
+          <div class="gs-slice-bar" id="gsSliceBar">
+            <span class="gs-slice-label" id="gsSliceText"></span>
+            <div class="gs-slice-btns">
+              <button class="sel-btn" id="gsZoomBtn" title="Zoom scrubber to selected slice">Zoom</button>
+              <button class="sel-btn" id="gsClearSliceBtn" title="Clear selection (Esc)">Clear</button>
+            </div>
+          </div>
+          <div class="gs-table-head">
+            <span id="gsColName">App</span>
+            <span>↓ DL</span>
+            <span>↑ UL</span>
+          </div>
+          <div class="gs-list" id="gsList"></div>
+        </aside>
+
+        <div class="graph-wrap">
+          <div class="graph-overlay-controls">
+            <select class="ghost-select" id="yScaleSelect" title="Y-Axis Scale">
+              <option value="0" selected>Auto</option>
+              <option value="102400">100 KB/s</option>
+              <option value="409600">400 KB/s</option>
+              <option value="1048576">1 MB/s</option>
+              <option value="5242880">5 MB/s</option>
+              <option value="10485760">10 MB/s</option>
+              <option value="52428800">50 MB/s</option>
+              <option value="104857600">100 MB/s</option>
+            </select>
+            <span class="top-scale-rule"></span>
+            <select class="ghost-select" id="smoothSelect" title="Curve Smoothing">
+              <option value="smooth" selected>Smooth</option>
+              <option value="balanced">Balanced</option>
+              <option value="raw">Raw</option>
+            </select>
+            <div class="graph-legend">
+              <span><i class="lg-dot dl"></i>DL</span>
+              <span><i class="lg-dot ul"></i>UL</span>
+            </div>
+          </div>
+          <div class="graph-stage">
+            <canvas id="mainGraph"></canvas>
+            <div class="graph-tooltip" id="graphTooltip"></div>
+          </div>
+          <div class="graph-axis-line" id="graphAxis"></div>
         </div>
-        <div class="graph-stage">
-          <canvas id="mainGraph"></canvas>
-          <div class="graph-tooltip" id="graphTooltip"></div>
-          <div class="selection-card" id="selectionCard"></div>
-        </div>
-        <div class="graph-axis-line" id="graphAxis"></div>
       </div>
     </div>
 
@@ -445,6 +471,13 @@
               <select class="filter-input" id="setUnit">
                 <option value="MB/s">MB/s (Bytes)</option>
                 <option value="Mbps">Mbps (Bits)</option>
+              </select>
+            </div>
+            <div class="form-row">
+              <div><div class="form-label">Time Format</div><div class="form-desc">12-hour (AM/PM) or 24-hour clock across graphs &amp; logs</div></div>
+              <select class="filter-input" id="setTimeFormat">
+                <option value="24h">24-Hour (19:30)</option>
+                <option value="12h">12-Hour (7:30 PM)</option>
               </select>
             </div>
           </div>

@@ -348,6 +348,7 @@ def load_gw_settings():
         "alert_new_app": True,
         "alert_spike_mbs": 25.0,
         "default_window": 300,
+        "time_format": "24h",
         "fonts": {k: dict(v) for k, v in DEFAULT_FONTS.items()},
     }
     try:
@@ -2245,7 +2246,7 @@ def create_flask_app(ctrl, on_restart, on_shutdown):
     def api_settings():
         if request.method == "POST":
             body = request.get_json(silent=True) or {}
-            allowed = ("theme", "unit", "geo_enabled", "dns_enabled", "alert_new_app", "alert_spike_mbs", "default_window")
+            allowed = ("theme", "unit", "geo_enabled", "dns_enabled", "alert_new_app", "alert_spike_mbs", "default_window", "time_format")
             for k in allowed:
                 if k in body:
                     ctrl.settings[k] = body[k]

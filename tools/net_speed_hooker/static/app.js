@@ -41,6 +41,7 @@ const STATE = {
     dns_enabled: true,
     alert_new_app: true,
     alert_spike_mbs: 25,
+    time_format: "24h",
     fonts: structuredClone(DEFAULT_FONTS),
   },
   systemFonts: [],
@@ -54,6 +55,9 @@ const STATE = {
   selEndTs: 0,
   selSort: "total", // "total" | "dl" | "ul"
   selData: null,
+  sidebarKind: "apps", // "apps" | "hosts" | "protos" | "countries"
+  sidebarSort: "total",
+  sidebarSearch: "",
   calYear: new Date().getFullYear(),
   calMonth: new Date().getMonth(),
   calDate: new Date().toISOString().slice(0, 10),
@@ -92,6 +96,16 @@ function fmtBytes(b, isSpeed = false, unitOverride = null) {
   return `${num >= 100 ? num.toFixed(0) : num >= 10 ? num.toFixed(1) : num.toFixed(2)} ${names[Math.max(0, i)]}${suffix}`;
 }
 
+function is12Hour() {
+  return STATE.settings?.time_format === "12h";
+}
+
+function fmtShortTime(ts) {
+  return new Date(ts * 1000).toLocaleTimeString([], {
+    hour12: is12Hour(), hour: "2-digit", minute: "2-digit", second: "2-digit"
+  });
+}
+
 function fmtClock(ts) {
   const d = new Date(ts * 1000);
   const isLong = !!(STATE.customStartDate && STATE.customEndDate) || STATE.windowSec > 86400;
@@ -99,7 +113,7 @@ function fmtClock(ts) {
     return d.toLocaleDateString([], { month: "short", day: "numeric" });
   }
   return d.toLocaleTimeString([], {
-    hour12: false, hour: "2-digit", minute: "2-digit", second: "2-digit"
+    hour12: is12Hour(), hour: "2-digit", minute: "2-digit", second: "2-digit"
   });
 }
 
@@ -107,10 +121,13 @@ function fmtTooltipTime(ts) {
   const d = new Date(ts * 1000);
   const isLong = !!(STATE.customStartDate && STATE.customEndDate) || STATE.windowSec > 86400;
   if (isLong) {
-    return d.toLocaleString([], { month: "short", day: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit" });
+    return d.toLocaleString([], {
+      month: "short", day: "numeric", year: "numeric",
+      hour12: is12Hour(), hour: "2-digit", minute: "2-digit"
+    });
   }
   return d.toLocaleTimeString([], {
-    hour12: false, hour: "2-digit", minute: "2-digit", second: "2-digit"
+    hour12: is12Hour(), hour: "2-digit", minute: "2-digit", second: "2-digit"
   });
 }
 
@@ -294,10 +311,13 @@ function upgradeAllSelects() {
   upgradeSelect(document.getElementById("windowSelect"), { variant: "pill", minWidth: 185, fireOnSame: true });
   upgradeSelect(document.getElementById("yScaleSelect"), { variant: "ghost", minWidth: 140 });
   upgradeSelect(document.getElementById("smoothSelect"), { variant: "ghost", minWidth: 120 });
-  upgradeSelect(document.getElementById("scopeSelect"), { variant: "field", minWidth: 135 });
-  upgradeSelect(document.getElementById("minBytesSelect"), { variant: "field", minWidth: 135 });
+  upgradeSelect(document.getElementById("gsKindSelect"), { variant: "field", minWidth: 125 });
+  upgradeSelect(document.getElementById("scopeSelect"), { variant: "field", minWidth: 96 });
+  upgradeSelect(document.getElementById("gsSortSelect"), { variant: "field", minWidth: 96 });
+  upgradeSelect(document.getElementById("minBytesSelect"), { variant: "field", minWidth: 105 });
   upgradeSelect(document.getElementById("setTheme"), { variant: "field", minWidth: 215 });
   upgradeSelect(document.getElementById("setUnit"), { variant: "field", minWidth: 165 });
+  upgradeSelect(document.getElementById("setTimeFormat"), { variant: "field", minWidth: 180 });
 }
 
 function countryFlag(code) {
@@ -888,17 +908,19 @@ function clearOneFilter(k) {
   if (k === "scope") {
     STATE.scope = "all";
     document.getElementById("scopeSelect").value = "all";
+    syncCustomSelect(document.getElementById("scopeSelect"));
   } else {
     STATE[k] = "";
-    if (k === "filterHost") document.getElementById("hostFilterInput").value = "";
   }
   renderFilterChips();
+  renderGraphSidebar();
   pollState();
 }
 
 function toggleFilter(key, val) {
   STATE[key] = STATE[key] === val ? "" : val;
   renderFilterChips();
+  renderGraphSidebar();
   pollState();
 }
 
@@ -965,6 +987,7 @@ async function pollState() {
     if (STATE.page === "monitor") {
       renderSummary(data.summary);
       renderGraphs();
+      if (STATE.subview === "graph") renderGraphSidebar();
       if (STATE.subview === "usage") renderUsage();
     } else if (STATE.page === "protect") {
       renderFirewallTable();
@@ -1013,7 +1036,7 @@ async function loadEvents() {
   const data = await res.json();
   document.getElementById("alertsTableBody").innerHTML = data.items.length ? data.items.map(e => `
     <tr style="${e.is_read ? "" : "font-weight:700;"}">
-      <td class="nowrap" style="color:var(--text-muted);">${new Date(e.ts * 1000).toLocaleString()}</td>
+      <td class="nowrap" style="color:var(--text-muted);">${new Date(e.ts * 1000).toLocaleString([], { hour12: is12Hour() })}</td>
       <td class="nowrap"><span class="tag ${esc(e.severity)}">${esc(e.type)}</span></td>
       <td class="nowrap">${esc(e.app)}</td>
       <td>${esc(e.detail)}</td>
@@ -1200,8 +1223,10 @@ async function loadSettingsUI() {
   if (!STATE.settings.fonts) STATE.settings.fonts = structuredClone(DEFAULT_FONTS);
   document.getElementById("setTheme").value = s.theme;
   document.getElementById("setUnit").value = s.unit;
+  document.getElementById("setTimeFormat").value = s.time_format || "24h";
   syncCustomSelect(document.getElementById("setTheme"));
   syncCustomSelect(document.getElementById("setUnit"));
+  syncCustomSelect(document.getElementById("setTimeFormat"));
   document.getElementById("setGeo").checked = !!s.geo_enabled;
   document.getElementById("setDns").checked = !!s.dns_enabled;
   document.getElementById("setNewApp").checked = !!s.alert_new_app;
@@ -1266,104 +1291,91 @@ function clearGraphSelection() {
   STATE.selStartTs = 0;
   STATE.selEndTs = 0;
   STATE.selData = null;
-  const card = document.getElementById("selectionCard");
-  if (card) card.classList.remove("open");
+  document.getElementById("gsSliceBar")?.classList.remove("active");
+  renderGraphSidebar();
   renderGraphs();
 }
 
-function positionSelectionCard() {
-  const card = document.getElementById("selectionCard");
-  const canvas = document.getElementById("mainGraph");
-  if (!card || !canvas || !card.classList.contains("open")) return;
-  const rect = canvas.getBoundingClientRect();
-  const p0 = clamp(Math.min(STATE.selStartPctLocal, STATE.selEndPctLocal), 0, 1);
-  const p1 = clamp(Math.max(STATE.selStartPctLocal, STATE.selEndPctLocal), 0, 1);
-  const cardW = card.offsetWidth || 320;
-  const xRight = p1 * rect.width;
-  const xLeft = p0 * rect.width;
-  let left = xRight + 14;
-  if (left + cardW > rect.width - 10) {
-    left = xLeft - cardW - 14;
+function openGraphSidebar() {
+  const sb = document.getElementById("graphSidebar");
+  if (!sb) return;
+  if (!sb.classList.contains("open")) {
+    sb.classList.add("open");
+    requestAnimationFrame(renderGraphs);
   }
-  if (left < 10) {
-    left = clamp(((xLeft + xRight) / 2) - cardW / 2, 10, Math.max(10, rect.width - cardW - 10));
-  }
-  card.style.left = `${left}px`;
-  card.style.top = `42px`;
+  renderGraphSidebar();
 }
 
-function renderSelectionCard() {
-  const card = document.getElementById("selectionCard");
-  const d = STATE.selData;
-  if (!card || !d) return;
+function renderGraphSidebar() {
+  const sb = document.getElementById("graphSidebar");
+  if (!sb || !sb.classList.contains("open")) return;
 
-  const sortKey = STATE.selSort || "total";
-  const apps = [...(d.apps || [])]
-    .sort((a, b) => (b[sortKey] || 0) - (a[sortKey] || 0))
-    .slice(0, 15);
-  const maxV = Math.max(...apps.map(a => a[sortKey] || 0), 1);
+  const kind = STATE.sidebarKind || "apps";
+  const sortKey = STATE.sidebarSort || "total";
+  const q = (STATE.sidebarSearch || "").trim().toLowerCase();
+  const isSlice = Boolean(STATE.selData);
+  const src = isSlice ? STATE.selData : STATE.lastData;
+  if (!src) return;
 
-  const rangeLabel = d.duration_sec > 86400
-    ? `${fmtClock(d.start_ts)} → ${fmtClock(d.end_ts)}`
-    : `${new Date(d.start_ts * 1000).toLocaleTimeString([], { hour12: false })} → ${new Date(d.end_ts * 1000).toLocaleTimeString([], { hour12: false })}`;
+  const sliceBar = document.getElementById("gsSliceBar");
+  if (isSlice) {
+    const d = STATE.selData;
+    document.getElementById("gsSliceText").textContent = `${fmtShortTime(d.start_ts)} → ${fmtShortTime(d.end_ts)} (${fmtDuration(d.duration_sec)})`;
+    sliceBar.classList.add("active");
+  } else {
+    sliceBar.classList.remove("active");
+  }
 
-  const rowsHtml = apps.length
-    ? apps.map(a => {
-        const dlW = a.total > 0 ? (a.dl / maxV) * 100 : 0;
-        const ulW = a.total > 0 ? (a.ul / maxV) * 100 : 0;
-        const valShow = sortKey === "dl" ? a.dl : (sortKey === "ul" ? a.ul : a.total);
+  const colNames = { apps: "App", hosts: "Host", protos: "Type", countries: "Country" };
+  document.getElementById("gsColName").textContent = colNames[kind] || "App";
+
+  const rawItems = src[kind] || [];
+  const filtered = rawItems
+    .filter(it => {
+      if ((it.total || 0) < (STATE.minBytes || 0)) return false;
+      if (!q) return true;
+      const label = (it.host || it.name || it.ip || "").toLowerCase();
+      return label.includes(q) || (it.ip && it.ip.toLowerCase().includes(q));
+    })
+    .sort((a, b) => (b[sortKey] || 0) - (a[sortKey] || 0));
+
+  const totDl = isSlice ? src.dl_total : (src.summary?.dl_total || 0);
+  const totUl = isSlice ? src.ul_total : (src.summary?.ul_total || 0);
+  const filterKeyMap = { apps: "filterApp", hosts: "filterHost", protos: "filterProto", countries: "filterCountry" };
+  const activeVal = STATE[filterKeyMap[kind]] || "";
+
+  const allLabel = `All ${kind === "protos" ? "traffic" : kind}`;
+  const allRow = `
+    <div class="gs-row all-row${activeVal ? "" : " selected"}" id="gsAllRow">
+      <div class="gs-app"><span class="gs-all-ico">⊞</span><span class="gs-name">${allLabel}</span></div>
+      <span class="gs-dl">${fmtBytes(totDl)}</span>
+      <span class="gs-ul">${fmtBytes(totUl)}</span>
+    </div>`;
+
+  const rowsHtml = filtered.length
+    ? filtered.slice(0, 80).map(it => {
+        const keyVal = kind === "hosts" ? it.ip : it.name;
+        const label = kind === "hosts" ? (it.host || it.ip) : it.name;
+        const isSel = activeVal === keyVal;
+        let iconHtml = "";
+        if (kind === "apps") iconHtml = renderAppIcon(it.name, true);
+        else if (kind === "hosts" || kind === "countries") iconHtml = `<span class="flag-badge">${countryFlag(it.code)}</span>`;
+        else iconHtml = `<span class="gs-all-ico" style="background:var(--dl-soft);color:var(--dl);">⇄</span>`;
         return `
-          <div class="sel-row" onclick="toggleFilter('filterApp', ${esc(JSON.stringify(a.name))})">
-            <div class="sel-row-top">
-              ${renderAppIcon(a.name, true)}
-              <span class="sel-row-name" title="${esc(a.name)}">${esc(a.name)}</span>
-              <span class="sel-row-val">${fmtBytes(valShow)}</span>
-            </div>
-            <div class="item-bars"><div class="bar-dl" style="width:${dlW.toFixed(1)}%"></div><div class="bar-ul" style="width:${ulW.toFixed(1)}%"></div></div>
-            <div class="sel-row-sub"><span>↓ ${fmtBytes(a.dl)}</span><span>↑ ${fmtBytes(a.ul)}</span></div>
+          <div class="gs-row${isSel ? " selected" : ""}" onclick="toggleFilter('${filterKeyMap[kind]}', ${esc(JSON.stringify(keyVal))})">
+            <div class="gs-app">${iconHtml}<span class="gs-name" title="${esc(label)}">${esc(label)}</span></div>
+            <span class="gs-dl">${fmtBytes(it.dl)}</span>
+            <span class="gs-ul">${fmtBytes(it.ul)}</span>
           </div>`;
       }).join("")
-    : `<div class="empty-state" style="padding:14px;">No app traffic in selected range</div>`;
+    : `<div class="empty-state" style="padding:16px;">No ${kind} in this range</div>`;
 
-  card.innerHTML = `
-    <div class="sel-head">
-      <div class="sel-range-title">${esc(rangeLabel)}<span class="sel-dur">${fmtDuration(d.duration_sec)}</span></div>
-      <div class="sel-actions">
-        <button class="sel-btn" id="selZoomBtn" title="Zoom scrubber to this range">Zoom</button>
-        <button class="sel-btn close" id="selCloseBtn" title="Clear selection (Esc)">×</button>
-      </div>
-    </div>
-    <div class="sel-summary">
-      <span class="dl">↓ ${fmtBytes(d.dl_total)}</span>
-      <span class="ul">↑ ${fmtBytes(d.ul_total)}</span>
-      <span class="tot">Total ${fmtBytes(d.total)}</span>
-    </div>
-    <div class="sel-tabs">
-      <button class="sel-tab ${sortKey === "total" ? "active" : ""}" data-selsort="total">All</button>
-      <button class="sel-tab ${sortKey === "dl" ? "active" : ""}" data-selsort="dl">↓ Download</button>
-      <button class="sel-tab ${sortKey === "ul" ? "active" : ""}" data-selsort="ul">↑ Upload</button>
-    </div>
-    <div class="sel-list">${rowsHtml}</div>
-    <div class="sel-hint">Click an app to filter • Esc to close</div>`;
-
-  card.classList.add("open");
-  positionSelectionCard();
-
-  card.querySelectorAll(".sel-tab").forEach(btn => {
-    btn.addEventListener("click", () => {
-      STATE.selSort = btn.dataset.selsort;
-      renderSelectionCard();
-    });
-  });
-  card.querySelector("#selCloseBtn").addEventListener("click", clearGraphSelection);
-  card.querySelector("#selZoomBtn").addEventListener("click", () => {
-    const p0 = Math.min(STATE.selStartPctLocal, STATE.selEndPctLocal);
-    const p1 = Math.max(STATE.selStartPctLocal, STATE.selEndPctLocal);
-    const span = STATE.endPct - STATE.startPct;
-    STATE.startPct = clamp(STATE.startPct + p0 * span, 0, 0.96);
-    STATE.endPct = clamp(STATE.startPct + (p1 - p0) * span, STATE.startPct + 0.04, 1);
-    clearGraphSelection();
-    updateScrubberUI();
+  const listEl = document.getElementById("gsList");
+  listEl.innerHTML = allRow + rowsHtml;
+  document.getElementById("gsAllRow").addEventListener("click", () => {
+    STATE[filterKeyMap[kind]] = "";
+    renderFilterChips();
+    renderGraphSidebar();
     pollState();
   });
 }
@@ -1377,14 +1389,14 @@ async function fetchSelectionBreakdown() {
   try {
     const res = await fetch(`/api/selection?${qs}`);
     STATE.selData = await res.json();
-    renderSelectionCard();
+    openGraphSidebar();
   } catch (err) {
     console.error("selection fetch error:", err);
   }
 }
 
 document.addEventListener("keydown", e => {
-  if (e.key === "Escape" && document.getElementById("selectionCard")?.classList.contains("open")) {
+  if (e.key === "Escape" && (STATE.selData || STATE.selStartPctLocal >= 0)) {
     clearGraphSelection();
   }
 });
@@ -1414,7 +1426,6 @@ function initGraphHover() {
     STATE.selStartPctLocal = frac;
     STATE.selEndPctLocal = frac;
     tt.style.display = "none";
-    document.getElementById("selectionCard").classList.remove("open");
     e.preventDefault();
   });
 
@@ -1529,25 +1540,48 @@ document.getElementById("calBarChart").addEventListener("click", e => {
 });
 
 document.getElementById("filterToggleBtn").addEventListener("click", () => {
-  document.getElementById("filterDrawer").classList.toggle("open");
+  const sb = document.getElementById("graphSidebar");
+  sb.classList.toggle("open");
+  requestAnimationFrame(renderGraphs);
+  if (sb.classList.contains("open")) renderGraphSidebar();
+});
+document.getElementById("gsCloseBtn").addEventListener("click", () => {
+  document.getElementById("graphSidebar").classList.remove("open");
+  requestAnimationFrame(renderGraphs);
+});
+document.getElementById("gsKindSelect").addEventListener("change", e => {
+  STATE.sidebarKind = e.target.value;
+  renderGraphSidebar();
+});
+document.getElementById("gsSortSelect").addEventListener("change", e => {
+  STATE.sidebarSort = e.target.value;
+  renderGraphSidebar();
+});
+document.getElementById("gsSearchInput").addEventListener("input", e => {
+  STATE.sidebarSearch = e.target.value;
+  renderGraphSidebar();
+});
+document.getElementById("gsClearSliceBtn").addEventListener("click", clearGraphSelection);
+document.getElementById("gsZoomBtn").addEventListener("click", () => {
+  if (STATE.selStartPctLocal < 0 || STATE.selEndPctLocal < 0) return;
+  const p0 = Math.min(STATE.selStartPctLocal, STATE.selEndPctLocal);
+  const p1 = Math.max(STATE.selStartPctLocal, STATE.selEndPctLocal);
+  const span = STATE.endPct - STATE.startPct;
+  STATE.startPct = clamp(STATE.startPct + p0 * span, 0, 0.96);
+  STATE.endPct = clamp(STATE.startPct + (p1 - p0) * span, STATE.startPct + 0.04, 1);
+  clearGraphSelection();
+  updateScrubberUI();
+  pollState();
 });
 document.getElementById("scopeSelect").addEventListener("change", e => {
-  STATE.scope = e.target.value; renderFilterChips(); pollState();
+  STATE.scope = e.target.value;
+  renderFilterChips();
+  if (STATE.selStartTs && STATE.selEndTs) fetchSelectionBreakdown();
+  pollState();
 });
 document.getElementById("minBytesSelect").addEventListener("change", e => {
-  STATE.minBytes = Number(e.target.value) || 0; pollState();
-});
-document.getElementById("hostFilterInput").addEventListener("input", e => {
-  STATE.filterHost = e.target.value.trim(); renderFilterChips();
-});
-document.getElementById("clearFiltersBtn").addEventListener("click", () => {
-  STATE.scope = "all"; STATE.minBytes = 0; STATE.filterApp = ""; STATE.filterHost = ""; STATE.filterProto = ""; STATE.filterCountry = "";
-  document.getElementById("scopeSelect").value = "all";
-  document.getElementById("minBytesSelect").value = "0";
-  syncCustomSelect(document.getElementById("scopeSelect"));
-  syncCustomSelect(document.getElementById("minBytesSelect"));
-  document.getElementById("hostFilterInput").value = "";
-  renderFilterChips();
+  STATE.minBytes = Number(e.target.value) || 0;
+  renderGraphSidebar();
   pollState();
 });
 
@@ -1683,6 +1717,7 @@ async function persistSettings(fromButton = null) {
   const payload = {
     theme: document.getElementById("setTheme").value,
     unit: document.getElementById("setUnit").value,
+    time_format: document.getElementById("setTimeFormat").value,
     geo_enabled: document.getElementById("setGeo").checked,
     dns_enabled: document.getElementById("setDns").checked,
     alert_new_app: document.getElementById("setNewApp").checked,
@@ -1711,7 +1746,7 @@ function scheduleAutoSaveSettings() {
   _autoSaveTimer = setTimeout(() => persistSettings(), 220);
 }
 
-["setTheme", "setUnit", "setGeo", "setDns", "setNewApp"].forEach(id => {
+["setTheme", "setUnit", "setTimeFormat", "setGeo", "setDns", "setNewApp"].forEach(id => {
   document.getElementById(id).addEventListener("change", () => persistSettings());
 });
 document.getElementById("setSpike").addEventListener("input", scheduleAutoSaveSettings);
@@ -1738,7 +1773,6 @@ document.getElementById("shutdownBtn").addEventListener("click", async () => {
 
 window.addEventListener("resize", () => {
   renderGraphs();
-  positionSelectionCard();
   if (STATE.page === "monitor" && STATE.subview === "usage" && STATE.lastData) renderUsageCharts(STATE.lastData);
   if (STATE.page === "monitor" && STATE.subview === "calendar") renderCalBarChart();
 });
