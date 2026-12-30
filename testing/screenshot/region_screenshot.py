@@ -67,8 +67,8 @@ def ensure_dependencies(deps=CORE_DEPENDENCIES):
 ensure_dependencies()
 _dbg_time("core deps checked")
 
-from PIL import Image, ImageDraw, ImageGrab
-from PyQt6.QtCore import QByteArray, QPoint, QRect, QSize, Qt, QThread, pyqtSignal
+from PIL import Image, ImageDraw, ImageGrab, ImageOps
+from PyQt6.QtCore import QByteArray, QPoint, QRect, QSize, Qt, QThread, QTimer, pyqtSignal
 from PyQt6.QtGui import QColor, QFont, QIcon, QImage, QPainter, QPainterPath, QPen, QPixmap, QPolygon
 from PyQt6.QtSvg import QSvgRenderer
 from PyQt6.QtWidgets import (QApplication, QDialog, QFileDialog, QFrame, QGraphicsDropShadowEffect,
@@ -1053,7 +1053,7 @@ class FolderChooser(QDialog):
             ("BROWSER",self.open_browser),
             ("CLAUDE",self.open_claude),
             ("GOOGLE_IMG",self.google_images),
-            ("OCR",lambda:self.choose("OCR")),
+            ("OCR",self.open_ocr),
         ):
             tile=CaptureActionTile(ACTION_SHORT_LABELS[key],ACTION_COLORS[key])
             tile.setToolTip(ACTION_LABELS[key])
@@ -1126,7 +1126,7 @@ class FolderChooser(QDialog):
         elif (mods&Qt.KeyboardModifier.ControlModifier) and k==Qt.Key.Key_S:
             self.move_to_folder()
         elif (mods&Qt.KeyboardModifier.ControlModifier) and k==Qt.Key.Key_O:
-            self.choose("OCR")
+            self.open_ocr()
 
     def open_settings(self):
         SettingsDialog(self).exec()
@@ -1205,6 +1205,20 @@ class FolderChooser(QDialog):
         self.grid.addWidget(b,row,col)
 
     def choose(self,value): self.choice=value; self.accept()
+    def open_ocr(self):
+        # Show OCRDialog BEFORE hiding FolderChooser so Windows never drops
+        # foreground ownership between dialogs (common when launched via AHK).
+        dlg=OCRDialog(self.image)
+        scr=self.screen() or QApplication.primaryScreen()
+        if scr:
+            geo=scr.availableGeometry()
+            dlg.move(geo.center().x()-dlg.width()//2,geo.center().y()-dlg.height()//2)
+        dlg.show(); dlg.raise_(); dlg.activateWindow()
+        force_window_visible(dlg)
+        self.hide()
+        dlg.exec()
+        self.choice="OCR_DONE"
+        self.accept()
     def move_to_folder(self):
         folder=QFileDialog.getExistingDirectory(self,"Save Screenshot To")
         if folder: self.choice=folder; self.accept()
@@ -1262,91 +1276,384 @@ class FolderChooser(QDialog):
     def google_images(self):
         f=Path(tempfile.gettempdir())/"google_img_search.png"; self.image.save(f); copy_image_for_browser(self.image); self.accept(); subprocess.Popen(["cmd","/c","start","","chrome","https://lens.google.com/"])
 
+VALID_OCR_MODES=("en","bn","mixed")
+_ACTIVE_OCR_THREADS=set()
+
+_WIN_OCR_PS=r"""
+$ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+Add-Type -AssemblyName System.Runtime.WindowsRuntime
+[Windows.Storage.StorageFile,Windows.Storage,ContentType=WindowsRuntime] | Out-Null
+[Windows.Storage.FileAccessMode,Windows.Storage,ContentType=WindowsRuntime] | Out-Null
+[Windows.Storage.Streams.IRandomAccessStream,Windows.Storage.Streams,ContentType=WindowsRuntime] | Out-Null
+[Windows.Graphics.Imaging.BitmapDecoder,Windows.Graphics.Imaging,ContentType=WindowsRuntime] | Out-Null
+[Windows.Graphics.Imaging.SoftwareBitmap,Windows.Graphics.Imaging,ContentType=WindowsRuntime] | Out-Null
+[Windows.Media.Ocr.OcrEngine,Windows.Media.Ocr,ContentType=WindowsRuntime] | Out-Null
+[Windows.Media.Ocr.OcrResult,Windows.Media.Ocr,ContentType=WindowsRuntime] | Out-Null
+[Windows.Globalization.Language,Windows.Globalization,ContentType=WindowsRuntime] | Out-Null
+
+$asTaskGeneric = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object {
+    $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1'
+})[0]
+function Await($WinRtTask, $ResultType) {
+    $asTask = $asTaskGeneric.MakeGenericMethod($ResultType)
+    $netTask = $asTask.Invoke($null, @($WinRtTask))
+    $netTask.Wait(-1) | Out-Null
+    $netTask.Result
+}
+
+$want = $env:OCR_LANG
+$engine = $null
+if ($want) {
+    $match = [Windows.Media.Ocr.OcrEngine]::AvailableRecognizerLanguages | Where-Object {
+        $_.LanguageTag.StartsWith($want, [System.StringComparison]::OrdinalIgnoreCase)
+    } | Select-Object -First 1
+    if ($match) {
+        $engine = [Windows.Media.Ocr.OcrEngine]::TryCreateFromLanguage($match)
+    }
+}
+if (-not $engine) {
+    if ($want -eq 'bn') {
+        Write-Error 'LANG_NOT_INSTALLED'
+        exit 3
+    }
+    $engine = [Windows.Media.Ocr.OcrEngine]::TryCreateFromUserProfileLanguages()
+}
+if (-not $engine) {
+    Write-Error 'NO_OCR_ENGINE'
+    exit 4
+}
+
+$stream = $null
+try {
+    $file = Await ([Windows.Storage.StorageFile]::GetFileFromPathAsync($env:OCR_IMG_PATH)) ([Windows.Storage.StorageFile])
+    $stream = Await ($file.OpenAsync([Windows.Storage.FileAccessMode]::Read)) ([Windows.Storage.Streams.IRandomAccessStream])
+    $decoder = Await ([Windows.Graphics.Imaging.BitmapDecoder]::CreateAsync($stream)) ([Windows.Graphics.Imaging.BitmapDecoder])
+    $bitmap = Await ($decoder.GetSoftwareBitmapAsync()) ([Windows.Graphics.Imaging.SoftwareBitmap])
+    $result = Await ($engine.RecognizeAsync($bitmap)) ([Windows.Media.Ocr.OcrResult])
+    $lines = $result.Lines | ForEach-Object { $_.Text }
+    [Console]::Out.Write(($lines -join "`n"))
+} finally {
+    if ($stream) { $stream.Dispose() }
+}
+"""
+
+def force_window_visible(widget):
+    """Ensure a Qt window is actually shown, topmost, and focused even when launched via AHK/Hide."""
+    try:
+        import ctypes
+        hwnd=int(widget.winId())
+        user32=ctypes.windll.user32
+        user32.ShowWindow(hwnd,5)  # SW_SHOW (overrides STARTUPINFO SW_HIDE)
+        # HWND_TOPMOST (-1), SWP_NOSIZE (1) | SWP_NOMOVE (2) | SWP_SHOWWINDOW (0x40)
+        user32.SetWindowPos(hwnd,-1,0,0,0,0,0x0043)
+        user32.SetForegroundWindow(hwnd)
+    except Exception:
+        pass
+
+def load_last_ocr_mode():
+    mode=load_settings().get("last_ocr_mode","en")
+    return mode if mode in VALID_OCR_MODES else "en"
+
+def save_last_ocr_mode(mode):
+    if mode not in VALID_OCR_MODES: return
+    s=load_settings()
+    if s.get("last_ocr_mode")!=mode:
+        s["last_ocr_mode"]=mode
+        save_settings(s)
+
+def prepare_image_for_ocr(image,invert_dark=False,min_pad=18):
+    """Flatten alpha, upscale small UI text, add padding, and optionally invert dark mode."""
+    if image.mode=="RGBA":
+        bg=Image.new("RGB",image.size,(255,255,255))
+        bg.paste(image,mask=image.split()[3])
+        img=bg
+    else:
+        img=image.convert("RGB")
+    w,h=img.size
+    if w<320 or h<70:
+        scale=min(3.0,max(2.0,96.0/max(1,h)))
+        img=img.resize((max(1,int(round(w*scale))),max(1,int(round(h*scale)))),Image.Resampling.LANCZOS)
+    elif max(w,h)>4000:
+        scale=4000.0/max(w,h)
+        img=img.resize((max(1,int(round(w*scale))),max(1,int(round(h*scale)))),Image.Resampling.LANCZOS)
+    if invert_dark:
+        gray=img.convert("L")
+        mean=sum(gray.histogram()[i]*i for i in range(256))/max(1,gray.width*gray.height)
+        if mean<115:
+            gray=ImageOps.invert(gray)
+        return ImageOps.expand(gray,border=min_pad,fill=255)
+    # Use sampled corner color for clean padding so Windows OCR sees natural contrast.
+    corner=img.getpixel((0,0))
+    return ImageOps.expand(img,border=min_pad,fill=corner)
+
+def find_tesseract_cmd():
+    cmd=shutil.which("tesseract")
+    if cmd: return cmd
+    candidates=(
+        Path(r"C:\Program Files\Tesseract-OCR\tesseract.exe"),
+        Path(r"C:\Program Files (x86)\Tesseract-OCR\tesseract.exe"),
+        Path.home()/"AppData"/"Local"/"Programs"/"Tesseract-OCR"/"tesseract.exe",
+        Path.home()/"scoop"/"apps"/"tesseract"/"current"/"tesseract.exe",
+    )
+    for c in candidates:
+        if c.is_file(): return str(c)
+    return None
+
+def run_windows_ocr(image,lang_prefix="en"):
+    """PowerToys-equivalent offline Windows.Media.Ocr (uses winocr if installed, else built-in PowerShell)."""
+    prep=prepare_image_for_ocr(image,invert_dark=False)
+    # Fast path: winocr Python wrapper (~50-150 ms)
+    if importlib.util.find_spec("winocr") is not None:
+        import winocr
+        res=winocr.recognize_pil_sync(prep,lang=lang_prefix)
+        lines=res.get("lines") if isinstance(res,dict) else getattr(res,"lines",None)
+        if lines:
+            text="\n".join((ln.get("text","") if isinstance(ln,dict) else getattr(ln,"text","")) for ln in lines).strip()
+        else:
+            text=(res.get("text","") if isinstance(res,dict) else getattr(res,"text","")).strip()
+        return text,"Windows OCR (winocr)"
+
+    # Zero-install path: built-in Windows PowerShell WinRT bridge (~400-800 ms)
+    tmp_path=None
+    try:
+        fd,tmp_path=tempfile.mkstemp(suffix=".png",prefix="ocr_win_")
+        os.close(fd)
+        prep.save(tmp_path,"PNG")
+        env=os.environ.copy()
+        env["OCR_IMG_PATH"]=tmp_path
+        env["OCR_LANG"]=lang_prefix
+        flags=subprocess.CREATE_NO_WINDOW if hasattr(subprocess,"CREATE_NO_WINDOW") else 0
+        ps=shutil.which("powershell.exe") or "powershell.exe"
+        proc=subprocess.run(
+            [ps,"-NoProfile","-NonInteractive","-ExecutionPolicy","Bypass","-Command",_WIN_OCR_PS],
+            stdin=subprocess.DEVNULL,
+            capture_output=True,text=True,encoding="utf-8",errors="replace",
+            env=env,timeout=15,creationflags=flags
+        )
+        if proc.returncode!=0:
+            err=(proc.stderr or "").strip()
+            if "LANG_NOT_INSTALLED" in err:
+                raise RuntimeError(f"Windows OCR language pack '{lang_prefix}' is not installed")
+            raise RuntimeError(err or f"PowerShell exit {proc.returncode}")
+        return proc.stdout.strip(),"Windows OCR (PowerToys engine)"
+    finally:
+        if tmp_path:
+            try: os.unlink(tmp_path)
+            except OSError: pass
+
+def run_tesseract_ocr(image,lang_code):
+    if importlib.util.find_spec("pytesseract") is None:
+        raise RuntimeError("pytesseract is not installed")
+    tess_cmd=find_tesseract_cmd()
+    if not tess_cmd:
+        raise RuntimeError("Tesseract executable not found")
+    import pytesseract
+    pytesseract.pytesseract.tesseract_cmd=tess_cmd
+    avail=set(pytesseract.get_languages(config=""))
+    missing=[l for l in lang_code.split("+") if l not in avail]
+    if missing:
+        raise RuntimeError(f"Tesseract missing language data: {', '.join(missing)}")
+    prep=prepare_image_for_ocr(image,invert_dark=True,min_pad=16)
+    psm=6 if prep.height<260 else 3
+    text=pytesseract.image_to_string(prep,lang=lang_code,config=f"--oem 3 --psm {psm}").strip()
+    return text,f"Tesseract ({lang_code})"
+
+def run_easyocr(image,lang_list):
+    if importlib.util.find_spec("easyocr") is None or importlib.util.find_spec("numpy") is None:
+        raise RuntimeError("EasyOCR is not installed")
+    import numpy as np, easyocr
+    if not hasattr(OCRWorker,"_readers"): OCRWorker._readers={}
+    key=tuple(lang_list)
+    reader=OCRWorker._readers.get(key)
+    if reader is None:
+        reader=easyocr.Reader(lang_list,gpu=False)
+        OCRWorker._readers[key]=reader
+    prep=prepare_image_for_ocr(image,invert_dark=False,min_pad=12)
+    lines=reader.readtext(np.array(prep),detail=0,paragraph=False)
+    return "\n".join(lines).strip(),f"EasyOCR ({'+'.join(lang_list)})"
+
 class OCRWorker(QThread):
-    done=pyqtSignal(str,str)
-    def __init__(self,image,mode): super().__init__(); self.image=image; self.mode=mode
+    done=pyqtSignal(str,str,bool)
+    def __init__(self,image,mode):
+        super().__init__()
+        self.image=image
+        self.mode=mode
+        self.elapsed_ms=0
+
     def run(self):
-        langs={"en":(["en"],"eng","ENGLISH"),"bn":(["bn"],"ben","BANGLA"),"mixed":(["bn","en"],"ben+eng","MIXED (EN/BN)")}[self.mode]
+        t0=time.perf_counter()
+        errors=[]
         try:
-            import pytesseract
-            text=pytesseract.image_to_string(self.image,lang=langs[1])
-            if not text.strip(): raise RuntimeError("Tesseract returned no text")
-        except Exception as tesseract_error:
-            try:
-                ensure_dependencies(OCR_DEPENDENCIES)
-                import numpy as np, easyocr
-                if not hasattr(OCRWorker,"_readers"): OCRWorker._readers={}
-                reader=OCRWorker._readers.get(tuple(langs[0]))
-                if reader is None:
-                    reader=easyocr.Reader(langs[0]); OCRWorker._readers[tuple(langs[0])]=reader
-                text="\n".join(reader.readtext(np.array(self.image),detail=0))
-            except Exception as easyocr_error:
-                text=f"OCR failed. Tesseract: {tesseract_error}\nEasyOCR: {easyocr_error}"
-        self.done.emit(langs[2],text)
+            if self.mode=="en":
+                chain=(
+                    lambda:run_windows_ocr(self.image,"en"),
+                    lambda:run_tesseract_ocr(self.image,"eng"),
+                    lambda:run_easyocr(self.image,["en"]),
+                )
+            elif self.mode=="bn":
+                chain=(
+                    lambda:run_windows_ocr(self.image,"bn"),
+                    lambda:run_tesseract_ocr(self.image,"ben"),
+                    lambda:run_easyocr(self.image,["bn"]),
+                )
+            else:
+                chain=(
+                    lambda:run_tesseract_ocr(self.image,"ben+eng"),
+                    lambda:run_easyocr(self.image,["bn","en"]),
+                    lambda:run_windows_ocr(self.image,"en"),
+                )
+
+            best_empty=None
+            for fn in chain:
+                try:
+                    text,engine=fn()
+                    self.elapsed_ms=int((time.perf_counter()-t0)*1000)
+                    if text:
+                        note="  (Bangla pack unavailable — used English)" if (self.mode=="mixed" and "Windows OCR" in engine) else ""
+                        self.done.emit(f"{engine} • {self.elapsed_ms} ms{note}",text,True)
+                        return
+                    if best_empty is None:
+                        best_empty=f"{engine} • {self.elapsed_ms} ms"
+                except Exception as exc:
+                    errors.append(str(exc))
+
+            self.elapsed_ms=int((time.perf_counter()-t0)*1000)
+            if best_empty:
+                self.done.emit(f"{best_empty} • No text found","",True)
+                return
+
+            tips=(
+                "No usable OCR engine succeeded for this mode.\n\n"
+                "Details:\n- "+"\n- ".join(errors)+"\n\n"
+                "Tips:\n"
+                "• For fast PowerToys-style English OCR:  pip install winocr  (optional — built-in PowerShell fallback also works)\n"
+                "• For Bangla / Mixed OCR: install Tesseract OCR with 'ben' traineddata, or install EasyOCR (pip install easyocr)"
+            )
+            self.done.emit("OCR unavailable",tips,False)
+        except Exception as exc:
+            self.elapsed_ms=int((time.perf_counter()-t0)*1000)
+            self.done.emit("OCR error",f"{type(exc).__name__}: {exc}",False)
 
 class OCRDialog(QDialog):
     def __init__(self,image,parent=None):
         super().__init__(parent)
-        self.setWindowTitle("OCR Text Extraction")
-        self.resize(680,520)
+        self.image=image
+        self.current_mode=load_last_ocr_mode()
         self.worker=None
+        self.setWindowTitle("OCR Text Extractor")
+        self.setWindowFlags(self.windowFlags()|Qt.WindowType.WindowStaysOnTopHint)
+        self.resize(700,520)
+
         root=QVBoxLayout(self); root.setContentsMargins(20,18,20,18); root.setSpacing(12)
 
         head=QHBoxLayout()
-        self.title=QLabel("EXTRACT TEXT")
+        self.title=QLabel("TEXT EXTRACTOR")
         self.title.setStyleSheet("color:#e040fb;font-weight:bold;font-size:11.5pt;letter-spacing:1px;")
-        self.status=QLabel("Choose a language mode")
-        self.status.setStyleSheet(f"color:{UI_MUTED};font-size:8.5pt;")
+        self.status=QLabel("Starting…")
+        self.status.setStyleSheet(f"color:{CP_YELLOW};font-size:8.5pt;font-weight:bold;")
         head.addWidget(self.title); head.addStretch(); head.addWidget(self.status)
         root.addLayout(head)
 
         row=QHBoxLayout(); row.setSpacing(8)
-        self.mode_btns=[]
+        self.mode_btns={}
         for text,mode in (("ENGLISH","en"),("BANGLA","bn"),("MIXED  (EN + BN)","mixed")):
-            b=QPushButton(text); b.setFixedHeight(36); b.setCursor(Qt.CursorShape.PointingHandCursor)
-            b.setStyleSheet(f"QPushButton{{background:{UI_CARD};border:1px solid {UI_BORDER};border-radius:8px;color:{CP_TEXT};}} QPushButton:hover{{border-color:#e040fb;color:#e040fb;background:{color_rgba('#e040fb',0.12)};}}")
-            b.clicked.connect(lambda checked=False,m=mode:self.start(image,m))
-            self.mode_btns.append(b); row.addWidget(b,1)
+            b=QPushButton(text); b.setFixedHeight(36); b.setCheckable(True); b.setAutoExclusive(True)
+            b.setCursor(Qt.CursorShape.PointingHandCursor)
+            b.setStyleSheet(f"""
+                QPushButton{{background:{UI_CARD};border:1px solid {UI_BORDER};border-radius:8px;color:{CP_TEXT};font-size:8.5pt;}}
+                QPushButton:hover{{border-color:#e040fb;color:#e040fb;background:{color_rgba('#e040fb',0.10)};}}
+                QPushButton:checked{{border-color:#e040fb;color:#e040fb;background:{color_rgba('#e040fb',0.18)};}}
+            """)
+            b.setChecked(mode==self.current_mode)
+            b.clicked.connect(lambda checked=False,m=mode:self.start(m))
+            self.mode_btns[mode]=b; row.addWidget(b,1)
         root.addLayout(row)
 
         self.text=QTextEdit()
-        self.text.setPlaceholderText("Extracted text will appear here…")
+        self.text.setPlaceholderText("Extracting text from screenshot…")
+        self.text.setStyleSheet(f"QTextEdit{{background:#0b0d12;color:{CP_TEXT};border:1px solid {UI_BORDER};border-radius:8px;padding:10px;font-size:10pt;selection-background-color:{CP_CYAN};selection-color:#000;}}")
         root.addWidget(self.text,1)
 
-        foot=QHBoxLayout(); foot.setSpacing(8); foot.addStretch()
+        foot=QHBoxLayout(); foot.setSpacing(8)
+        self.rerun_btn=QPushButton(" RE-RUN")
+        self.rerun_btn.setFixedHeight(36)
+        self.rerun_btn.setIcon(ui_icon("restart",CP_TEXT)); self.rerun_btn.setIconSize(QSize(14,14))
+        self.rerun_btn.clicked.connect(lambda:self.start(self.current_mode))
+        foot.addWidget(self.rerun_btn); foot.addStretch()
+
         self.copy_btn=QPushButton(" COPY TEXT")
         self.copy_btn.setFixedHeight(36); self.copy_btn.setEnabled(False)
         self.copy_btn.setIcon(ui_icon("copy",CP_CYAN)); self.copy_btn.setIconSize(QSize(15,15))
         self.copy_btn.setStyleSheet(f"QPushButton{{background:{color_rgba(CP_CYAN,0.14)};border:1px solid {CP_CYAN};border-radius:8px;color:{CP_CYAN};padding:0 16px;}} QPushButton:hover{{background:{CP_CYAN};color:#000;}} QPushButton:disabled{{background:{UI_CARD};border-color:{UI_BORDER};color:{UI_MUTED};}}")
         self.copy_btn.clicked.connect(self.copy_text)
+
+        self.copy_close_btn=QPushButton("COPY & CLOSE")
+        self.copy_close_btn.setFixedHeight(36); self.copy_close_btn.setEnabled(False)
+        self.copy_close_btn.setStyleSheet(f"QPushButton{{background:{color_rgba(CP_GREEN,0.14)};border:1px solid {CP_GREEN};border-radius:8px;color:{CP_GREEN};padding:0 14px;}} QPushButton:hover{{background:{CP_GREEN};color:#000;}} QPushButton:disabled{{background:{UI_CARD};border-color:{UI_BORDER};color:{UI_MUTED};}}")
+        self.copy_close_btn.clicked.connect(self.copy_and_close)
+
         close=QPushButton("CLOSE"); close.setFixedHeight(36)
         close.clicked.connect(self.accept)
-        foot.addWidget(self.copy_btn); foot.addWidget(close)
+        foot.addWidget(self.copy_btn); foot.addWidget(self.copy_close_btn); foot.addWidget(close)
         root.addLayout(foot)
 
-    def start(self,image,mode):
-        self.status.setText("Extracting… please wait")
-        self.status.setStyleSheet(f"color:{CP_YELLOW};font-size:8.5pt;font-weight:bold;")
-        for b in self.mode_btns: b.setEnabled(False)
-        self.worker=OCRWorker(image,mode)
-        self.worker.done.connect(self.show_result)
-        self.worker.start()
+        self._center_on_screen()
+        QTimer.singleShot(0,lambda:self.start(self.current_mode))
 
-    def show_result(self,mode,text):
-        for b in self.mode_btns: b.setEnabled(True)
-        self.status.setText(f"Done  •  {mode}")
-        self.status.setStyleSheet(f"color:{CP_GREEN};font-size:8.5pt;font-weight:bold;")
-        self.text.setPlainText(text)
+    def _center_on_screen(self):
+        scr=QApplication.primaryScreen()
+        if scr:
+            geo=scr.availableGeometry()
+            self.move(geo.center().x()-self.width()//2,geo.center().y()-self.height()//2)
+
+    def showEvent(self,event):
+        super().showEvent(event)
+        force_window_visible(self)
+
+    def start(self,mode):
+        self.current_mode=mode
+        save_last_ocr_mode(mode)
+        for m,b in self.mode_btns.items():
+            b.setChecked(m==mode)
+            b.setEnabled(False)
+        self.rerun_btn.setEnabled(False)
+        self.copy_btn.setEnabled(False)
+        self.copy_close_btn.setEnabled(False)
         self.copy_btn.setText(" COPY TEXT")
-        self.copy_btn.setEnabled(bool(text.strip()))
+        self.status.setText("Extracting…")
+        self.status.setStyleSheet(f"color:{CP_YELLOW};font-size:8.5pt;font-weight:bold;")
+
+        worker=OCRWorker(self.image,mode)
+        self.worker=worker
+        _ACTIVE_OCR_THREADS.add(worker)
+        worker.finished.connect(lambda w=worker:_ACTIVE_OCR_THREADS.discard(w))
+        worker.done.connect(lambda info,text,ok,w=worker:self.show_result(w,info,text,ok))
+        worker.start()
+
+    def show_result(self,worker,info,text,ok):
+        if worker is not self.worker: return
+        for b in self.mode_btns.values(): b.setEnabled(True)
+        self.rerun_btn.setEnabled(True)
+        self.status.setText(info)
+        self.status.setStyleSheet(f"color:{CP_GREEN if ok else CP_RED};font-size:8.5pt;font-weight:bold;")
+        self.text.setPlainText(text)
+        has_text=ok and bool(text.strip())
+        self.copy_btn.setEnabled(has_text)
+        self.copy_close_btn.setEnabled(has_text)
 
     def copy_text(self):
         QApplication.clipboard().setText(self.text.toPlainText())
         self.copy_btn.setText(" COPIED!")
 
+    def copy_and_close(self):
+        QApplication.clipboard().setText(self.text.toPlainText())
+        self.accept()
+
 def main():
     _dbg_time("imports complete")
     app=QApplication.instance() or QApplication(sys.argv)
+    app.setQuitOnLastWindowClosed(False)
     app.setStyleSheet(GLOBAL_QSS); app.setFont(QFont(UI_FONT,10))
     _dbg_time("QApplication ready")
     try:
@@ -1361,7 +1668,13 @@ def main():
         elif target=="CLAUDE": pass  # Clipboard and browser were handled by the chooser action.
         elif target=="CLIPBOARD_PATH":
             d=Path(tempfile.gettempdir())/"screenshot_temp"; d.mkdir(exist_ok=True); f=d/f"screenshot_{datetime.now():%Y%m%d_%H%M%S}.png"; image.save(f); send_to_clipboard(image,f)
-        elif target=="OCR": OCRDialog(image).exec()
+        elif target=="OCR_DONE":
+            pass
+        elif target=="OCR":
+            dlg=OCRDialog(image)
+            dlg.show(); dlg.raise_(); dlg.activateWindow()
+            force_window_visible(dlg)
+            dlg.exec()
         else:
             folder=Path(target); folder.mkdir(parents=True,exist_ok=True); image.save(folder/f"screenshot_{datetime.now():%Y%m%d_%H%M%S}.png")
         return 0
