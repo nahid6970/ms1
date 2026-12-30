@@ -13,7 +13,7 @@ Manual Run Now and Run as Admin use the same helper and invocation builder as ge
 - Qt dialogs cover item editing, logon task management, source scans, Gemini configuration/review, and output logs.
 - `RunningProcessWorker`, `BootstrapStatusWorker`, and task scan workers perform slow system queries away from the UI thread.
 - The main window coordinates persistence, script generation, filtering, process status updates, external source import/disable, and refresh.
-- Gemini support is split into `gemini_support.py` and `gemini_credentials.py`.
+- Gemini API and Credential Manager support are implemented directly in `startup.py`. Its client lists supported generation models, tests models, generates text/JSON, and analyzes startup entries into validated, reviewable suggestions. API calls use Python's standard-library HTTP modules; API keys use Windows Credential Manager.
 
 ## Process and task behavior
 

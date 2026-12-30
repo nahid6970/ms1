@@ -1,5 +1,9 @@
 # Development Changelog
 
+## 2026-12-31 — Gemini support consolidation
+
+Commit `cfd4f8316` (`refactor(startup-manager): consolidate Gemini support into startup module`) moved the Gemini REST client and Windows Credential Manager functions into `startup.py` and removed the two standalone Gemini modules. The client still handles model listing, generation and entry analysis; credentials remain stored in Windows Credential Manager.
+
 ## 2026-12-31 — Bootstrap status worker and filter fix
 
 Commit `5ad5a5bd3` (`fix(startup-manager): guard worker cleanup and preserve filtered visibility`) hardened `BootstrapTasksDialog` worker lifecycle: it clears the reference when the active worker finishes, handles deleted Qt wrappers during refresh/detach, disconnects dialog callbacks before reparenting a running worker, and connects the worker completion signal to cleanup. Filtering now compares `isHidden()` with the desired visibility before updating each item widget.
