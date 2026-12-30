@@ -225,11 +225,72 @@ def paste_image_into_browser():
         print(f"Could not paste screenshot into Claude: {exc}")
         return False
 
-GLOBAL_QSS=f"""QMainWindow,QDialog{{background:{CP_BG};}} QWidget{{color:{CP_TEXT};font-family:'{UI_FONT}';font-size:10pt;}}
-QPushButton,QToolButton{{background:{CP_DIM};border:1px solid {CP_DIM};color:white;padding:7px 12px;font-weight:bold;}}
-QPushButton:hover,QToolButton:hover{{background:#2a2a2a;border-color:{CP_YELLOW};color:{CP_YELLOW};}} QPushButton:pressed,QToolButton:checked{{background:{CP_YELLOW};color:#000;}}
-QTextEdit{{background:{CP_PANEL};color:{CP_CYAN};border:1px solid {CP_DIM};padding:5px;selection-background-color:{CP_CYAN};selection-color:#000;}}
-QScrollArea{{background:transparent;border:none;}} QScrollBar:vertical{{background:{CP_BG};width:10px;}} QScrollBar::handle:vertical{{background:{CP_CYAN};min-height:20px;border-radius:5px;}} QScrollBar::add-line:vertical,QScrollBar::sub-line:vertical{{height:0;}}"""
+UI_SURFACE="#0b0d12"; UI_CARD="#13161e"; UI_CARD_HOVER="#1b1f2a"; UI_BORDER="#232834"; UI_MUTED="#6f7787"
+
+UI_SVGS={
+    "copy":'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="{c}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
+    "copy_path":'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="{c}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>',
+    "save":'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="{c}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>',
+    "folder":'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="{c}" fill-opacity="0.22" stroke="{c}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>',
+    "folder_open":'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="{c}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2v1"/><path d="M2 10h20l-2 9"/></svg>',
+    "folder_plus":'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="{c}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/><line x1="12" y1="11" x2="12" y2="17"/><line x1="9" y1="14" x2="15" y2="14"/></svg>',
+    "settings":'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="{c}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>',
+    "restart":'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="{c}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>',
+    "close":'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="{c}" stroke-width="2.1" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+    "chrome":'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="{c}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="4"/><line x1="21.17" y1="8" x2="12" y2="8"/><line x1="3.95" y1="6.06" x2="8.54" y2="14"/><line x1="10.88" y1="21.94" x2="15.46" y2="14"/></svg>',
+    "claude":'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="{c}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg>',
+    "lens":'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="{c}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3"/><circle cx="12" cy="12" r="3.5"/></svg>',
+    "ocr":'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="{c}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>',
+}
+
+VALID_CAPTURE_MODES=("rect","window","fullscreen","freeform")
+
+def ui_icon(name,color=CP_TEXT):
+    return svg_icon(UI_SVGS[name].format(c=color))
+
+def color_rgba(hex_color,alpha):
+    c=QColor(hex_color)
+    if not c.isValid(): c=QColor(CP_GREEN)
+    return f"rgba({c.red()},{c.green()},{c.blue()},{alpha})"
+
+def safe_color(hex_color,fallback=CP_GREEN):
+    c=QColor(hex_color)
+    return c.name() if c.isValid() else fallback
+
+def short_path(path_str):
+    p=Path(path_str)
+    parts=p.parts
+    if len(parts)>=2: return f"{parts[-2]}/{parts[-1]}"
+    return str(path_str)
+
+def has_transparency(image):
+    if image.mode!="RGBA": return False
+    ext=image.getextrema()
+    return len(ext)>=4 and ext[3][0]<255
+
+def load_last_capture_mode():
+    mode=load_settings().get("last_capture_mode","rect")
+    return mode if mode in VALID_CAPTURE_MODES else "rect"
+
+def save_last_capture_mode(mode):
+    if mode not in VALID_CAPTURE_MODES: return
+    settings=load_settings()
+    if settings.get("last_capture_mode")!=mode:
+        settings["last_capture_mode"]=mode
+        save_settings(settings)
+
+GLOBAL_QSS=f"""QMainWindow,QDialog{{background:{UI_SURFACE};}}
+QWidget{{color:{CP_TEXT};font-family:'{UI_FONT}';font-size:9.5pt;}}
+QPushButton,QToolButton{{background:{UI_CARD};border:1px solid {UI_BORDER};border-radius:8px;color:{CP_TEXT};padding:7px 14px;font-weight:bold;}}
+QPushButton:hover,QToolButton:hover{{background:{UI_CARD_HOVER};border-color:{CP_CYAN};color:{CP_CYAN};}}
+QPushButton:pressed,QToolButton:pressed{{background:#222836;}}
+QTextEdit{{background:#0e1016;color:{CP_CYAN};border:1px solid {UI_BORDER};border-radius:8px;padding:8px;selection-background-color:{CP_CYAN};selection-color:#000;}}
+QScrollArea{{background:transparent;border:none;}}
+QScrollBar:vertical{{background:transparent;width:6px;margin:2px 0;}}
+QScrollBar::handle:vertical{{background:#2e3444;min-height:24px;border-radius:3px;}}
+QScrollBar::handle:vertical:hover{{background:{CP_CYAN};}}
+QScrollBar::add-line:vertical,QScrollBar::sub-line:vertical{{height:0;}}
+QToolTip{{background:#141821;color:{CP_TEXT};border:1px solid {UI_BORDER};border-radius:6px;padding:4px 8px;font-family:'{UI_FONT}';font-size:8.5pt;}}"""
 
 CAPTURE_MODE_SVGS={
     "rect":'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="{c}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="16" height="14" rx="2"/><path d="M19 15v6M16 18h6"/></svg>',
@@ -292,7 +353,7 @@ class RegionSelector(QDialog):
         self.image=image
         self.origin=get_virtual_screen_origin(image)
         self.windows=windows if windows is not None else enumerate_windows(image,self.origin)
-        self.mode="rect"
+        self.mode=load_last_capture_mode()
         self.start=self.end=self.selection=None
         self.lasso_points=[]
         self.hover_window=None
@@ -358,25 +419,26 @@ class RegionSelector(QDialog):
 
         bar=QHBoxLayout(self.toolbar); bar.setContentsMargins(6,5,6,5); bar.setSpacing(4)
         self.mode_buttons={}
-        for mode,label,tip in (
-            ("rect","Rectangle","Rectangle snip (1 / R)"),
-            ("window","Window","Window snip (2 / W)"),
-            ("fullscreen","Full screen","Full screen snip (3 / F)"),
-            ("freeform","Freeform","Freeform snip (4 / L)"),
+        for mode,tip in (
+            ("rect","Rectangle snip (1 / R)"),
+            ("window","Window snip (2 / W)"),
+            ("fullscreen","Full screen snip (3 / F)"),
+            ("freeform","Freeform snip (4 / L)"),
         ):
             btn=QToolButton(self.toolbar)
-            btn.setText(label); btn.setToolTip(tip)
+            btn.setToolTip(tip)
             btn.setCheckable(True); btn.setAutoExclusive(True)
             btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-            btn.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
-            btn.setIconSize(QSize(17,17))
+            btn.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
+            btn.setIconSize(QSize(19,19))
+            btn.setFixedSize(40,34)
             btn.setCursor(Qt.CursorShape.PointingHandCursor)
             btn.setChecked(mode==self.mode)
             btn.clicked.connect(lambda checked=False,m=mode:self.set_mode(m))
             self.mode_buttons[mode]=btn
             bar.addWidget(btn)
 
-        sep=QFrame(self.toolbar); sep.setFixedSize(1,22); sep.setStyleSheet(f"background:{CP_DIM};border:none;")
+        sep=QFrame(self.toolbar); sep.setFixedSize(1,20); sep.setStyleSheet(f"background:{CP_DIM};border:none;margin:0 2px;")
         bar.addWidget(sep)
 
         cancel=QToolButton(self.toolbar)
@@ -384,8 +446,8 @@ class RegionSelector(QDialog):
         cancel.setToolTip("Cancel (Esc)")
         cancel.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         cancel.setIcon(svg_icon(CAPTURE_MODE_SVGS["close"].format(c=CP_TEXT)))
-        cancel.setIconSize(QSize(16,16))
-        cancel.setFixedSize(32,32)
+        cancel.setIconSize(QSize(17,17))
+        cancel.setFixedSize(36,34)
         cancel.setCursor(Qt.CursorShape.PointingHandCursor)
         cancel.clicked.connect(self.reject)
         bar.addWidget(cancel)
@@ -455,8 +517,10 @@ class RegionSelector(QDialog):
         p.setPen(QPen(QColor(CP_YELLOW),1))
         p.drawText(badge,Qt.AlignmentFlag.AlignCenter,text)
 
-    def set_mode(self,mode):
-        if mode=="fullscreen" and len(self.monitors)<=1:
+    def set_mode(self,mode,allow_instant=True):
+        if mode not in VALID_CAPTURE_MODES: mode="rect"
+        save_last_capture_mode(mode)
+        if allow_instant and mode=="fullscreen" and len(self.monitors)<=1:
             self.selection=(0,0,self.image.width,self.image.height)
             self.result_image=self.image.copy()
             self.accept()
@@ -506,6 +570,7 @@ class RegionSelector(QDialog):
         self.setGeometry(self.virtual_rect)
         self._refresh_pixmap()
         self._position_toolbar()
+        self.set_mode(self.mode,allow_instant=False)
         super().showEvent(event)
 
     def resizeEvent(self,event):
@@ -539,7 +604,7 @@ class RegionSelector(QDialog):
             p.drawPixmap(r,self.pixmap,r)
             p.setPen(QPen(QColor(CP_CYAN),3)); p.drawRect(r.adjusted(1,1,-1,-1))
             x1,y1,x2,y2=self._widget_rect_to_image_box(r)
-            text=f"MONITOR {idx+1}  •  {x2-x1} x {y2-y1}  (Click to capture • A = All)"
+            text=f"FULL SCREEN  •  {x2-x1} x {y2-y1}  (Click or Enter to capture)" if len(self.monitors)<=1 else f"MONITOR {idx+1}  •  {x2-x1} x {y2-y1}  (Click to capture • A = All)"
             metrics=p.fontMetrics(); bw=metrics.horizontalAdvance(text)+28; bh=metrics.height()+16
             badge=QRect(r.center().x()-bw//2,r.center().y()-bh//2,bw,bh)
             p.setPen(QPen(QColor(CP_CYAN),1)); p.setBrush(QColor(17,17,17,230))
@@ -611,7 +676,7 @@ class RegionSelector(QDialog):
         elif k in (Qt.Key.Key_2,Qt.Key.W): self.set_mode("window")
         elif k in (Qt.Key.Key_3,Qt.Key.Key_F): self.set_mode("fullscreen")
         elif k in (Qt.Key.Key_4,Qt.Key.Key_L): self.set_mode("freeform")
-        elif self.mode=="fullscreen" and k in (Qt.Key.Key_A,Qt.Key.Key_Return,Qt.Key.Key_Enter):
+        elif self.mode=="fullscreen" and k in (Qt.Key.Key_A,Qt.Key.Key_Return,Qt.Key.Key_Enter,Qt.Key.Key_Space):
             self._finish_box((0,0,self.image.width,self.image.height))
 
     @classmethod
@@ -623,32 +688,203 @@ class RegionSelector(QDialog):
             return d.result_image
         return None
 
+ACTION_FALLBACK_ICONS={"BROWSER":"chrome","CLAUDE":"claude","GOOGLE_IMG":"lens","OCR":"ocr"}
+ACTION_SHORT_LABELS={"BROWSER":"CHROME","CLAUDE":"CLAUDE","GOOGLE_IMG":"LENS","OCR":"OCR"}
+ACTION_COLORS={"BROWSER":CP_ORANGE,"CLAUDE":"#d97757","GOOGLE_IMG":"#4285f4","OCR":"#e040fb"}
+
 class SettingsDialog(QDialog):
     def __init__(self,parent=None):
-        super().__init__(parent); self.setWindowTitle("ACTION BUTTON ICONS"); self.resize(700,620); self.settings=load_settings(); layout=QVBoxLayout(self)
-        layout.addWidget(QLabel("Paste SVG markup for each action button. Changes are saved in setting.json."))
+        super().__init__(parent)
+        self.setWindowTitle("Action Icons Settings")
+        self.resize(740,640)
+        self.settings=load_settings()
+        self.editors={}; self.status_labels={}; self.previews={}
+
+        root=QVBoxLayout(self); root.setContentsMargins(20,18,20,18); root.setSpacing(12)
+        title=QLabel("ACTION BUTTON ICONS")
+        title.setStyleSheet(f"color:{CP_CYAN};font-size:12pt;font-weight:bold;letter-spacing:1px;")
+        sub=QLabel("Paste custom SVG markup for quick-send buttons. Changes save automatically to setting.json.")
+        sub.setStyleSheet(f"color:{UI_MUTED};font-size:8.5pt;")
+        root.addWidget(title); root.addWidget(sub)
+
+        scroll=QScrollArea(); scroll.setWidgetResizable(True)
+        host=QWidget(); host.setStyleSheet("background:transparent;")
+        cards=QVBoxLayout(host); cards.setContentsMargins(0,0,6,0); cards.setSpacing(10)
+
         for key,label in ACTION_LABELS.items():
-            group=QWidget(); group_layout=QVBoxLayout(group); group_layout.setContentsMargins(0,4,0,4)
-            header=QHBoxLayout(); header.addWidget(QLabel(label)); header.addStretch()
-            status=QLabel("Custom SVG" if self.settings.get("action_icons",{}).get(key) else "Default icon"); header.addWidget(status)
-            reset=QPushButton("RESET"); reset.clicked.connect(lambda checked=False,k=key,s=status:self.clear_svg(k,self.editors[k],s)); header.addWidget(reset)
-            group_layout.addLayout(header)
-            editor=QTextEdit(); editor.setPlaceholderText('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">...</svg>'); editor.setFixedHeight(90)
-            editor.setPlainText(self.settings.get("action_icons",{}).get(key,"")); self.editors=getattr(self,"editors",{}); self.editors[key]=editor; self.status_labels=getattr(self,"status_labels",{}); self.status_labels[key]=status
-            editor.textChanged.connect(lambda k=key,e=editor,s=status:self.save_svg_code(k,e,s))
-            group_layout.addWidget(editor); layout.addWidget(group)
-        close=QPushButton("CLOSE"); close.clicked.connect(self.accept); layout.addWidget(close)
-    def save_svg_code(self,key,editor,state):
-        svg=editor.toPlainText().strip()
+            card=QFrame()
+            card.setStyleSheet(f"QFrame{{background:{UI_CARD};border:1px solid {UI_BORDER};border-radius:10px;}}")
+            cl=QVBoxLayout(card); cl.setContentsMargins(14,12,14,12); cl.setSpacing(8)
+
+            hdr=QHBoxLayout(); hdr.setSpacing(10)
+            preview=QLabel(); preview.setFixedSize(36,36); preview.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            preview.setStyleSheet(f"background:#0e1016;border:1px solid {UI_BORDER};border-radius:8px;")
+            hdr.addWidget(preview)
+
+            name_lbl=QLabel(label); name_lbl.setStyleSheet("font-weight:bold;font-size:9.5pt;border:none;background:transparent;")
+            hdr.addWidget(name_lbl); hdr.addStretch()
+
+            status=QLabel(); status.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            hdr.addWidget(status)
+
+            reset=QPushButton("RESET")
+            reset.setFixedHeight(28)
+            reset.setStyleSheet(f"QPushButton{{background:#1b1f2a;border:1px solid {UI_BORDER};border-radius:6px;padding:2px 12px;font-size:8pt;color:{CP_TEXT};}} QPushButton:hover{{border-color:{CP_RED};color:{CP_RED};}}")
+            reset.clicked.connect(lambda checked=False,k=key:self.clear_svg(k))
+            hdr.addWidget(reset)
+            cl.addLayout(hdr)
+
+            editor=QTextEdit()
+            editor.setPlaceholderText('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">...</svg>')
+            editor.setFixedHeight(84)
+            editor.setStyleSheet(f"QTextEdit{{background:#0b0d12;color:{CP_CYAN};border:1px solid {UI_BORDER};border-radius:7px;padding:6px;font-size:8.5pt;}} QTextEdit:focus{{border-color:{CP_CYAN};}}")
+            saved_svg=self.settings.get("action_icons",{}).get(key,"")
+            editor.setPlainText(saved_svg)
+            self.editors[key]=editor; self.status_labels[key]=status; self.previews[key]=preview
+            self._update_preview_and_status(key,saved_svg,"custom" if saved_svg else "default")
+            editor.textChanged.connect(lambda k=key:self.save_svg_code(k))
+            cl.addWidget(editor)
+            cards.addWidget(card)
+
+        cards.addStretch()
+        scroll.setWidget(host); root.addWidget(scroll,1)
+
+        foot=QHBoxLayout(); foot.addStretch()
+        close=QPushButton("DONE")
+        close.setFixedSize(110,36)
+        close.setStyleSheet(f"QPushButton{{background:{color_rgba(CP_CYAN,0.16)};border:1px solid {CP_CYAN};border-radius:8px;color:{CP_CYAN};}} QPushButton:hover{{background:{CP_CYAN};color:#000;}}")
+        close.clicked.connect(self.accept)
+        foot.addWidget(close); root.addLayout(foot)
+
+    def _update_preview_and_status(self,key,svg,kind):
+        preview=self.previews[key]; status=self.status_labels[key]
+        if kind=="custom":
+            icon=svg_icon(svg); preview.setPixmap(icon.pixmap(QSize(22,22)))
+            status.setText("CUSTOM SVG")
+            status.setStyleSheet(f"color:{CP_GREEN};background:{color_rgba(CP_GREEN,0.12)};border:1px solid {color_rgba(CP_GREEN,0.4)};border-radius:5px;padding:2px 8px;font-size:7.5pt;font-weight:bold;")
+        elif kind=="invalid":
+            icon=ui_icon(ACTION_FALLBACK_ICONS[key],CP_RED); preview.setPixmap(icon.pixmap(QSize(20,20)))
+            status.setText("INVALID SVG")
+            status.setStyleSheet(f"color:{CP_RED};background:{color_rgba(CP_RED,0.12)};border:1px solid {color_rgba(CP_RED,0.4)};border-radius:5px;padding:2px 8px;font-size:7.5pt;font-weight:bold;")
+        else:
+            icon=ui_icon(ACTION_FALLBACK_ICONS[key],ACTION_COLORS[key]); preview.setPixmap(icon.pixmap(QSize(20,20)))
+            status.setText("DEFAULT")
+            status.setStyleSheet(f"color:{UI_MUTED};background:#1b1f2a;border:1px solid {UI_BORDER};border-radius:5px;padding:2px 8px;font-size:7.5pt;font-weight:bold;")
+
+    def save_svg_code(self,key):
+        svg=self.editors[key].toPlainText().strip()
         icons=self.settings.setdefault("action_icons",{})
         if not svg:
-            icons.pop(key,None); state.setText("Default icon"); save_settings(self.settings); return
+            icons.pop(key,None); save_settings(self.settings)
+            self._update_preview_and_status(key,"","default"); return
         if not QSvgRenderer(QByteArray(svg.encode("utf-8"))).isValid():
-            state.setText("Invalid SVG"); return
-        icons[key]=svg; state.setText("Custom SVG"); save_settings(self.settings)
-    def clear_svg(self,key,editor,state):
+            self._update_preview_and_status(key,"","invalid"); return
+        icons[key]=svg; save_settings(self.settings)
+        self._update_preview_and_status(key,svg,"custom")
+
+    def clear_svg(self,key):
+        editor=self.editors[key]
         editor.blockSignals(True); editor.clear(); editor.blockSignals(False)
-        self.settings.setdefault("action_icons",{}).pop(key,None); save_settings(self.settings); state.setText("Default icon")
+        self.settings.setdefault("action_icons",{}).pop(key,None)
+        save_settings(self.settings)
+        self._update_preview_and_status(key,"","default")
+
+class CapturePreview(QWidget):
+    def __init__(self,image,parent=None):
+        super().__init__(parent)
+        self.image=image
+        self.transparent=has_transparency(image)
+        self._pixmap=pil_to_pixmap(image)
+        self.setMinimumHeight(188)
+
+    def paintEvent(self,event):
+        p=QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing,True)
+        p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform,True)
+        rect=self.rect().adjusted(1,1,-1,-1)
+        path=QPainterPath(); path.addRoundedRect(rect.x(),rect.y(),rect.width(),rect.height(),10,10)
+        p.save(); p.setClipPath(path)
+
+        if self.transparent:
+            cell=10
+            c1,c2=QColor("#14171f"),QColor("#1c202b")
+            p.fillRect(rect,c1)
+            for y in range(rect.top(),rect.bottom(),cell):
+                row=(y-rect.top())//cell
+                for x in range(rect.left(),rect.right(),cell):
+                    if (((x-rect.left())//cell)+row)%2==1:
+                        p.fillRect(x,y,cell,cell,c2)
+        else:
+            p.fillRect(rect,QColor("#08090c"))
+
+        avail=rect.adjusted(10,10,-10,-10)
+        if not self._pixmap.isNull() and avail.width()>0 and avail.height()>0:
+            if self._pixmap.width()<=avail.width() and self._pixmap.height()<=avail.height():
+                draw_pix=self._pixmap
+            else:
+                draw_pix=self._pixmap.scaled(avail.size(),Qt.AspectRatioMode.KeepAspectRatio,Qt.TransformationMode.SmoothTransformation)
+            px=avail.left()+(avail.width()-draw_pix.width())//2
+            py=avail.top()+(avail.height()-draw_pix.height())//2
+            p.drawPixmap(px,py,draw_pix)
+
+        meta=f"{self.image.width} × {self.image.height}"+("  •  RGBA" if self.transparent else "")
+        fm=p.fontMetrics(); bw=fm.horizontalAdvance(meta)+16; bh=fm.height()+6
+        badge=QRect(rect.right()-bw-8,rect.bottom()-bh-8,bw,bh)
+        p.setPen(QPen(QColor("#2c3242"),1))
+        p.setBrush(QColor(11,13,18,220))
+        p.drawRoundedRect(badge,6,6)
+        p.setPen(QColor(CP_TEXT))
+        p.drawText(badge,Qt.AlignmentFlag.AlignCenter,meta)
+        p.restore()
+
+        p.setPen(QPen(QColor(UI_BORDER),1))
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.drawPath(path)
+
+class HeaderBar(QFrame):
+    def __init__(self,window,parent=None):
+        super().__init__(parent); self._win=window; self._drag_pos=None
+    def mousePressEvent(self,e):
+        if e.button()==Qt.MouseButton.LeftButton:
+            self._drag_pos=e.globalPosition().toPoint()-self._win.frameGeometry().topLeft()
+            e.accept()
+        else: super().mousePressEvent(e)
+    def mouseMoveEvent(self,e):
+        if self._drag_pos is not None and (e.buttons()&Qt.MouseButton.LeftButton):
+            self._win.move(e.globalPosition().toPoint()-self._drag_pos); e.accept()
+        else: super().mouseMoveEvent(e)
+    def mouseReleaseEvent(self,e):
+        self._drag_pos=None; super().mouseReleaseEvent(e)
+
+class CaptureActionTile(QToolButton):
+    def __init__(self,label,accent,parent=None):
+        super().__init__(parent)
+        self.accent=accent
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setFixedHeight(64)
+        self.setStyleSheet(f"""
+            QToolButton {{
+                background: {UI_CARD};
+                border: 1px solid {UI_BORDER};
+                border-radius: 9px;
+            }}
+            QToolButton:hover {{
+                background: {color_rgba(accent,0.12)};
+                border: 1px solid {accent};
+            }}
+            QToolButton:pressed {{
+                background: {color_rgba(accent,0.22)};
+            }}
+        """)
+        lay=QVBoxLayout(self); lay.setContentsMargins(4,8,4,7); lay.setSpacing(4)
+        self.icon_label=QLabel(); self.icon_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.icon_label.setStyleSheet("background:transparent;border:none;")
+        self.text_label=QLabel(label); self.text_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.text_label.setStyleSheet(f"color:{CP_TEXT};font-size:7.5pt;font-weight:bold;letter-spacing:0.6px;background:transparent;border:none;")
+        for w in (self.icon_label,self.text_label): w.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        lay.addWidget(self.icon_label,1); lay.addWidget(self.text_label)
+    def set_tile_icon(self,icon):
+        self.icon_label.setPixmap(icon.pixmap(QSize(22,22)))
 
 class FolderCardButton(QToolButton):
     def __init__(self,parent=None):
@@ -662,126 +898,327 @@ class FolderCardButton(QToolButton):
 
 class FolderChooser(QDialog):
     def __init__(self,folders,image,parent=None):
-        super().__init__(parent); self.folders=folders; self.image=image; self.choice=None; self.edit_mode=False; self.setWindowTitle("DESTINATION SELECTOR"); self.setWindowFlags(Qt.WindowType.FramelessWindowHint|Qt.WindowType.WindowStaysOnTopHint); self.setMinimumSize(760,420)
-        root=QVBoxLayout(self); head=QHBoxLayout(); title=QLabel("DESTINATION SELECTOR"); title.setStyleSheet(f"color:{CP_GREEN};font-weight:bold;font-size:12pt;"); head.addWidget(title); head.addStretch(); temp=QPushButton("TEMP IMAGES"); temp.clicked.connect(self.open_temp_folder); head.addWidget(temp); settings=QPushButton("⚙ SETTINGS"); settings.clicked.connect(self.open_settings); head.addWidget(settings); restart=QPushButton("↺ RESTART"); restart.clicked.connect(self.restart); head.addWidget(restart); root.addLayout(head)
-        action_label=QLabel("WHAT DO YOU WANT TO DO WITH THIS SCREENSHOT?"); action_label.setStyleSheet(f"color:{CP_YELLOW};font-weight:bold;"); root.addWidget(action_label)
-        actions=QHBoxLayout(); self.action_buttons={}; self.action_default_texts={}
-        for text,value,color in (("📋 COPY","CLIPBOARD",CP_CYAN),("💾 COPY + PATH","CLIPBOARD_PATH",CP_GREEN),("📁 MOVE TO FOLDER","MOVE_TO_FOLDER",CP_YELLOW),("🌏 OPEN IN CHROME","BROWSER",CP_ORANGE),("🤖 OPEN IN CLAUDE","CLAUDE","#d97757"),("🔍 GOOGLE LENS","GOOGLE_IMG","#4285f4"),("📝 EXTRACT TEXT","OCR","#e040fb")):
-            b=QPushButton(text); b.setStyleSheet(f"QPushButton{{color:{color};}}")
-            if value in ACTION_LABELS:
-                b.setFixedSize(54,44); b.setToolTip(ACTION_LABELS[value])
-                self.action_buttons[value]=b; self.action_default_texts[value]=ACTION_GLYPHS[value]; self.apply_action_icon(value,load_settings().get("action_icons",{}).get(value))
-            if value=="MOVE_TO_FOLDER": b.clicked.connect(self.move_to_folder)
-            elif value=="BROWSER": b.clicked.connect(self.open_browser)
-            elif value=="CLAUDE": b.clicked.connect(self.open_claude)
-            elif value=="GOOGLE_IMG": b.clicked.connect(self.google_images)
-            else: b.clicked.connect(lambda checked=False,v=value:self.choose(v))
-            actions.addWidget(b)
-        root.addLayout(actions)
-        folder_label=QLabel("DESTINATIONS"); folder_label.setStyleSheet(f"color:{CP_SUBTEXT};font-weight:bold;"); root.addWidget(folder_label)
-        self.scroll=QScrollArea(); self.scroll.setWidgetResizable(True); self.host=QWidget(); self.grid=QGridLayout(self.host); self.grid.setSpacing(8); self.scroll.setWidget(self.host); root.addWidget(self.scroll); close=QPushButton("EXIT [ESC]"); close.clicked.connect(self.reject); root.addWidget(close,alignment=Qt.AlignmentFlag.AlignCenter); self.render()
+        super().__init__(parent)
+        self.folders=folders; self.image=image; self.choice=None
+        self.setWindowTitle("CAPTURE STUDIO")
+        self.setWindowFlags(Qt.WindowType.FramelessWindowHint|Qt.WindowType.WindowStaysOnTopHint)
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground,True)
+        self.resize(860,560)
+
+        outer=QVBoxLayout(self); outer.setContentsMargins(14,14,14,14)
+        self.shell=QFrame(self); self.shell.setObjectName("appShell")
+        self.shell.setStyleSheet(f"QFrame#appShell{{background:{UI_SURFACE};border:1px solid {UI_BORDER};border-radius:14px;}}")
+        shadow=QGraphicsDropShadowEffect(self.shell)
+        shadow.setBlurRadius(28); shadow.setOffset(0,8); shadow.setColor(QColor(0,0,0,190))
+        self.shell.setGraphicsEffect(shadow)
+        outer.addWidget(self.shell)
+
+        root=QVBoxLayout(self.shell); root.setContentsMargins(18,14,18,14); root.setSpacing(12)
+
+        # ── Header bar (draggable) ──────────────────────────────────────
+        head=HeaderBar(self,self.shell); head.setStyleSheet("background:transparent;border:none;")
+        hl=QHBoxLayout(head); hl.setContentsMargins(2,0,2,0); hl.setSpacing(8)
+
+        dot=QLabel(); dot.setFixedSize(9,9)
+        dot.setStyleSheet(f"background:{CP_CYAN};border-radius:4px;border:none;")
+        hl.addWidget(dot)
+
+        title=QLabel("CAPTURE STUDIO")
+        title.setStyleSheet(f"color:{CP_TEXT};font-weight:bold;font-size:10.5pt;letter-spacing:1.2px;background:transparent;border:none;")
+        hl.addWidget(title)
+
+        dim_pill=QLabel(f"{image.width}×{image.height}")
+        dim_pill.setStyleSheet(f"color:{CP_CYAN};background:{color_rgba(CP_CYAN,0.10)};border:1px solid {color_rgba(CP_CYAN,0.28)};border-radius:5px;padding:1px 7px;font-size:7.5pt;font-weight:bold;")
+        hl.addWidget(dim_pill)
+        hl.addStretch()
+
+        ghost_qss=f"QToolButton{{background:transparent;border:1px solid transparent;border-radius:7px;padding:4px;}} QToolButton:hover{{background:{UI_CARD_HOVER};border-color:{UI_BORDER};}}"
+        close_qss=f"QToolButton{{background:transparent;border:1px solid transparent;border-radius:7px;padding:4px;}} QToolButton:hover{{background:{color_rgba(CP_RED,0.16)};border-color:{CP_RED};}}"
+
+        for icon_name,tip,cb,qss in (
+            ("folder_open","Open temp screenshots folder",self.open_temp_folder,ghost_qss),
+            ("settings","Customize action icons",self.open_settings,ghost_qss),
+            ("restart","Restart app",self.restart,ghost_qss),
+            ("close","Dismiss (Esc)",self.reject,close_qss),
+        ):
+            tb=QToolButton(); tb.setToolTip(tip); tb.setFixedSize(30,30)
+            tb.setCursor(Qt.CursorShape.PointingHandCursor)
+            tb.setIcon(ui_icon(icon_name,CP_TEXT)); tb.setIconSize(QSize(16,16))
+            tb.setStyleSheet(qss); tb.clicked.connect(cb)
+            hl.addWidget(tb)
+        root.addWidget(head)
+
+        # ── Hero section: Preview + Quick Actions ───────────────────────
+        hero=QHBoxLayout(); hero.setSpacing(14)
+
+        self.preview=CapturePreview(image,self.shell)
+        hero.addWidget(self.preview,5)
+
+        right=QVBoxLayout(); right.setSpacing(8)
+        qa_lbl=QLabel("QUICK ACTIONS")
+        qa_lbl.setStyleSheet(f"color:{UI_MUTED};font-size:7.5pt;font-weight:bold;letter-spacing:1.1px;")
+        right.addWidget(qa_lbl)
+
+        copy_btn=QPushButton("  COPY TO CLIPBOARD")
+        copy_btn.setFixedHeight(42); copy_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        copy_btn.setIcon(ui_icon("copy",CP_CYAN)); copy_btn.setIconSize(QSize(16,16))
+        copy_btn.setToolTip("Copy image to clipboard (Enter / Ctrl+C)")
+        copy_btn.setStyleSheet(f"""
+            QPushButton {{
+                background: {color_rgba(CP_CYAN,0.14)};
+                border: 1px solid {CP_CYAN};
+                border-radius: 9px;
+                color: {CP_CYAN};
+                font-size: 9pt;
+                font-weight: bold;
+                letter-spacing: 0.6px;
+            }}
+            QPushButton:hover {{
+                background: {CP_CYAN};
+                color: #05070a;
+            }}
+            QPushButton:pressed {{
+                background: #00c4d1;
+                color: #05070a;
+            }}
+        """)
+        copy_btn.clicked.connect(lambda:self.choose("CLIPBOARD"))
+        right.addWidget(copy_btn)
+
+        sec_row=QHBoxLayout(); sec_row.setSpacing(8)
+        path_btn=QPushButton(" COPY + PATH")
+        path_btn.setFixedHeight(36); path_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        path_btn.setIcon(ui_icon("copy_path",CP_GREEN)); path_btn.setIconSize(QSize(15,15))
+        path_btn.setToolTip("Save temp PNG and copy image + file path (Ctrl+Shift+C)")
+        path_btn.setStyleSheet(f"QPushButton{{background:{UI_CARD};border:1px solid {UI_BORDER};border-radius:8px;color:{CP_GREEN};font-size:8pt;}} QPushButton:hover{{background:{color_rgba(CP_GREEN,0.12)};border-color:{CP_GREEN};}}")
+        path_btn.clicked.connect(lambda:self.choose("CLIPBOARD_PATH"))
+
+        save_btn=QPushButton(" SAVE AS…")
+        save_btn.setFixedHeight(36); save_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        save_btn.setIcon(ui_icon("save",CP_YELLOW)); save_btn.setIconSize(QSize(15,15))
+        save_btn.setToolTip("Choose any folder to save (Ctrl+S)")
+        save_btn.setStyleSheet(f"QPushButton{{background:{UI_CARD};border:1px solid {UI_BORDER};border-radius:8px;color:{CP_YELLOW};font-size:8pt;}} QPushButton:hover{{background:{color_rgba(CP_YELLOW,0.12)};border-color:{CP_YELLOW};}}")
+        save_btn.clicked.connect(self.move_to_folder)
+        sec_row.addWidget(path_btn); sec_row.addWidget(save_btn)
+        right.addLayout(sec_row)
+
+        send_lbl=QLabel("SEND TO")
+        send_lbl.setStyleSheet(f"color:{UI_MUTED};font-size:7.5pt;font-weight:bold;letter-spacing:1.1px;margin-top:4px;")
+        right.addWidget(send_lbl)
+
+        tiles_row=QHBoxLayout(); tiles_row.setSpacing(8)
+        self.action_buttons={}
+        saved_icons=load_settings().get("action_icons",{})
+        for key,cb in (
+            ("BROWSER",self.open_browser),
+            ("CLAUDE",self.open_claude),
+            ("GOOGLE_IMG",self.google_images),
+            ("OCR",lambda:self.choose("OCR")),
+        ):
+            tile=CaptureActionTile(ACTION_SHORT_LABELS[key],ACTION_COLORS[key])
+            tile.setToolTip(ACTION_LABELS[key])
+            tile.clicked.connect(cb)
+            self.action_buttons[key]=tile
+            self.apply_action_icon(key,saved_icons.get(key))
+            tiles_row.addWidget(tile,1)
+        right.addLayout(tiles_row)
+        hero.addLayout(right,4)
+        root.addLayout(hero)
+
+        # ── Divider ─────────────────────────────────────────────────────
+        div=QFrame(); div.setFixedHeight(1); div.setStyleSheet(f"background:{UI_BORDER};border:none;")
+        root.addWidget(div)
+
+        # ── Destinations header ─────────────────────────────────────────
+        dh=QHBoxLayout(); dh.setSpacing(8)
+        dest_lbl=QLabel("SAVE TO FOLDER")
+        dest_lbl.setStyleSheet(f"color:{UI_MUTED};font-size:7.5pt;font-weight:bold;letter-spacing:1.1px;")
+        dh.addWidget(dest_lbl)
+        hint=QLabel("•  right-click card to edit")
+        hint.setStyleSheet(f"color:#4d5466;font-size:7.5pt;")
+        dh.addWidget(hint)
+        dh.addStretch()
+
+        add_btn=QPushButton(" ADD FOLDER")
+        add_btn.setFixedHeight(28); add_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        add_btn.setIcon(ui_icon("folder_plus",CP_TEXT)); add_btn.setIconSize(QSize(14,14))
+        add_btn.setStyleSheet(f"QPushButton{{background:transparent;border:1px solid {UI_BORDER};border-radius:7px;color:{CP_TEXT};font-size:7.5pt;padding:2px 10px;}} QPushButton:hover{{background:{UI_CARD_HOVER};border-color:{CP_CYAN};color:{CP_CYAN};}}")
+        add_btn.clicked.connect(self.add_folder)
+        dh.addWidget(add_btn)
+        root.addLayout(dh)
+
+        # ── Folder grid ─────────────────────────────────────────────────
+        self.scroll=QScrollArea(); self.scroll.setWidgetResizable(True)
+        self.host=QWidget(); self.host.setStyleSheet("background:transparent;")
+        self.grid=QGridLayout(self.host); self.grid.setContentsMargins(0,0,4,0); self.grid.setSpacing(10)
+        self.scroll.setWidget(self.host)
+        root.addWidget(self.scroll,1)
+
+        # ── Footer shortcut hints ───────────────────────────────────────
+        foot=QHBoxLayout(); foot.setSpacing(14)
+        for key_txt,desc in (("Enter","Copy"),("Ctrl+Shift+C","Copy + Path"),("Ctrl+S","Save As"),("Esc","Close")):
+            chip=QLabel(f"<span style='color:{CP_TEXT};font-weight:bold;'>{key_txt}</span> <span style='color:{UI_MUTED};'>{desc}</span>")
+            chip.setStyleSheet("font-size:7.5pt;")
+            foot.addWidget(chip)
+        foot.addStretch()
+        drag_hint=QLabel("Drag header to move")
+        drag_hint.setStyleSheet("color:#464d5e;font-size:7.5pt;")
+        foot.addWidget(drag_hint)
+        root.addLayout(foot)
+
+        self.render()
+        self._center_on_screen()
+
+    def _center_on_screen(self):
+        screen=QApplication.primaryScreen()
+        if screen:
+            geo=screen.availableGeometry()
+            self.move(geo.center().x()-self.width()//2,geo.center().y()-self.height()//2)
+
     def keyPressEvent(self,e):
-        if e.key()==Qt.Key.Key_Escape: self.reject()
+        k=e.key(); mods=e.modifiers()
+        if k==Qt.Key.Key_Escape: self.reject()
+        elif k in (Qt.Key.Key_Return,Qt.Key.Key_Enter): self.choose("CLIPBOARD")
+        elif (mods&Qt.KeyboardModifier.ControlModifier) and (mods&Qt.KeyboardModifier.ShiftModifier) and k==Qt.Key.Key_C:
+            self.choose("CLIPBOARD_PATH")
+        elif (mods&Qt.KeyboardModifier.ControlModifier) and k==Qt.Key.Key_C:
+            self.choose("CLIPBOARD")
+        elif (mods&Qt.KeyboardModifier.ControlModifier) and k==Qt.Key.Key_S:
+            self.move_to_folder()
+        elif (mods&Qt.KeyboardModifier.ControlModifier) and k==Qt.Key.Key_O:
+            self.choose("OCR")
+
     def open_settings(self):
         SettingsDialog(self).exec()
         icons=load_settings().get("action_icons",{})
         for key in self.action_buttons: self.apply_action_icon(key,icons.get(key))
+
     def apply_action_icon(self,key,svg):
-        button=self.action_buttons[key]
-        button.setIcon(svg_icon(svg))
-        button.setIconSize(QSize(20,20))
-        button.setText("" if svg else self.action_default_texts[key])
+        tile=self.action_buttons[key]
+        icon=svg_icon(svg) if svg else QIcon()
+        if icon.isNull():
+            icon=ui_icon(ACTION_FALLBACK_ICONS[key],ACTION_COLORS[key])
+        tile.set_tile_icon(icon)
+
     def restart(self): os.execv(sys.executable,[sys.executable]+sys.argv)
     def open_temp_folder(self):
         folder=Path(tempfile.gettempdir())/"screenshot_temp"; folder.mkdir(exist_ok=True); os.startfile(str(folder))
-    def toggle_edit(self): self.edit_mode=not self.edit_mode; self.edit_button.setText("EDIT: ON" if self.edit_mode else "EDIT: OFF"); self.render()
+
     def render(self):
         while self.grid.count():
             item=self.grid.takeAt(0)
             if item.widget(): item.widget().deleteLater()
-        items=[(f.get("name") or os.path.basename(f["path"]) or f["path"],f.get("color",CP_GREEN),f.get("icon","▣"),f["path"]) for f in self.folders]
-        for i,item in enumerate(items): self.add_card(i//4,i%4,*item)
-        self.add_card(len(items)//4,len(items)%4,"ADD FOLDER",CP_SUBTEXT,"+","ADD")
-    def add_card(self,row,col,label,color,icon,value):
-        b=FolderCardButton(); b.setFixedSize(160,108); is_folder=value in [f["path"] for f in self.folders]
-        b.setStyleSheet(f"QToolButton{{background:{CP_PANEL};border:none;border-radius:8px;}} QToolButton[cardHover=\"true\"]{{background:#1c1c1c;border:none;}} QToolButton:pressed{{background:#252525;border:none;}}")
-        card_layout=QVBoxLayout(b); card_layout.setContentsMargins(4,0,4,0); card_layout.setSpacing(0)
-        if value in [f["path"] for f in self.folders]:
-            icon_pixmap=QApplication.style().standardIcon(QStyle.StandardPixmap.SP_DirIcon).pixmap(QSize(32,32))
-            tinted=QPixmap(icon_pixmap.size()); tinted.fill(Qt.GlobalColor.transparent)
-            icon_painter=QPainter(tinted); icon_painter.drawPixmap(0,0,icon_pixmap); icon_painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_SourceIn); icon_painter.fillRect(tinted.rect(),QColor(color)); icon_painter.end()
-            icon_label=QLabel(); icon_label.setPixmap(tinted)
-        else:
-            icon_label=QLabel(icon)
-        icon_label.setFixedHeight(29); icon_label.setAlignment(Qt.AlignmentFlag.AlignCenter); icon_label.setStyleSheet(f"color:{color};font-family:'{UI_FONT}';font-size:23pt;border:none;")
-        name_color=color if is_folder else CP_TEXT
-        name_label=QLabel(label.upper()[:16]); name_label.setFixedHeight(16); name_label.setAlignment(Qt.AlignmentFlag.AlignCenter); name_label.setStyleSheet(f"color:{name_color};font-family:'{UI_FONT}';font-size:9pt;border:none;")
-        for child in (icon_label,name_label): child.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
-        card_layout.addWidget(icon_label); card_layout.addWidget(name_label)
-        if value=="ADD": b.clicked.connect(self.add_folder)
-        elif self.edit_mode and value in [f["path"] for f in self.folders]: b.clicked.connect(lambda checked=False,v=value:self.edit_folder(v))
-        elif value=="BROWSER": b.clicked.connect(self.open_browser)
-        elif value=="GOOGLE_IMG": b.clicked.connect(self.google_images)
-        else: b.clicked.connect(lambda checked=False,v=value:self.choose(v))
-        if value in [f["path"] for f in self.folders]:
-            b.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
-            b.customContextMenuRequested.connect(lambda pos,v=value,button=b: self.folder_menu(button.mapToGlobal(pos),v))
+        cols=3
+        for c in range(cols): self.grid.setColumnStretch(c,1)
+        if not self.folders:
+            empty=QLabel("No destination folders yet — click  + ADD FOLDER  above to pin quick-save spots.")
+            empty.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            empty.setStyleSheet(f"color:{UI_MUTED};padding:34px;border:1px dashed {UI_BORDER};border-radius:10px;background:transparent;")
+            self.grid.addWidget(empty,0,0,1,cols)
+            return
+        for i,f in enumerate(self.folders):
+            path=f["path"]
+            name=f.get("name") or os.path.basename(path) or path
+            color=safe_color(f.get("color",CP_GREEN),CP_GREEN)
+            self.add_card(i//cols,i%cols,name,color,path)
+        self.grid.setRowStretch((len(self.folders)-1)//cols+1,1)
+
+    def add_card(self,row,col,label,color,path):
+        b=FolderCardButton()
+        b.setFixedHeight(66)
+        b.setMinimumWidth(180)
+        b.setCursor(Qt.CursorShape.PointingHandCursor)
+        b.setToolTip(path)
+        b.setStyleSheet(f"""
+            QToolButton {{
+                background: {UI_CARD};
+                border: 1px solid {UI_BORDER};
+                border-radius: 10px;
+                padding: 0;
+            }}
+            QToolButton[cardHover="true"] {{
+                background: {UI_CARD_HOVER};
+                border: 1px solid {color};
+            }}
+            QToolButton:pressed {{
+                background: {color_rgba(color,0.16)};
+                border: 1px solid {color};
+            }}
+        """)
+        lay=QHBoxLayout(b); lay.setContentsMargins(12,10,12,10); lay.setSpacing(11)
+
+        badge=QLabel(); badge.setFixedSize(40,40); badge.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        badge.setPixmap(ui_icon("folder",color).pixmap(QSize(21,21)))
+        badge.setStyleSheet(f"background:{color_rgba(color,0.13)};border:1px solid {color_rgba(color,0.28)};border-radius:9px;")
+        lay.addWidget(badge)
+
+        text_col=QVBoxLayout(); text_col.setSpacing(2); text_col.setContentsMargins(0,0,0,0)
+        name_lbl=QLabel(label[:22]); name_lbl.setStyleSheet(f"color:{CP_TEXT};font-weight:bold;font-size:9.5pt;background:transparent;border:none;")
+        path_lbl=QLabel(short_path(path)); path_lbl.setStyleSheet(f"color:{UI_MUTED};font-size:7.5pt;background:transparent;border:none;")
+        text_col.addStretch(); text_col.addWidget(name_lbl); text_col.addWidget(path_lbl); text_col.addStretch()
+        lay.addLayout(text_col,1)
+
+        for w in (badge,name_lbl,path_lbl): w.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        b.clicked.connect(lambda checked=False,v=path:self.choose(v))
+        b.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        b.customContextMenuRequested.connect(lambda pos,v=path,button=b:self.folder_menu(button.mapToGlobal(pos),v))
         self.grid.addWidget(b,row,col)
+
     def choose(self,value): self.choice=value; self.accept()
     def move_to_folder(self):
-        folder=QFileDialog.getExistingDirectory(self,"Move Screenshot To")
-        if folder:
-            self.choice=folder; self.accept()
+        folder=QFileDialog.getExistingDirectory(self,"Save Screenshot To")
+        if folder: self.choice=folder; self.accept()
+
     def folder_menu(self,global_pos,path):
-        menu=QMenu(self); menu.setMinimumWidth(150); menu.setStyleSheet(f"QMenu{{background:{CP_PANEL};color:{CP_TEXT};border:1px solid {CP_CYAN};font-family:'{UI_FONT}';font-size:10pt;padding:4px;}} QMenu::item{{padding:6px 18px;}} QMenu::item:selected{{background:{CP_CYAN};color:{CP_BG};}} QMenu::separator{{height:1px;background:{CP_DIM};margin:4px 8px;}}")
-        rename=menu.addAction("Rename"); color=menu.addAction("Color"); menu.addSeparator(); remove=menu.addAction("Remove")
+        menu=QMenu(self); menu.setMinimumWidth(160)
+        menu.setStyleSheet(f"""
+            QMenu{{background:#141720;color:{CP_TEXT};border:1px solid {UI_BORDER};border-radius:8px;font-family:'{UI_FONT}';font-size:9pt;padding:5px;}}
+            QMenu::item{{padding:7px 16px;border-radius:5px;}}
+            QMenu::item:selected{{background:{color_rgba(CP_CYAN,0.18)};color:{CP_CYAN};}}
+            QMenu::separator{{height:1px;background:{UI_BORDER};margin:4px 8px;}}
+        """)
+        rename=menu.addAction("Rename")
+        color=menu.addAction("Change Color")
+        open_dir=menu.addAction("Open Folder")
+        menu.addSeparator()
+        remove=menu.addAction("Remove")
         action=menu.exec(global_pos)
         if action==rename: self.rename_folder(path)
         elif action==color: self.color_folder(path)
+        elif action==open_dir and os.path.isdir(path): os.startfile(path)
         elif action==remove: self.remove_folder(path)
+
     def folder_index(self,path): return next(i for i,f in enumerate(self.folders) if f["path"]==path)
     def rename_folder(self,path):
         i=self.folder_index(path); old=self.folders[i].get("name") or os.path.basename(path) or path
-        name,ok=QInputDialog.getText(self,"Rename Folder Button","Displayed name:",text=old)
+        name,ok=QInputDialog.getText(self,"Rename Folder","Display name:",text=old)
         if ok and name.strip(): self.folders[i]["name"]=name.strip(); save_folders(self.folders); self.render()
     def color_folder(self,path):
-        i=self.folder_index(path); c=QColorDialog.getColor(QColor(self.folders[i].get("color",CP_GREEN)),self,"Choose Folder Color")
+        i=self.folder_index(path); c=QColorDialog.getColor(QColor(safe_color(self.folders[i].get("color",CP_GREEN))),"Choose Folder Color" if False else self,"Choose Folder Color")
         if c.isValid(): self.folders[i]["color"]=c.name(); save_folders(self.folders); self.render()
-    def icon_folder(self,path):
-        i=self.folder_index(path); icon,ok=QInputDialog.getText(self,"Folder Icon","Enter an emoji or Unicode glyph:",text=self.folders[i].get("icon","▣"))
-        if ok and icon.strip(): self.folders[i]["icon"]=icon.strip(); save_folders(self.folders); self.render()
     def remove_folder(self,path):
         i=self.folder_index(path)
-        if QMessageBox.question(self,"Remove Folder Button","Remove this folder button?",QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No)==QMessageBox.StandardButton.Yes:
+        if QMessageBox.question(self,"Remove Folder","Remove this destination card?",QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No)==QMessageBox.StandardButton.Yes:
             self.folders.pop(i); save_folders(self.folders); self.render()
     def add_folder(self):
         path=QFileDialog.getExistingDirectory(self,"Select Folder to Add")
         if path:
-            c=QColorDialog.getColor(QColor(CP_GREEN),self,"Choose Folder Color"); self.folders.append({"path":path,"color":c.name() if c.isValid() else CP_GREEN}); save_folders(self.folders); self.render()
-    def edit_folder(self,path):
-        i=next(i for i,f in enumerate(self.folders) if f["path"]==path)
-        current=self.folders[i].get("icon","▣")
-        icon,ok=QInputDialog.getText(self,"Folder Icon","Enter an emoji or Unicode glyph:",text=current)
-        if ok and icon.strip(): self.folders[i]["icon"]=icon.strip()
-        c=QColorDialog.getColor(QColor(self.folders[i].get("color",CP_GREEN)),self,"Choose Folder Color")
-        if c.isValid(): self.folders[i]["color"]=c.name()
-        if (ok and icon.strip()) or c.isValid(): save_folders(self.folders); self.render()
+            c=QColorDialog.getColor(QColor(CP_CYAN),self,"Choose Accent Color")
+            self.folders.append({"path":path,"color":c.name() if c.isValid() else CP_CYAN})
+            save_folders(self.folders); self.render()
     def open_browser(self):
         f=Path(tempfile.gettempdir())/f"screenshot_{datetime.now():%Y%m%d_%H%M%S}.png"; self.image.save(f); subprocess.Popen(["cmd","/c","start","","chrome",str(f)]); self.accept()
     def open_claude(self):
-        # Claude's chat page accepts pasted images. Leave the capture on the
-        # clipboard, then open the requested chat so it can be pasted there.
         if not copy_image_for_browser(self.image):
             QMessageBox.warning(self,"Clipboard error","Could not copy the screenshot. Please try again.")
             return
         os.startfile(CLAUDE_CHAT_URL)
-        self.choice = "CLAUDE"
+        self.choice="CLAUDE"
         self.accept()
-        # Launch the paste helper script in the background (pythonw = no console)
-        paste_script = BASE_DIR / "paste_to_claude.py"
-        pythonw = Path(sys.executable).with_name("pythonw.exe")
-        subprocess.Popen([str(pythonw), str(paste_script)], 
-                        creationflags=subprocess.CREATE_NO_WINDOW if hasattr(subprocess, 'CREATE_NO_WINDOW') else 0)
+        paste_script=BASE_DIR/"paste_to_claude.py"
+        pythonw=Path(sys.executable).with_name("pythonw.exe")
+        subprocess.Popen([str(pythonw),str(paste_script)],
+                         creationflags=subprocess.CREATE_NO_WINDOW if hasattr(subprocess,'CREATE_NO_WINDOW') else 0)
     def google_images(self):
         f=Path(tempfile.gettempdir())/"google_img_search.png"; self.image.save(f); copy_image_for_browser(self.image); self.accept(); subprocess.Popen(["cmd","/c","start","","chrome","https://lens.google.com/"])
 
@@ -808,13 +1245,63 @@ class OCRWorker(QThread):
 
 class OCRDialog(QDialog):
     def __init__(self,image,parent=None):
-        super().__init__(parent); self.setWindowTitle("OCR EXTRACTION"); self.resize(650,500); l=QVBoxLayout(self); self.title=QLabel("SELECT EXTRACTION MODE"); self.title.setStyleSheet("color:#e040fb;font-weight:bold;"); l.addWidget(self.title); row=QHBoxLayout()
-        for text,mode in (("ENGLISH ONLY","en"),("BANGLA ONLY","bn"),("MIXED (EN + BN)","mixed")):
-            b=QPushButton(text); b.clicked.connect(lambda checked=False,m=mode:self.start(image,m)); row.addWidget(b)
-        l.addLayout(row); self.text=QTextEdit(); l.addWidget(self.text); self.worker=None
-    def start(self,image,mode): self.title.setText("EXTRACTING... PLEASE WAIT"); self.worker=OCRWorker(image,mode); self.worker.done.connect(self.show_result); self.worker.start()
+        super().__init__(parent)
+        self.setWindowTitle("OCR Text Extraction")
+        self.resize(680,520)
+        self.worker=None
+        root=QVBoxLayout(self); root.setContentsMargins(20,18,20,18); root.setSpacing(12)
+
+        head=QHBoxLayout()
+        self.title=QLabel("EXTRACT TEXT")
+        self.title.setStyleSheet("color:#e040fb;font-weight:bold;font-size:11.5pt;letter-spacing:1px;")
+        self.status=QLabel("Choose a language mode")
+        self.status.setStyleSheet(f"color:{UI_MUTED};font-size:8.5pt;")
+        head.addWidget(self.title); head.addStretch(); head.addWidget(self.status)
+        root.addLayout(head)
+
+        row=QHBoxLayout(); row.setSpacing(8)
+        self.mode_btns=[]
+        for text,mode in (("ENGLISH","en"),("BANGLA","bn"),("MIXED  (EN + BN)","mixed")):
+            b=QPushButton(text); b.setFixedHeight(36); b.setCursor(Qt.CursorShape.PointingHandCursor)
+            b.setStyleSheet(f"QPushButton{{background:{UI_CARD};border:1px solid {UI_BORDER};border-radius:8px;color:{CP_TEXT};}} QPushButton:hover{{border-color:#e040fb;color:#e040fb;background:{color_rgba('#e040fb',0.12)};}}")
+            b.clicked.connect(lambda checked=False,m=mode:self.start(image,m))
+            self.mode_btns.append(b); row.addWidget(b,1)
+        root.addLayout(row)
+
+        self.text=QTextEdit()
+        self.text.setPlaceholderText("Extracted text will appear here…")
+        root.addWidget(self.text,1)
+
+        foot=QHBoxLayout(); foot.setSpacing(8); foot.addStretch()
+        self.copy_btn=QPushButton(" COPY TEXT")
+        self.copy_btn.setFixedHeight(36); self.copy_btn.setEnabled(False)
+        self.copy_btn.setIcon(ui_icon("copy",CP_CYAN)); self.copy_btn.setIconSize(QSize(15,15))
+        self.copy_btn.setStyleSheet(f"QPushButton{{background:{color_rgba(CP_CYAN,0.14)};border:1px solid {CP_CYAN};border-radius:8px;color:{CP_CYAN};padding:0 16px;}} QPushButton:hover{{background:{CP_CYAN};color:#000;}} QPushButton:disabled{{background:{UI_CARD};border-color:{UI_BORDER};color:{UI_MUTED};}}")
+        self.copy_btn.clicked.connect(self.copy_text)
+        close=QPushButton("CLOSE"); close.setFixedHeight(36)
+        close.clicked.connect(self.accept)
+        foot.addWidget(self.copy_btn); foot.addWidget(close)
+        root.addLayout(foot)
+
+    def start(self,image,mode):
+        self.status.setText("Extracting… please wait")
+        self.status.setStyleSheet(f"color:{CP_YELLOW};font-size:8.5pt;font-weight:bold;")
+        for b in self.mode_btns: b.setEnabled(False)
+        self.worker=OCRWorker(image,mode)
+        self.worker.done.connect(self.show_result)
+        self.worker.start()
+
     def show_result(self,mode,text):
-        self.title.setText(f"EXTRACTED TEXT ({mode})"); self.text.setPlainText(text); b=QPushButton("COPY TO CLIPBOARD"); b.clicked.connect(lambda:QApplication.clipboard().setText(self.text.toPlainText())); self.layout().addWidget(b)
+        for b in self.mode_btns: b.setEnabled(True)
+        self.status.setText(f"Done  •  {mode}")
+        self.status.setStyleSheet(f"color:{CP_GREEN};font-size:8.5pt;font-weight:bold;")
+        self.text.setPlainText(text)
+        self.copy_btn.setText(" COPY TEXT")
+        self.copy_btn.setEnabled(bool(text.strip()))
+
+    def copy_text(self):
+        QApplication.clipboard().setText(self.text.toPlainText())
+        self.copy_btn.setText(" COPIED!")
 
 def main():
     app=QApplication.instance() or QApplication(sys.argv)
