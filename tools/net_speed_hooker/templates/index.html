@@ -150,6 +150,7 @@
         <div class="graph-stage">
           <canvas id="mainGraph"></canvas>
           <div class="graph-tooltip" id="graphTooltip"></div>
+          <div class="selection-card" id="selectionCard"></div>
         </div>
         <div class="graph-axis-line" id="graphAxis"></div>
       </div>
@@ -418,6 +419,16 @@
   <section class="main-area view-panel" id="page-settings">
     <div class="page-scroll">
       <div class="settings-inner">
+        <div class="settings-topbar">
+          <div>
+            <div class="card-title">Settings &amp; Customization</div>
+            <div class="form-desc">All changes auto-save immediately • or press Save</div>
+          </div>
+          <div class="btn-group" style="align-items:center;">
+            <span class="save-status" id="settingsSaveStatus"></span>
+            <button class="btn primary" id="saveSettingsTopBtn">Save Changes</button>
+          </div>
+        </div>
         <div class="settings-grid">
           <div class="card">
             <div class="card-header"><div class="card-title">Appearance & Units</div></div>

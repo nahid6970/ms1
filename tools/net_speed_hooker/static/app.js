@@ -46,6 +46,14 @@ const STATE = {
   systemFonts: [],
   lastData: null,
   hoverIdx: -1,
+  // Graph drag-selection state
+  selDragging: false,
+  selStartPctLocal: -1,
+  selEndPctLocal: -1,
+  selStartTs: 0,
+  selEndTs: 0,
+  selSort: "total", // "total" | "dl" | "ul"
+  selData: null,
   calYear: new Date().getFullYear(),
   calMonth: new Date().getMonth(),
   calDate: new Date().toISOString().slice(0, 10),
@@ -382,6 +390,7 @@ function renderFontControls() {
       syncCustomSelect(sel);
       renderGraphs();
       if (STATE.lastData && STATE.subview === "usage") renderUsageCharts(STATE.lastData);
+      scheduleAutoSaveSettings();
     };
     sel.addEventListener("change", updatePreview);
     inp.addEventListener("input", updatePreview);
@@ -578,8 +587,33 @@ function drawSplineChart(canvas, timeline, opts = {}) {
   }
   ctx.restore();
 
+  // Drag-selection spotlight region (GlassWire graph slice inspector)
+  if (!opts.mini && STATE.selStartPctLocal >= 0 && STATE.selEndPctLocal >= 0) {
+    const p0 = clamp(Math.min(STATE.selStartPctLocal, STATE.selEndPctLocal), 0, 1);
+    const p1 = clamp(Math.max(STATE.selStartPctLocal, STATE.selEndPctLocal), 0, 1);
+    const sx0 = p0 * w;
+    const sx1 = p1 * w;
+    if (sx1 - sx0 >= 4) {
+      // Gently dim unselected outside regions
+      ctx.fillStyle = "rgba(8, 6, 26, 0.36)";
+      ctx.fillRect(0, topPad, sx0, plotH);
+      ctx.fillRect(sx1, topPad, w - sx1, plotH);
+
+      // Subtle glowing selection fill + crisp vertical boundaries
+      ctx.fillStyle = "rgba(124, 182, 255, 0.11)";
+      ctx.fillRect(sx0, topPad, sx1 - sx0, plotH);
+
+      ctx.strokeStyle = cssVar("--accent");
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(sx0, topPad); ctx.lineTo(sx0, h);
+      ctx.moveTo(sx1, topPad); ctx.lineTo(sx1, h);
+      ctx.stroke();
+    }
+  }
+
   // Soft hover spotlight band + dual-ring active dots
-  if (!opts.mini && opts.hoverIdx >= 0 && opts.hoverIdx < timeline.length) {
+  if (!opts.mini && !STATE.selDragging && opts.hoverIdx >= 0 && opts.hoverIdx < timeline.length) {
     const dp = dlPts[opts.hoverIdx];
     const up = ulPts[opts.hoverIdx];
     const hx = dp.x;
@@ -1199,16 +1233,213 @@ function initScrubber() {
   window.addEventListener("mouseup", () => { if (mode) { mode = null; pollState(); } });
 }
 
-// ── Floating Hover Tooltip ───────────────────────────────────────────────────
+function fmtDuration(sec) {
+  if (sec < 60) return `${sec}s`;
+  if (sec < 3600) {
+    const m = Math.floor(sec / 60), s = sec % 60;
+    return s ? `${m}m ${s}s` : `${m}m`;
+  }
+  if (sec < 86400) {
+    const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60);
+    return m ? `${h}h ${m}m` : `${h}h`;
+  }
+  const d = Math.round(sec / 86400);
+  return `${d}d`;
+}
+
+function clearGraphSelection() {
+  STATE.selDragging = false;
+  STATE.selStartPctLocal = -1;
+  STATE.selEndPctLocal = -1;
+  STATE.selStartTs = 0;
+  STATE.selEndTs = 0;
+  STATE.selData = null;
+  const card = document.getElementById("selectionCard");
+  if (card) card.classList.remove("open");
+  renderGraphs();
+}
+
+function positionSelectionCard() {
+  const card = document.getElementById("selectionCard");
+  const canvas = document.getElementById("mainGraph");
+  if (!card || !canvas || !card.classList.contains("open")) return;
+  const rect = canvas.getBoundingClientRect();
+  const p0 = clamp(Math.min(STATE.selStartPctLocal, STATE.selEndPctLocal), 0, 1);
+  const p1 = clamp(Math.max(STATE.selStartPctLocal, STATE.selEndPctLocal), 0, 1);
+  const cardW = card.offsetWidth || 320;
+  const xRight = p1 * rect.width;
+  const xLeft = p0 * rect.width;
+  let left = xRight + 14;
+  if (left + cardW > rect.width - 10) {
+    left = xLeft - cardW - 14;
+  }
+  if (left < 10) {
+    left = clamp(((xLeft + xRight) / 2) - cardW / 2, 10, Math.max(10, rect.width - cardW - 10));
+  }
+  card.style.left = `${left}px`;
+  card.style.top = `42px`;
+}
+
+function renderSelectionCard() {
+  const card = document.getElementById("selectionCard");
+  const d = STATE.selData;
+  if (!card || !d) return;
+
+  const sortKey = STATE.selSort || "total";
+  const apps = [...(d.apps || [])]
+    .sort((a, b) => (b[sortKey] || 0) - (a[sortKey] || 0))
+    .slice(0, 15);
+  const maxV = Math.max(...apps.map(a => a[sortKey] || 0), 1);
+
+  const rangeLabel = d.duration_sec > 86400
+    ? `${fmtClock(d.start_ts)} → ${fmtClock(d.end_ts)}`
+    : `${new Date(d.start_ts * 1000).toLocaleTimeString([], { hour12: false })} → ${new Date(d.end_ts * 1000).toLocaleTimeString([], { hour12: false })}`;
+
+  const rowsHtml = apps.length
+    ? apps.map(a => {
+        const dlW = a.total > 0 ? (a.dl / maxV) * 100 : 0;
+        const ulW = a.total > 0 ? (a.ul / maxV) * 100 : 0;
+        const valShow = sortKey === "dl" ? a.dl : (sortKey === "ul" ? a.ul : a.total);
+        return `
+          <div class="sel-row" onclick="toggleFilter('filterApp', ${esc(JSON.stringify(a.name))})">
+            <div class="sel-row-top">
+              <span class="app-avatar" style="background:${avatarColor(a.name)};width:19px;height:19px;font-size:9px;">${esc(appGlyph(a.name))}</span>
+              <span class="sel-row-name" title="${esc(a.name)}">${esc(a.name)}</span>
+              <span class="sel-row-val">${fmtBytes(valShow)}</span>
+            </div>
+            <div class="item-bars"><div class="bar-dl" style="width:${dlW.toFixed(1)}%"></div><div class="bar-ul" style="width:${ulW.toFixed(1)}%"></div></div>
+            <div class="sel-row-sub"><span>↓ ${fmtBytes(a.dl)}</span><span>↑ ${fmtBytes(a.ul)}</span></div>
+          </div>`;
+      }).join("")
+    : `<div class="empty-state" style="padding:14px;">No app traffic in selected range</div>`;
+
+  card.innerHTML = `
+    <div class="sel-head">
+      <div class="sel-range-title">${esc(rangeLabel)}<span class="sel-dur">${fmtDuration(d.duration_sec)}</span></div>
+      <div class="sel-actions">
+        <button class="sel-btn" id="selZoomBtn" title="Zoom scrubber to this range">Zoom</button>
+        <button class="sel-btn close" id="selCloseBtn" title="Clear selection (Esc)">×</button>
+      </div>
+    </div>
+    <div class="sel-summary">
+      <span class="dl">↓ ${fmtBytes(d.dl_total)}</span>
+      <span class="ul">↑ ${fmtBytes(d.ul_total)}</span>
+      <span class="tot">Total ${fmtBytes(d.total)}</span>
+    </div>
+    <div class="sel-tabs">
+      <button class="sel-tab ${sortKey === "total" ? "active" : ""}" data-selsort="total">All</button>
+      <button class="sel-tab ${sortKey === "dl" ? "active" : ""}" data-selsort="dl">↓ Download</button>
+      <button class="sel-tab ${sortKey === "ul" ? "active" : ""}" data-selsort="ul">↑ Upload</button>
+    </div>
+    <div class="sel-list">${rowsHtml}</div>
+    <div class="sel-hint">Click an app to filter • Esc to close</div>`;
+
+  card.classList.add("open");
+  positionSelectionCard();
+
+  card.querySelectorAll(".sel-tab").forEach(btn => {
+    btn.addEventListener("click", () => {
+      STATE.selSort = btn.dataset.selsort;
+      renderSelectionCard();
+    });
+  });
+  card.querySelector("#selCloseBtn").addEventListener("click", clearGraphSelection);
+  card.querySelector("#selZoomBtn").addEventListener("click", () => {
+    const p0 = Math.min(STATE.selStartPctLocal, STATE.selEndPctLocal);
+    const p1 = Math.max(STATE.selStartPctLocal, STATE.selEndPctLocal);
+    const span = STATE.endPct - STATE.startPct;
+    STATE.startPct = clamp(STATE.startPct + p0 * span, 0, 0.96);
+    STATE.endPct = clamp(STATE.startPct + (p1 - p0) * span, STATE.startPct + 0.04, 1);
+    clearGraphSelection();
+    updateScrubberUI();
+    pollState();
+  });
+}
+
+async function fetchSelectionBreakdown() {
+  const qs = new URLSearchParams({
+    start_ts: STATE.selStartTs,
+    end_ts: STATE.selEndTs,
+    scope: STATE.scope,
+  });
+  try {
+    const res = await fetch(`/api/selection?${qs}`);
+    STATE.selData = await res.json();
+    renderSelectionCard();
+  } catch (err) {
+    console.error("selection fetch error:", err);
+  }
+}
+
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape" && document.getElementById("selectionCard")?.classList.contains("open")) {
+    clearGraphSelection();
+  }
+});
+
+// ── Floating Hover Tooltip + Click-and-Drag Range Selection ─────────────────
 function initGraphHover() {
   const canvas = document.getElementById("mainGraph");
   const tt = document.getElementById("graphTooltip");
-  canvas.addEventListener("mousemove", e => {
+  let dragStartPx = 0;
+
+  const getSliced = () => {
     const tl = STATE.lastData?.timeline || [];
-    if (tl.length < 2) return;
+    if (tl.length < 2) return [];
     const i0 = Math.floor(STATE.startPct * (tl.length - 1));
     const i1 = Math.max(i0 + 2, Math.ceil(STATE.endPct * tl.length));
-    const sliced = tl.slice(i0, i1);
+    return tl.slice(i0, i1);
+  };
+
+  canvas.addEventListener("mousedown", e => {
+    if (e.button !== 0) return;
+    const sliced = getSliced();
+    if (sliced.length < 2) return;
+    const rect = canvas.getBoundingClientRect();
+    const frac = clamp((e.clientX - rect.left) / rect.width, 0, 1);
+    dragStartPx = e.clientX;
+    STATE.selDragging = true;
+    STATE.selStartPctLocal = frac;
+    STATE.selEndPctLocal = frac;
+    tt.style.display = "none";
+    document.getElementById("selectionCard").classList.remove("open");
+    e.preventDefault();
+  });
+
+  window.addEventListener("mousemove", e => {
+    if (!STATE.selDragging) return;
+    const rect = canvas.getBoundingClientRect();
+    STATE.selEndPctLocal = clamp((e.clientX - rect.left) / rect.width, 0, 1);
+    renderGraphs();
+  });
+
+  window.addEventListener("mouseup", e => {
+    if (!STATE.selDragging) return;
+    STATE.selDragging = false;
+    const moved = Math.abs(e.clientX - dragStartPx);
+    if (moved < 6) {
+      clearGraphSelection();
+      return;
+    }
+    const sliced = getSliced();
+    if (sliced.length < 2) {
+      clearGraphSelection();
+      return;
+    }
+    const p0 = clamp(Math.min(STATE.selStartPctLocal, STATE.selEndPctLocal), 0, 1);
+    const p1 = clamp(Math.max(STATE.selStartPctLocal, STATE.selEndPctLocal), 0, 1);
+    const i0 = clamp(Math.floor(p0 * (sliced.length - 1)), 0, sliced.length - 1);
+    const i1 = clamp(Math.ceil(p1 * (sliced.length - 1)), i0, sliced.length - 1);
+    STATE.selStartTs = sliced[i0].ts;
+    STATE.selEndTs = Math.max(sliced[i0].ts + 1, sliced[i1].ts);
+    renderGraphs();
+    fetchSelectionBreakdown();
+  });
+
+  canvas.addEventListener("mousemove", e => {
+    if (STATE.selDragging) return;
+    const sliced = getSliced();
+    if (sliced.length < 2) return;
     const rect = canvas.getBoundingClientRect();
     const x = e.clientX - rect.left;
     const y = e.clientY - rect.top;
@@ -1225,16 +1456,18 @@ function initGraphHover() {
       <div class="tt-row"><span><i class="lg-dot dl"></i>Download</span><b>${fmtBytes(p.dl, true)}</b></div>
       <div class="tt-row"><span><i class="lg-dot ul"></i>Upload</span><b>${fmtBytes(p.ul, true)}</b></div>
       <div class="tt-split-bar"><div class="bar-dl" style="width:${dlPct.toFixed(1)}%"></div><div class="bar-ul" style="width:${ulPct.toFixed(1)}%"></div></div>
-      ${p.top_app ? `<div class="tt-app">Top app: <b>${esc(p.top_app)}</b></div>` : `<div class="tt-app">Idle</div>`}`;
+      ${p.top_app ? `<div class="tt-app">Top app: <b>${esc(p.top_app)}</b></div>` : `<div class="tt-app">Idle</div>`}
+      <div class="tt-app" style="opacity:0.65;margin-top:2px;">Drag to inspect range</div>`;
 
     const ttW = tt.offsetWidth || 180;
-    const ttH = tt.offsetHeight || 105;
+    const ttH = tt.offsetHeight || 115;
     const left = x + 18 + ttW > rect.width ? Math.max(8, x - ttW - 18) : x + 18;
     const top = clamp(y - ttH / 2, 10, Math.max(10, rect.height - ttH - 10));
     tt.style.left = `${left}px`;
     tt.style.top = `${top}px`;
     renderGraphs();
   });
+
   canvas.addEventListener("mouseleave", () => {
     STATE.hoverIdx = -1;
     tt.style.display = "none";
@@ -1422,7 +1655,19 @@ document.getElementById("resetFontsBtn").addEventListener("click", async () => {
   renderFontControls();
   await fetch("/api/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fonts: STATE.settings.fonts }) });
 });
-document.getElementById("saveSettingsBtn").addEventListener("click", async () => {
+let _autoSaveTimer = null;
+let _saveToastTimer = null;
+
+function showSaveStatus(text = "Saved ✓") {
+  const el = document.getElementById("settingsSaveStatus");
+  if (!el) return;
+  el.textContent = text;
+  el.classList.add("show");
+  clearTimeout(_saveToastTimer);
+  _saveToastTimer = setTimeout(() => el.classList.remove("show"), 1800);
+}
+
+async function persistSettings(fromButton = null) {
   const payload = {
     theme: document.getElementById("setTheme").value,
     unit: document.getElementById("setUnit").value,
@@ -1432,15 +1677,34 @@ document.getElementById("saveSettingsBtn").addEventListener("click", async () =>
     alert_spike_mbs: Number(document.getElementById("setSpike").value) || 0,
     fonts: STATE.settings.fonts || DEFAULT_FONTS,
   };
-  await fetch("/api/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+  await fetch("/api/settings", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  STATE.settings = { ...STATE.settings, ...payload };
   applyTheme(payload.theme);
   applyFonts(payload.fonts);
-  const btn = document.getElementById("saveSettingsBtn");
-  const old = btn.textContent;
-  btn.textContent = "Saved ✓";
-  setTimeout(() => (btn.textContent = old), 1400);
+  showSaveStatus("Saved ✓");
+  if (fromButton) {
+    const old = fromButton.textContent;
+    fromButton.textContent = "Saved ✓";
+    setTimeout(() => (fromButton.textContent = old), 1400);
+  }
   pollState();
+}
+
+function scheduleAutoSaveSettings() {
+  clearTimeout(_autoSaveTimer);
+  _autoSaveTimer = setTimeout(() => persistSettings(), 220);
+}
+
+["setTheme", "setUnit", "setGeo", "setDns", "setNewApp"].forEach(id => {
+  document.getElementById(id).addEventListener("change", () => persistSettings());
 });
+document.getElementById("setSpike").addEventListener("input", scheduleAutoSaveSettings);
+document.getElementById("saveSettingsBtn").addEventListener("click", function () { persistSettings(this); });
+document.getElementById("saveSettingsTopBtn").addEventListener("click", function () { persistSettings(this); });
 document.getElementById("clearCacheBtn").addEventListener("click", async () => {
   await fetch("/api/cache/clear", { method: "POST" });
   alert("DNS & GeoIP caches cleared.");
@@ -1462,6 +1726,7 @@ document.getElementById("shutdownBtn").addEventListener("click", async () => {
 
 window.addEventListener("resize", () => {
   renderGraphs();
+  positionSelectionCard();
   if (STATE.page === "monitor" && STATE.subview === "usage" && STATE.lastData) renderUsageCharts(STATE.lastData);
   if (STATE.page === "monitor" && STATE.subview === "calendar") renderCalBarChart();
 });

@@ -1504,6 +1504,85 @@ class TrafficEngine:
         }
 
 
+    def query_ts_range(self, start_ts, end_ts, scope="all"):
+        """Return exact DL/UL totals and top apps for a user-dragged [start_ts, end_ts] slice."""
+        start_ts = int(min(start_ts, end_ts))
+        end_ts = int(max(start_ts, end_ts))
+        if end_ts <= start_ts:
+            end_ts = start_ts + 1
+
+        apps_acc = {}
+        wan_dl = wan_ul = lan_dl = lan_ul = 0
+        used_fine = False
+
+        with self.lock:
+            oldest_fine = self.fine_buckets[0]["ts"] if self.fine_buckets else None
+            oldest_coarse = self.coarse_buckets[0]["ts"] if self.coarse_buckets else None
+
+            if oldest_fine is not None and start_ts >= oldest_fine - 1:
+                used_fine = True
+                src = [b for b in self.fine_buckets if start_ts <= b["ts"] <= end_ts]
+                if start_ts <= self._curr["ts"] <= end_ts:
+                    src.append(self._curr)
+            elif oldest_coarse is not None and start_ts >= oldest_coarse - 10:
+                src = [b for b in self.coarse_buckets if (b["ts"] + 10) >= start_ts and b["ts"] <= end_ts]
+                if (self._coarse_acc["ts"] + 10) >= start_ts and self._coarse_acc["ts"] <= end_ts:
+                    src.append(self._coarse_acc)
+            else:
+                src = []
+
+            for b in src:
+                wan_dl += b["wan_dl"]
+                wan_ul += b["wan_ul"]
+                lan_dl += b["lan_dl"]
+                lan_ul += b["lan_ul"]
+                app_map = b["apps_wan"] if scope == "wan" else (b["apps_lan"] if scope == "lan" else b["apps"])
+                for name, (dl, ul) in app_map.items():
+                    cur = apps_acc.get(name)
+                    if cur is None:
+                        apps_acc[name] = [dl, ul]
+                    else:
+                        cur[0] += dl
+                        cur[1] += ul
+
+        source = "live_1s" if used_fine else ("live_10s" if src else "daily")
+        if not src:
+            # Older historical selection: read from daily_traffic
+            sd = datetime.fromtimestamp(start_ts).strftime("%Y-%m-%d")
+            ed = datetime.fromtimestamp(end_ts).strftime("%Y-%m-%d")
+            for name, dl, ul in self.db.get_daily_range_apps(sd, ed):
+                apps_acc[name] = [dl, ul]
+                wan_dl += dl
+                wan_ul += ul
+
+        if scope == "wan":
+            tot_dl, tot_ul = wan_dl, wan_ul
+        elif scope == "lan":
+            tot_dl, tot_ul = lan_dl, lan_ul
+        else:
+            tot_dl, tot_ul = wan_dl + lan_dl, wan_ul + lan_ul
+
+        apps = [
+            {"name": n, "dl": v[0], "ul": v[1], "total": v[0] + v[1]}
+            for n, v in apps_acc.items()
+            if (v[0] + v[1]) > 0
+        ]
+        apps.sort(key=lambda x: x["total"], reverse=True)
+
+        return {
+            "start_ts": start_ts,
+            "end_ts": end_ts,
+            "duration_sec": max(1, end_ts - start_ts),
+            "source": source,
+            "dl_total": tot_dl,
+            "ul_total": tot_ul,
+            "total": tot_dl + tot_ul,
+            "wan_total": wan_dl + wan_ul,
+            "lan_total": lan_dl + lan_ul,
+            "apps": apps[:40],
+        }
+
+
 # ── Dual-Stack IPv4+IPv6 WinDivert Capture Thread ────────────────────────────
 class NetworkThread(threading.Thread):
     def __init__(self, engine):
@@ -1989,6 +2068,15 @@ def create_flask_app(ctrl, on_restart, on_shutdown):
         data["blocked"] = ctrl.blocked_exe
         data["unread_alerts"] = ctrl.db.get_unread_count()
         return jsonify(data)
+
+    @app.route("/api/selection")
+    def api_selection():
+        start_ts = request.args.get("start_ts", 0, type=int)
+        end_ts = request.args.get("end_ts", 0, type=int)
+        scope = request.args.get("scope", "all")
+        if start_ts <= 0 or end_ts <= 0:
+            return jsonify({"apps": [], "dl_total": 0, "ul_total": 0, "total": 0})
+        return jsonify(ctrl.engine.query_ts_range(start_ts, end_ts, scope=scope))
 
     @app.route("/api/connections")
     def api_connections():
