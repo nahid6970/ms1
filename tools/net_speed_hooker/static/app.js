@@ -328,6 +328,18 @@ function appGlyph(name) {
   return (name[0] || "?").toUpperCase();
 }
 
+const _iconMissSet = new Set();
+
+function renderAppIcon(name, sm = false) {
+  const cls = sm ? "app-icon-wrap sm" : "app-icon-wrap";
+  const fb = `<span class="app-avatar-fb">${esc(appGlyph(name))}</span>`;
+  if (!name || name === "[SYSTEM/OTHER/VPN]" || _iconMissSet.has(name)) {
+    return `<span class="${cls}" style="--av:${avatarColor(name || "?")}">${fb}</span>`;
+  }
+  const src = `/api/icon?name=${encodeURIComponent(name)}`;
+  return `<span class="${cls}" style="--av:${avatarColor(name)}">${fb}<img class="app-real-icon" src="${src}" alt="" loading="lazy" onload="this.parentElement.classList.add('has-img')" onerror="_iconMissSet.add(${esc(JSON.stringify(name))});this.remove();" /></span>`;
+}
+
 // ── System Font Application & Picker UI ──────────────────────────────────────
 function applyFonts(fontsObj) {
   const f = fontsObj || STATE.settings.fonts || DEFAULT_FONTS;
@@ -807,7 +819,7 @@ function renderColumn(elId, countId, items, kind, blockedMap) {
     if (kind === "apps") {
       isSel = STATE.filterApp === it.name;
       const isBlocked = it.name in blockedMap;
-      lead = `<span class="app-avatar" style="background:${avatarColor(it.name)}">${esc(appGlyph(it.name))}</span>`;
+      lead = renderAppIcon(it.name);
       label = it.name;
       const liveSpd = (it.dl_speed + it.ul_speed) > 0 ? `${fmtBytes(it.dl_speed + it.ul_speed, true)}` : "idle";
       const blkBtn = it.name === "[SYSTEM/OTHER/VPN]" ? "" :
@@ -988,7 +1000,7 @@ function renderFirewallTable() {
   document.getElementById("fwTableBody").innerHTML = list.length ? list.map(([name, tot]) => {
     const isB = name in blk;
     return `<tr>
-      <td><div class="fw-app-cell"><span class="app-avatar" style="background:${avatarColor(name)}">${esc(appGlyph(name))}</span><b class="fw-app-name" title="${esc(name)}">${esc(name)}</b></div></td>
+      <td><div class="fw-app-cell">${renderAppIcon(name)}<b class="fw-app-name" title="${esc(name)}">${esc(name)}</b></div></td>
       <td class="nowrap">${fmtBytes(tot)}</td>
       <td class="nowrap">${isB ? `<span class="tag blocked">Blocked</span>` : `<span class="tag lan">Allowed</span>`}</td>
       <td class="nowrap" style="text-align:right;"><button class="btn ${isB ? "" : "danger"}" onclick="toggleBlock(${esc(JSON.stringify(name))}, ${!isB})">${isB ? "Unblock" : "Block"}</button></td>
@@ -1020,7 +1032,7 @@ async function loadConnections() {
   document.getElementById("connCount").textContent = `(${items.length} shown / ${data.total || 0} total)`;
   document.getElementById("connTableBody").innerHTML = items.length ? items.map(c => `
     <tr>
-      <td class="nowrap"><b>${esc(c.app)}</b></td>
+      <td class="nowrap"><div class="fw-app-cell">${renderAppIcon(c.app, true)}<b>${esc(c.app)}</b></div></td>
       <td class="nowrap">${c.pid || "-"}</td>
       <td class="nowrap">${esc(c.proto)}</td>
       <td class="nowrap">${esc(c.service)}</td>
@@ -1157,7 +1169,7 @@ async function loadCalendar() {
   document.getElementById("calDayTotals").textContent = `↓ ${fmtBytes(tDl)}  •  ↑ ${fmtBytes(tUl)}  •  Total ${fmtBytes(tDl + tUl)}`;
   document.getElementById("calTableBody").innerHTML = rows.length ? rows.map(r => `
     <tr>
-      <td><b>${esc(r.name)}</b></td>
+      <td><div class="fw-app-cell">${renderAppIcon(r.name, true)}<b>${esc(r.name)}</b></div></td>
       <td class="nowrap" style="color:var(--dl);">${fmtBytes(r.dl)}</td>
       <td class="nowrap" style="color:var(--ul);">${fmtBytes(r.ul)}</td>
       <td class="nowrap"><b>${fmtBytes(r.dl + r.ul)}</b></td>
@@ -1303,7 +1315,7 @@ function renderSelectionCard() {
         return `
           <div class="sel-row" onclick="toggleFilter('filterApp', ${esc(JSON.stringify(a.name))})">
             <div class="sel-row-top">
-              <span class="app-avatar" style="background:${avatarColor(a.name)};width:19px;height:19px;font-size:9px;">${esc(appGlyph(a.name))}</span>
+              ${renderAppIcon(a.name, true)}
               <span class="sel-row-name" title="${esc(a.name)}">${esc(a.name)}</span>
               <span class="sel-row-val">${fmtBytes(valShow)}</span>
             </div>

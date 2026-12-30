@@ -14,6 +14,7 @@ Layout:
 import argparse
 import collections
 import functools
+import hashlib
 import importlib.util
 import ipaddress
 import json
@@ -67,7 +68,7 @@ ensure_dependencies()
 
 import psutil
 import pydivert
-from flask import Flask, jsonify, render_template, request
+from flask import Flask, Response, jsonify, render_template, request, send_file
 
 logging.getLogger("werkzeug").setLevel(logging.ERROR)
 
@@ -78,6 +79,7 @@ SETTINGS_FILE = os.path.join(SETTINGS_DIR, "settings.json")
 GW_SETTINGS_FILE = os.path.join(SETTINGS_DIR, "glasswire_settings.json")
 DB_FILE = os.path.join(SETTINGS_DIR, "traffic.db")
 BLOCKED_FILE = os.path.join(SETTINGS_DIR, "blocked.json")
+ICONS_DIR = os.path.join(SETTINGS_DIR, "icons")
 
 SHM_NAME = "mypygui_netspeed"
 SHM_SIZE = 65536
@@ -533,10 +535,21 @@ class TrafficDB:
     def add_seen_app(self, name, exe=""):
         with self.lock:
             self.conn.execute(
-                "INSERT OR IGNORE INTO seen_apps(name, first_seen, exe) VALUES(?,?,?)",
+                "INSERT INTO seen_apps(name, first_seen, exe) VALUES(?,?,?) "
+                "ON CONFLICT(name) DO UPDATE SET exe=CASE WHEN excluded.exe != '' THEN excluded.exe ELSE seen_apps.exe END",
                 (name, int(time.time()), exe or ""),
             )
             self.conn.commit()
+
+    def get_app_exe(self, name):
+        with self.lock:
+            row = self.conn.execute("SELECT exe FROM seen_apps WHERE name = ?", (name,)).fetchone()
+        return row[0] if row and row[0] else ""
+
+    def load_app_exes(self):
+        with self.lock:
+            rows = self.conn.execute("SELECT name, exe FROM seen_apps WHERE exe IS NOT NULL AND exe != ''").fetchall()
+        return {r[0]: r[1] for r in rows}
 
     def add_event(self, etype, severity, app, detail):
         now_ts = int(time.time())
@@ -1840,10 +1853,102 @@ class MonitorController:
         except Exception as e:
             print(f"[shm] init failed: {e}")
 
+        # Seed known exe paths from DB for instant icon lookups on restart
+        saved_exes = self.db.load_app_exes()
+        with self.engine.lock:
+            for k, v in saved_exes.items():
+                if v and not self.engine.app_exe.get(k):
+                    self.engine.app_exe[k] = v
+        self._saved_exe_names = set(saved_exes.keys())
+        self._icon_lock = threading.Lock()
+        self._icon_miss = {}  # name -> monotonic ts of last failed lookup
+        os.makedirs(ICONS_DIR, exist_ok=True)
+
         self._last_res_ts = time.monotonic()
         self._last_disk = self._safe_disk_io()
         self._last_nics = self._safe_nic_io()
         threading.Thread(target=self._tick_loop, daemon=True).start()
+
+    def _extract_exe_icon_png(self, exe_path, out_png):
+        """Extract native Windows .exe icon to a transparent PNG using built-in .NET."""
+        if os.name != "nt" or not exe_path or not os.path.exists(exe_path):
+            return False
+        ps_script = (
+            "Add-Type -AssemblyName System.Drawing; "
+            "$ico = [System.Drawing.Icon]::ExtractAssociatedIcon($env:NSH_EXE); "
+            "if ($ico -ne $null) { "
+            "$bmp = $ico.ToBitmap(); "
+            "$bmp.Save($env:NSH_OUT, [System.Drawing.Imaging.ImageFormat]::Png); "
+            "$bmp.Dispose(); $ico.Dispose(); }"
+        )
+        env = os.environ.copy()
+        env["NSH_EXE"] = exe_path
+        env["NSH_OUT"] = out_png
+        try:
+            subprocess.run(
+                ["powershell", "-NoProfile", "-NonInteractive", "-Command", ps_script],
+                env=env,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                timeout=8,
+                creationflags=0x08000000,
+            )
+            return os.path.exists(out_png) and os.path.getsize(out_png) > 0
+        except (OSError, subprocess.SubprocessError):
+            return False
+
+    def _resolve_exe_for_name(self, name):
+        exe = self.engine.get_exe_map().get(name, "")
+        if exe and os.path.exists(exe):
+            return exe
+        exe = self.blocked_exe.get(name, "")
+        if exe and os.path.exists(exe):
+            return exe
+        exe = self.db.get_app_exe(name)
+        if exe and os.path.exists(exe):
+            return exe
+        target_low = name.lower()
+        try:
+            for p in psutil.process_iter(["name", "exe"]):
+                try:
+                    pn = p.info.get("name") or ""
+                    pe = p.info.get("exe") or ""
+                    if pn.lower() == target_low and pe and os.path.exists(pe):
+                        with self.engine.lock:
+                            self.engine.app_exe[name] = pe
+                        self.db.add_seen_app(name, pe)
+                        self._saved_exe_names.add(name)
+                        return pe
+                except (psutil.NoSuchProcess, psutil.AccessDenied, OSError):
+                    continue
+        except (psutil.Error, OSError):
+            pass
+        return ""
+
+    def get_app_icon_path(self, name):
+        if not name or name == SYSTEM_PROC_NAME:
+            return None
+        key = hashlib.sha1(name.lower().encode("utf-8", errors="ignore")).hexdigest()[:16]
+        png_path = os.path.join(ICONS_DIR, f"{key}.png")
+        if os.path.exists(png_path) and os.path.getsize(png_path) > 0:
+            return png_path
+
+        now = time.monotonic()
+        with self._icon_lock:
+            if os.path.exists(png_path) and os.path.getsize(png_path) > 0:
+                return png_path
+            last_miss = self._icon_miss.get(name, 0.0)
+            if last_miss and (now - last_miss) < 60.0:
+                return None
+            exe = self._resolve_exe_for_name(name)
+            if not exe:
+                self._icon_miss[name] = now
+                return None
+            if self._extract_exe_icon_png(exe, png_path):
+                self._icon_miss.pop(name, None)
+                return png_path
+            self._icon_miss[name] = now
+            return None
 
     @staticmethod
     def _safe_disk_io():
@@ -1876,6 +1981,10 @@ class MonitorController:
                 break
             speeds = self.engine.tick()
             exe_map = self.engine.get_exe_map()
+            for name, exe in exe_map.items():
+                if exe and name not in self._saved_exe_names:
+                    self._saved_exe_names.add(name)
+                    self.db.add_seen_app(name, exe)
             dirty_blocked = False
             for name, stored_exe in list(self.blocked_exe.items()):
                 if not stored_exe and name in exe_map:
@@ -2037,12 +2146,23 @@ def create_flask_app(ctrl, on_restart, on_shutdown):
 
     @app.after_request
     def _no_cache(resp):
-        resp.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+        if request.path != "/api/icon":
+            resp.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
         return resp
 
     @app.route("/")
     def index():
         return render_template("index.html", asset_v=asset_version)
+
+    @app.route("/api/icon")
+    def api_icon():
+        name = request.args.get("name", "").strip()
+        path = ctrl.get_app_icon_path(name)
+        if not path:
+            return Response(status=404)
+        resp = send_file(path, mimetype="image/png")
+        resp.headers["Cache-Control"] = "public, max-age=86400"
+        return resp
 
     @app.route("/api/state")
     def api_state():
