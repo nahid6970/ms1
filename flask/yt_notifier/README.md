@@ -1,7 +1,6 @@
 # YT Notifier — Cloudflare Pages + Convex
 
-YouTube channel RSS notifier, rebuilt from the original Flask + SQLite app on a
-modern serverless stack:
+YouTube channel RSS/API notifier rebuilt on modern serverless infrastructure:
 
 - **[Convex](https://convex.dev)** — database, backend functions (queries,
   mutations, actions), and scheduled jobs
@@ -13,25 +12,51 @@ The frontend talks to Convex directly through its [HTTP API](https://docs.convex
 
 The old Flask app is preserved in [`legacy_flask/`](legacy_flask/).
 
-## Project layout
+---
+
+## 📚 Documentation
+
+Complete project documentation is in the `md/` directory:
+
+### Core Documentation (Current Truth)
+- **[AI_CONTEXT.md](md/core/AI_CONTEXT.md)** — **Upload this ONE file to understand the entire project**. Complete architecture, features, file locations, and diagnostic commands in a single reference document for AI agents.
+- **[ARCHITECTURE.md](md/core/ARCHITECTURE.md)** — System design, data flow, request lifecycle, deployment pipeline, and scalability considerations.
+- **[FEATURES.md](md/core/FEATURES.md)** — Complete feature catalog with implementation details, user-facing behavior, and technical notes.
+- **[UI_UX.md](md/core/UI_UX.md)** — Visual design system, interaction patterns, and reusable component reference.
+
+### History & Troubleshooting
+- **[RECENT.md](md/changelog/RECENT.md)** — Latest changes (last 30 days)
+- **[DEV.md](md/changelog/DEV.md)** — Complete chronological development log
+- **[PROBLEMS_AND_FIXES.md](md/incidents/PROBLEMS_AND_FIXES.md)** — Known issues, root causes, and solutions
+
+---
+
+## Quick Start
+
+### Project Structure
 
 ```
 convex/            # Convex backend (schema + functions)
   schema.ts        # channels / videos / settings tables
-  youtube.ts       # channel URL resolution + RSS parsing helpers
+  youtube.ts       # channel URL resolution + RSS/API parsing
   channels.ts      # add / remove / list channels
   videos.ts        # list videos, unread count, toggle read, feed ingest
   refresh.ts       # refresh actions (single channel, all, cron)
   stats.ts         # upload heatmap query
-  settings.ts      # show_seen preference
+  settings.ts      # show_seen, hide_shorts, feed_limit, api_key
   crons.ts         # auto-refresh schedule (every 6h)
 public/            # Static frontend (Cloudflare Pages)
-  index.html       # Feed
+  index.html       # Feed page (main/shorts/watchlater/long/blocked)
   channels.html    # Manage channels
-  stats.html       # Upload heatmap
+  stats.html       # Upload heatmap & stats
   settings.html    # Settings
   js/config.js     # Convex deployment URL
   js/app.js        # Shared logic (calls Convex HTTP API)
+  css/styles.css   # Custom dark theme styles
+md/                # Documentation
+  core/            # Current truth (architecture, features, UI)
+  changelog/       # History (recent changes, full dev log)
+  incidents/       # Known issues & solutions
 wrangler.toml      # Cloudflare Pages config
 ```
 
