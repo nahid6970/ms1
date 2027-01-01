@@ -24,14 +24,16 @@ function toggleMovieFilterMenu(event) {
 
 function closeMovieFilterMenu() {
     document.getElementById('movieFilterMenuDropdown')?.classList.remove('show');
-    document.querySelector('.filter-menu-button')?.classList.remove('active');
+    const button = document.querySelector('.filter-menu-button');
+    button?.classList.remove('active');
+    button?.setAttribute('aria-expanded', 'false');
 }
 
 function updateMovieFilterUi() {
     document.querySelectorAll('[data-movie-filter]').forEach(input => { input.checked = !!movieFilterState[input.dataset.movieFilter]; });
     const category = document.getElementById('movieCategoryFilter');
     if (category) category.value = movieFilterState.category || '';
-    const count = Object.entries(movieFilterState).filter(([key, value]) => key !== 'category' ? !!value : !!value).length;
+    const count = Object.values(movieFilterState).filter(Boolean).length;
     const badge = document.getElementById('movieFilterCount');
     if (badge) { badge.textContent = count; badge.hidden = !count; }
 }
@@ -58,7 +60,7 @@ function applyMovieFilters(query) {
         card.style.display = matchesSearch ? (searchQuery ? 'flex' : '') : 'none';
     });
     const searchClear = document.getElementById('movieSearchClear');
-    if (searchClear) searchClear.style.display = searchQuery ? 'block' : 'none';
+    if (searchClear) searchClear.style.display = searchQuery ? 'inline-flex' : 'none';
 }
 
 function resetMovieFilters() {
@@ -209,6 +211,7 @@ async function toggleMovieWatched(movieId, btn) {
                 btn.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>';
                 btn.title = 'Mark Watched';
             }
+            applyMovieFilters();
         }
     } catch (error) {
         console.error('Error toggling movie watched:', error);
@@ -506,15 +509,24 @@ document.addEventListener('DOMContentLoaded', () => {
         const addMovieModal = document.getElementById('addMovieModal');
         const editMovieModal = document.getElementById('editMovieModal');
         const movieMetadataModal = document.getElementById('movieMetadataModal');
+        const randomMovieModal = document.getElementById('randomMovieScheduleOptionsModal');
         if (event.target == addMovieModal) {
-            addMovieModal.style.display = 'none';
-            document.body.classList.remove('modal-open');
+            closeAddMovieModal();
         } else if (event.target == editMovieModal) {
-            editMovieModal.style.display = 'none';
-            document.body.classList.remove('modal-open');
+            closeEditMovieModal();
+        } else if (event.target == randomMovieModal) {
+            closeRandomMovieScheduleOptions();
         } else if (event.target == movieMetadataModal) {
             closeMovieMetadataModal();
         }
+    });
+
+    document.addEventListener('keydown', (event) => {
+        if (event.key !== 'Escape') return;
+        if (document.getElementById('randomMovieScheduleOptionsModal')?.style.display === 'block') return closeRandomMovieScheduleOptions();
+        if (document.getElementById('movieMetadataModal')?.style.display === 'block') return closeMovieMetadataModal();
+        if (document.getElementById('editMovieModal')?.style.display === 'block') return closeEditMovieModal();
+        if (document.getElementById('addMovieModal')?.style.display === 'block') return closeAddMovieModal();
     });
 
     const movieMetadataSearch = document.getElementById('movieMetadataSearch');

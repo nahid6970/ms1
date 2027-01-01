@@ -2017,12 +2017,9 @@ input:checked + .slider::before {
     padding: 24px;
 }
 
-.scheduled-updates-content > .modal-title {
-    padding-right: 330px;
-}
-
-.movie-metadata-content > .modal-title {
-    padding-right: 200px;
+.schedule-modal-header {
+    align-items: center;
+    gap: 12px;
 }
 
 .schedule-top-save {
@@ -3304,17 +3301,7 @@ button.discover-add-button svg,
         grid-template-columns: 1fr;
     }
 
-    .scheduled-updates-content > .modal-title,
-    .movie-metadata-content > .modal-title {
-        padding-right: 40px;
-        margin-bottom: 48px;
-    }
 
-    .schedule-top-save { top: 58px; right: 24px; }
-    .schedule-top-clear { top: 58px; right: 132px; }
-    .schedule-sort-wrap { top: 58px; right: 194px; }
-    .schedule-top-options { top: 58px; right: 252px; }
-    .movie-schedule-options { right: 132px; }
 
     .scheduled-update-row {
         flex-direction: column;
