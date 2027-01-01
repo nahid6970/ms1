@@ -48,9 +48,12 @@ ensure_dependencies()
 
 import json
 import os
+import pickle
 import re
 import calendar
 import tempfile
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 import time
@@ -63,9 +66,20 @@ app = Flask(__name__)
 
 @app.after_request
 def add_header(response):
-    response.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate'
-    response.headers['Pragma'] = 'no-cache'
-    response.headers['Expires'] = '0'
+    path = request.path
+    if 200 <= response.status_code < 400 and path.startswith('/cached_image/'):
+        # Hashed poster filenames are immutable once saved on disk.
+        response.headers['Cache-Control'] = 'public, max-age=31536000, immutable'
+        response.headers.pop('Pragma', None)
+        response.headers.pop('Expires', None)
+    elif 200 <= response.status_code < 400 and path.startswith('/static/'):
+        response.headers['Cache-Control'] = 'public, max-age=3600'
+        response.headers.pop('Pragma', None)
+        response.headers.pop('Expires', None)
+    else:
+        response.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate'
+        response.headers['Pragma'] = 'no-cache'
+        response.headers['Expires'] = '0'
     response.headers['Access-Control-Allow-Origin'] = '*'
     return response
 
@@ -79,37 +93,70 @@ BANGLADESH_TZ = ZoneInfo('Asia/Dhaka')
 
 os.makedirs(IMAGE_CACHE_DIR, exist_ok=True)
 
+_JSON_LOCK = threading.RLock()
+_JSON_CACHE = {}  # path -> (mtime_ns, size, pickled_bytes)
+
 def _atomic_json_save(path, payload):
     """Write JSON through a temp file so readers never see a partial document."""
     directory = os.path.dirname(path)
     os.makedirs(directory, exist_ok=True)
     temp_path = None
-    try:
-        fd, temp_path = tempfile.mkstemp(prefix='.json-', suffix='.tmp', dir=directory)
-        with os.fdopen(fd, 'w', encoding='utf-8') as handle:
-            json.dump(payload, handle, indent=4)
-            handle.flush()
-            os.fsync(handle.fileno())
-        backup_path = f'{path}.bak'
-        if os.path.exists(path):
-            os.replace(path, backup_path)
-        os.replace(temp_path, path)
-        temp_path = None
-    finally:
-        if temp_path and os.path.exists(temp_path):
+    with _JSON_LOCK:
+        try:
+            fd, temp_path = tempfile.mkstemp(prefix='.json-', suffix='.tmp', dir=directory)
+            with os.fdopen(fd, 'w', encoding='utf-8') as handle:
+                json.dump(payload, handle, indent=4)
+                handle.flush()
+                os.fsync(handle.fileno())
+            backup_path = f'{path}.bak'
+            if os.path.exists(path):
+                os.replace(path, backup_path)
+            os.replace(temp_path, path)
+            temp_path = None
             try:
-                os.remove(temp_path)
+                stat = os.stat(path)
+                _JSON_CACHE[path] = (
+                    stat.st_mtime_ns,
+                    stat.st_size,
+                    pickle.dumps(payload, protocol=pickle.HIGHEST_PROTOCOL),
+                )
             except OSError:
-                pass
+                _JSON_CACHE.pop(path, None)
+        finally:
+            if temp_path and os.path.exists(temp_path):
+                try:
+                    os.remove(temp_path)
+                except OSError:
+                    pass
 
 def _load_json_with_backup(path, default):
-    for candidate in (path, f'{path}.bak'):
+    with _JSON_LOCK:
         try:
-            with open(candidate, 'r', encoding='utf-8') as handle:
-                return json.load(handle)
-        except (FileNotFoundError, json.JSONDecodeError, OSError):
-            continue
-    return default
+            stat = os.stat(path)
+            cached = _JSON_CACHE.get(path)
+            if cached and cached[0] == stat.st_mtime_ns and cached[1] == stat.st_size:
+                return pickle.loads(cached[2])
+        except OSError:
+            pass
+
+        for candidate in (path, f'{path}.bak'):
+            try:
+                with open(candidate, 'r', encoding='utf-8') as handle:
+                    data = json.load(handle)
+                if candidate == path:
+                    try:
+                        stat = os.stat(path)
+                        _JSON_CACHE[path] = (
+                            stat.st_mtime_ns,
+                            stat.st_size,
+                            pickle.dumps(data, protocol=pickle.HIGHEST_PROTOCOL),
+                        )
+                    except OSError:
+                        pass
+                return data
+            except (FileNotFoundError, json.JSONDecodeError, OSError):
+                continue
+        return default
 
 def load_settings():
     default_settings = {
@@ -141,24 +188,71 @@ def load_settings():
 def save_settings(settings):
     _atomic_json_save(SETTINGS_FILE, settings)
 
+_IMG_LOCK = threading.Lock()
+_IMG_PENDING = set()
+_IMG_FAILED = {}  # url -> monotonic expiry timestamp
+_IMG_FAIL_TTL = 3600  # retry failed poster URLs at most once per hour
+_IMG_EXECUTOR = ThreadPoolExecutor(max_workers=4, thread_name_prefix='img-cache')
+try:
+    _IMG_CACHE_FILES = set(os.listdir(IMAGE_CACHE_DIR))
+except OSError:
+    _IMG_CACHE_FILES = set()
+
+def _download_and_cache_image(url, filename, cached_path):
+    temp_path = None
+    try:
+        response = requests.get(url, timeout=8)
+        if response.status_code == 200 and response.content:
+            fd, temp_path = tempfile.mkstemp(prefix='.img-', suffix='.tmp', dir=IMAGE_CACHE_DIR)
+            with os.fdopen(fd, 'wb') as f:
+                f.write(response.content)
+            os.replace(temp_path, cached_path)
+            temp_path = None
+            with _IMG_LOCK:
+                _IMG_CACHE_FILES.add(filename)
+                _IMG_FAILED.pop(url, None)
+        else:
+            with _IMG_LOCK:
+                _IMG_FAILED[url] = time.monotonic() + _IMG_FAIL_TTL
+    except Exception:
+        with _IMG_LOCK:
+            _IMG_FAILED[url] = time.monotonic() + _IMG_FAIL_TTL
+    finally:
+        if temp_path and os.path.exists(temp_path):
+            try:
+                os.remove(temp_path)
+            except OSError:
+                pass
+        with _IMG_LOCK:
+            _IMG_PENDING.discard(url)
+
 def get_cached_image(url):
-    if not url:
+    """Return local cached poster URL immediately; queue missing posters in background."""
+    if not url or str(url).startswith('/cached_image/'):
         return url
     url_hash = hashlib.md5(url.encode()).hexdigest()
-    ext = url.split('.')[-1].split('?')[0][:4]
-    cached_path = os.path.join(IMAGE_CACHE_DIR, f"{url_hash}.{ext}")
-    
+    ext = url.split('.')[-1].split('?')[0][:4] or 'jpg'
+    filename = f"{url_hash}.{ext}"
+    cached_path = os.path.join(IMAGE_CACHE_DIR, filename)
+
+    with _IMG_LOCK:
+        if filename in _IMG_CACHE_FILES:
+            return f"/cached_image/{filename}"
+
     if os.path.exists(cached_path):
-        return f"/cached_image/{url_hash}.{ext}"
-    
-    try:
-        response = requests.get(url, timeout=10)
-        if response.status_code == 200:
-            with open(cached_path, 'wb') as f:
-                f.write(response.content)
-            return f"/cached_image/{url_hash}.{ext}"
-    except:
-        pass
+        with _IMG_LOCK:
+            _IMG_CACHE_FILES.add(filename)
+        return f"/cached_image/{filename}"
+
+    now_mono = time.monotonic()
+    with _IMG_LOCK:
+        failed_until = _IMG_FAILED.get(url, 0)
+        if now_mono < failed_until:
+            return url
+        if url not in _IMG_PENDING:
+            _IMG_PENDING.add(url)
+            _IMG_EXECUTOR.submit(_download_and_cache_image, url, filename, cached_path)
+
     return url
 
 def load_data():
@@ -171,40 +265,37 @@ def save_data(data):
 def load_timestamps():
     """Load per-show volatile timestamps (episodes_updated_at, last_run_result,
     episode_update_last_run) from a separate file that is NOT git-tracked."""
-    try:
-        with open(TIMESTAMPS_FILE, 'r') as f:
-            return json.load(f)
-    except (FileNotFoundError, json.JSONDecodeError):
-        return {}
+    loaded = _load_json_with_backup(TIMESTAMPS_FILE, {})
+    return loaded if isinstance(loaded, dict) else {}
 
 def save_timestamps(ts):
-    os.makedirs(os.path.dirname(TIMESTAMPS_FILE), exist_ok=True)
-    with open(TIMESTAMPS_FILE, 'w') as f:
-        json.dump(ts, f, indent=4)
+    _atomic_json_save(TIMESTAMPS_FILE, ts)
 
-def get_show_ts(show_id):
+def get_show_ts(show_id, ts=None):
     """Return the timestamp entry for a single show (or empty dict)."""
-    return load_timestamps().get(str(show_id), {})
+    return (load_timestamps() if ts is None else ts).get(str(show_id), {})
 
 def set_show_ts(show_id, **kwargs):
     """Merge kwargs into the timestamp entry for show_id and persist."""
-    ts = load_timestamps()
-    key = str(show_id)
-    entry = ts.get(key, {})
-    entry.update(kwargs)
-    ts[key] = entry
-    save_timestamps(ts)
+    with _JSON_LOCK:
+        ts = load_timestamps()
+        key = str(show_id)
+        entry = ts.get(key, {})
+        entry.update(kwargs)
+        ts[key] = entry
+        save_timestamps(ts)
 
-def get_movie_ts(movie_id):
-    return load_timestamps().get(f'movie:{movie_id}', {})
+def get_movie_ts(movie_id, ts=None):
+    return (load_timestamps() if ts is None else ts).get(f'movie:{movie_id}', {})
 
 def set_movie_ts(movie_id, **kwargs):
-    ts = load_timestamps()
-    key = f'movie:{movie_id}'
-    entry = ts.get(key, {})
-    entry.update(kwargs)
-    ts[key] = entry
-    save_timestamps(ts)
+    with _JSON_LOCK:
+        ts = load_timestamps()
+        key = f'movie:{movie_id}'
+        entry = ts.get(key, {})
+        entry.update(kwargs)
+        ts[key] = entry
+        save_timestamps(ts)
 
 def load_movies():
     loaded = _load_json_with_backup(MOVIES_FILE, [])
@@ -864,8 +955,6 @@ def sync_radarr_movies():
     except requests.exceptions.RequestException as e:
         return 0, 0, f'Network error communicating with Radarr: {str(e)}'
 
-def run_scheduled_episode_updates():
-    """Refresh shows whose daily update time matches the local server time."""
 def run_show_episode_update(show, now=None):
     """Run episode update for a single show. Returns (added, updated, error_message)."""
     if now is None:
@@ -969,6 +1058,7 @@ def run_scheduled_episode_updates():
     Shows are processed one at a time with a short delay to avoid hammering APIs."""
     now = datetime.now()
     shows = load_data()
+    ts = load_timestamps()
 
     # Collect IDs of shows that are due — don't run yet
     due_show_ids = []
@@ -979,7 +1069,7 @@ def run_scheduled_episode_updates():
         last_due = get_last_due_date(show, now)
         if last_due is None:
             continue
-        last_run_str = get_show_ts(show['id']).get('episode_update_last_run', '')
+        last_run_str = ts.get(str(show['id']), {}).get('episode_update_last_run', '')
         if last_run_str:
             try:
                 if datetime.strptime(last_run_str, '%Y-%m-%d').date() >= last_due:
@@ -1133,6 +1223,7 @@ def get_next_episode_release(show, now=None):
 def run_scheduled_movie_metadata_updates():
     """Refresh due movies until TMDb supplies a digital release date."""
     now = datetime.now()
+    ts = load_timestamps()
     due_ids = []
     for movie in load_movies():
         if not movie.get('metadata_update_time') or movie.get('digital_release_date'):
@@ -1140,7 +1231,7 @@ def run_scheduled_movie_metadata_updates():
         due_date = get_last_movie_due_date(movie, now)
         if due_date is None:
             continue
-        last_run = get_movie_ts(movie.get('id')).get('metadata_update_last_run', '')
+        last_run = ts.get(f"movie:{movie.get('id')}", {}).get('metadata_update_last_run', '')
         if last_run:
             try:
                 if datetime.strptime(last_run, '%Y-%m-%d').date() >= due_date:
@@ -1179,7 +1270,13 @@ scheduler.add_job(
 scheduler.add_job(func=sync_radarr_movies, trigger="interval", hours=1)
 scheduler.add_job(func=run_scheduled_episode_updates, trigger="interval", minutes=1, id='scheduled_episode_updates', replace_existing=True, max_instances=1)
 scheduler.add_job(func=run_scheduled_movie_metadata_updates, trigger="interval", minutes=1, id='scheduled_movie_metadata_updates', replace_existing=True, max_instances=1)
-scheduler.start()
+
+def _start_scheduler_once():
+    if not scheduler.running:
+        scheduler.start()
+
+if __name__ != '__main__':
+    _start_scheduler_once()
 
 @app.route('/cached_image/<filename>')
 def cached_image(filename):
@@ -1208,9 +1305,11 @@ def show_schedules():
 
 @app.route('/api/movie-schedules')
 def movie_schedules():
+    ts = load_timestamps()
     schedules = []
     for movie in load_movies():
-        result = get_movie_ts(movie.get('id')).get('last_run_result')
+        movie_ts = ts.get(f"movie:{movie.get('id')}", {})
+        result = movie_ts.get('last_run_result')
         next_run = None if movie.get('digital_release_date') else get_next_movie_run(movie)
         schedules.append({
             'movie_id': movie.get('id'),
@@ -1222,7 +1321,7 @@ def movie_schedules():
             'frequency': movie.get('metadata_update_frequency', 'daily'),
             'weekday': movie.get('metadata_update_weekday', 0),
             'month_day': movie.get('metadata_update_month_day', 1),
-            'last_run': get_movie_ts(movie.get('id')).get('metadata_update_last_run') or '',
+            'last_run': movie_ts.get('metadata_update_last_run') or '',
             'last_run_result': result,
             'next_run': next_run.isoformat() if next_run else '',
         })
@@ -1258,12 +1357,13 @@ def agenda_data():
                 'last_result': result, 'completed': False, 'skip_complete': skip_complete
             })
     for movie in load_movies():
+        movie_ts = ts.get(f"movie:{movie.get('id')}", {})
         if movie.get('digital_release_date'):
             items.append({
                 'id': movie.get('id'), 'title': movie.get('title', 'Untitled'), 'type': 'Movie',
                 'task': 'Metadata complete', 'cadence': 'Complete', 'next_run': '', 'release_date': movie.get('digital_release_date') or '',
                 'status': 'Complete', 'details': f"Digital: {movie.get('digital_release_date')}", 'show_status': 'Complete',
-                'last_result': get_movie_ts(movie.get('id')).get('last_run_result') or {}, 'completed': True,
+                'last_result': movie_ts.get('last_run_result') or {}, 'completed': True,
                 'skip_complete': bool(movie.get('watched'))
             })
         else:
@@ -1274,7 +1374,7 @@ def agenda_data():
                     'task': 'Metadata check', 'cadence': movie.get('metadata_update_frequency', 'daily').title(),
                     'next_run': next_run.isoformat(), 'release_date': '', 'status': 'Scheduled',
                     'details': '', 'show_status': 'Waiting',
-                    'last_result': get_movie_ts(movie.get('id')).get('last_run_result') or {}, 'completed': False,
+                    'last_result': movie_ts.get('last_run_result') or {}, 'completed': False,
                     'skip_complete': bool(movie.get('watched'))
                 })
     items.sort(key=lambda item: (not bool(item.get('release_date')), item.get('release_date') or '9999', item['title'].casefold()))
@@ -1908,21 +2008,22 @@ def index():
         shows = [show for show in shows if query.lower() in show['title'].lower()]
 
     # Calculate watched and total episodes, and last episode added date
+    today_date = datetime.now().date()
+    today = today_date.isoformat()
     for show in shows:
         show['cover_image'] = get_cached_image(show.get('cover_image', ''))
-        today = datetime.now().date().isoformat()
+        episodes = show.get('episodes', [])
         released_episode_list = [
-            episode for episode in show.get('episodes', [])
+            episode for episode in episodes
             if episode.get('air_date') and str(episode.get('air_date')) <= today
         ]
         show['watched_count'] = sum(1 for episode in released_episode_list if episode.get('watched'))
-        show['watched_total_count'] = sum(1 for episode in show.get('episodes', []) if episode.get('watched'))
-        show['total_count'] = len(show.get('episodes', []))
+        show['watched_total_count'] = sum(1 for episode in episodes if episode.get('watched'))
+        show['total_count'] = len(episodes)
         show['released_count'] = len(released_episode_list)
         
         # Display the latest aired date from TVmaze; this remains useful for
         # shows imported before the local added_date field existed.
-        episodes = show.get('episodes', [])
         if episodes:
             aired_dates = []
             for episode in episodes:
@@ -1930,7 +2031,7 @@ def index():
                 if air_date:
                     try:
                         parsed = datetime.strptime(str(air_date), '%Y-%m-%d').date()
-                        if parsed <= datetime.now().date():
+                        if parsed <= today_date:
                             aired_dates.append(parsed)
                     except (TypeError, ValueError):
                         pass
@@ -3006,4 +3107,7 @@ def api_movie_open_folder(movie_id):
     return jsonify({'success': False, 'message': 'Movie not found or no directory path'})
 
 if __name__ == '__main__':
-    app.run(host="0.0.0.0", debug=True, port=5011)
+    debug_mode = True
+    if not debug_mode or os.environ.get('WERKZEUG_RUN_MAIN') == 'true':
+        _start_scheduler_once()
+    app.run(host="0.0.0.0", debug=debug_mode, port=5011)

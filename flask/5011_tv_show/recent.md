@@ -6,6 +6,7 @@ Flask/Python app with server-rendered Jinja templates, vanilla JavaScript, CSS, 
 
 ## 2027-01-01
 
+- `app.py`: Added response caching for successful cached posters (immutable, one-year lifetime) and static assets (one-hour lifetime), while keeping dynamic responses non-cacheable. JSON reads now use a thread-safe in-memory cache keyed by file modification time and size; writes are atomic and refresh the cache, with backup fallback retained. Per-show and per-movie timestamps now use the same safe persistence path, and scheduled batch checks load timestamp data once per run. Poster downloads now return immediately and run in a bounded background pool, deduplicate in-flight URLs, and cool down failed URLs for one hour. Scheduler startup is guarded for imported deployments.
 - `templates/agenda.html`, `static/agenda.js`, `static/style.css`: Reworked the Agenda header and filters into a grouped controls panel, added a live visible-item count and refresh loading state, and improved empty, title-type, and release-date presentation. Scheduled Run Now actions now show loading feedback.
 - `templates/discover.html`, `static/discover.js`, `static/style.css`: Added animated loading skeletons and guided empty/error states to Discover, disabled Search while requests run, made poster loading lazy, and refined type/action colors. The discovery preset menu now closes with Escape.
 
