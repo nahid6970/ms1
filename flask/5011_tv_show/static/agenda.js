@@ -7,6 +7,8 @@
     let countdownEnabled = false;
     const body = document.getElementById('agendaTableBody');
     const search = document.getElementById('agendaSearch');
+    const countPill = document.getElementById('agendaCount');
+    const refreshButton = document.getElementById('agendaRefresh');
     if (savedState.search) search.value = savedState.search;
 
     function saveState() {
@@ -115,11 +117,15 @@
             const timeMatch = pendingMovieWithoutRelease || timeFilters.has('all') || (timeFilters.has('yesterday') && isYesterday(item.release_date)) || (timeFilters.has('today') && isToday(item.release_date)) || (timeFilters.has('afterwards') && isAfterwards(item.release_date));
             return filterMatch && timeMatch && (!skipComplete || !item.skip_complete) && (!query || item.title.toLocaleLowerCase().includes(query));
         });
+        if (countPill) {
+            countPill.textContent = `${visible.length} ${visible.length === 1 ? 'item' : 'items'}`;
+        }
         if (!visible.length) {
-        body.innerHTML = '<tr><td colspan="4" class="agenda-empty">No matching scheduled items.</td></tr>';
+            body.innerHTML = '<tr><td colspan="4" class="agenda-empty"><strong>No matching items</strong><span>Try clearing your search or adjusting the date and status filters.</span></td></tr>';
             return;
         }
         body.innerHTML = visible.map(item => {
+            const isTV = item.type === 'TV';
             const statusIcon = item.completed
                 ? '<span class="agenda-status-icon agenda-status-complete" title="Complete" aria-label="Complete"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><path d="m8 12 2.5 2.5L16 9"></path></svg></span>'
                 : item.next_run
@@ -127,16 +133,31 @@
                     : '<span class="agenda-status-icon agenda-status-unscheduled" title="Not scheduled" aria-label="Not scheduled"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg></span>';
             const scheduleAction = item.completed || !item.next_run ? '' : `<button class="agenda-title-run agenda-run" data-id="${item.id}" data-type="${item.type}" title="Scheduled run: ${esc(item.next_run)} · Run now" aria-label="Run now"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg></button>`;
             const titleIcons = `<span class="agenda-title-icons">${item.completed ? statusIcon : `${scheduleAction}${statusIcon}${renderCadenceIcon(item)}`}</span>`;
+            let releaseClass = 'agenda-date';
+            let releaseText = 'Not available';
+            let releaseTitle = '';
+            if (item.release_date) {
+                releaseText = formatRelease(item.release_date);
+                if (countdownEnabled) releaseTitle = ` title="${esc(formatDate(item.release_date))}"`;
+                if (isToday(item.release_date)) releaseClass += ' agenda-date-today';
+                else if (isYesterday(item.release_date)) releaseClass += ' agenda-date-past';
+            } else {
+                releaseClass += ' agenda-date-missing';
+            }
             return `<tr>
-                <td class="agenda-title ${item.type === 'TV' ? 'agenda-title-tv' : 'agenda-title-movie'}"><span>${esc(item.title)}</span></td>
+                <td class="agenda-title ${isTV ? 'agenda-title-tv' : 'agenda-title-movie'}"><span class="agenda-title-inner"><i class="agenda-type-dot ${isTV ? 'is-tv' : 'is-movie'}" title="${isTV ? 'TV Show' : 'Movie'}" aria-hidden="true"></i><span class="agenda-title-label">${esc(item.title)}</span></span></td>
                 <td class="agenda-icon-cell">${titleIcons}</td>
-                <td class="agenda-date">${item.release_date ? formatRelease(item.release_date) : 'Not available'}</td>
+                <td class="${releaseClass}"${releaseTitle}>${releaseText}</td>
                 <td class="agenda-details">${renderDetails(item)}</td>
             </tr>`;
         }).join('');
     }
 
     async function load() {
+        if (refreshButton) {
+            refreshButton.disabled = true;
+            refreshButton.classList.add('is-loading');
+        }
         body.innerHTML = '<tr><td colspan="4" class="agenda-empty">Loading agenda...</td></tr>';
         try {
             const response = await fetch('/api/agenda');
@@ -149,7 +170,15 @@
             }
             items = data.items || [];
             render();
-        } catch (error) { body.innerHTML = `<tr><td colspan="4" class="agenda-empty agenda-error">${esc(error.message)}</td></tr>`; }
+        } catch (error) {
+            if (countPill) countPill.textContent = '0 items';
+            body.innerHTML = `<tr><td colspan="4" class="agenda-empty agenda-error">${esc(error.message)}</td></tr>`;
+        } finally {
+            if (refreshButton) {
+                refreshButton.disabled = false;
+                refreshButton.classList.remove('is-loading');
+            }
+        }
     }
 
     document.querySelectorAll('.agenda-filter:not(.agenda-skip-complete)').forEach(button => button.addEventListener('click', () => {
@@ -181,8 +210,15 @@
         const button = event.target.closest('.agenda-run');
         if (!button) return;
         button.disabled = true;
+        button.classList.add('is-loading');
         const endpoint = button.dataset.type === 'TV' ? `/api/show/${button.dataset.id}/episodes/run_scheduled` : `/api/movie/${button.dataset.id}/metadata/run_scheduled`;
-        try { await fetch(endpoint, {method:'POST'}); await load(); } catch (_) { button.disabled = false; }
+        try {
+            await fetch(endpoint, {method:'POST'});
+            await load();
+        } catch (_) {
+            button.disabled = false;
+            button.classList.remove('is-loading');
+        }
     });
     syncFilterButtons();
     load();

@@ -192,6 +192,10 @@ a {
     gap: 12px 18px;
 }
 
+.app-header-inner:has(> .library-nav:only-child) {
+    justify-content: center;
+}
+
 .library-nav {
     display: inline-flex;
     align-items: center;
@@ -2530,10 +2534,10 @@ input:checked + .slider::before {
     display: flex;
     align-items: center;
     gap: 8px;
-    width: min(920px, 100%);
-    margin: 0 auto 24px;
+    width: min(980px, 100%);
+    margin: 0 auto 12px;
     padding: 8px;
-    background: rgba(17, 19, 24, 0.9);
+    background: rgba(17, 19, 24, 0.92);
     border: 1px solid var(--border-default);
     border-radius: var(--radius-md);
     box-shadow: var(--shadow-md);
@@ -2635,8 +2639,15 @@ input:checked + .slider::before {
     height: 16px;
 }
 
-.dc-preset-mode-label { display: none; }
-.dc-preset-plus { color: var(--text-muted); font-weight: 600; }
+.dc-preset-mode-label {
+    display: inline;
+    font-weight: 600;
+}
+
+.dc-preset-plus {
+    color: var(--text-muted);
+    font-weight: 600;
+}
 
 .dc-preset-menu {
     display: none;
@@ -2790,7 +2801,7 @@ input:checked + .slider::before {
 
 .discover-type {
     display: inline-block;
-    padding: 2px 7px;
+    padding: 2px 8px;
     border-radius: var(--radius-pill);
     background: var(--accent-soft);
     border: 1px solid var(--accent-border);
@@ -2799,6 +2810,34 @@ input:checked + .slider::before {
     font-weight: 700;
     letter-spacing: 0.05em;
     text-transform: uppercase;
+}
+
+.discover-type-movie {
+    background: var(--blue-soft);
+    border-color: var(--blue-border);
+    color: var(--blue);
+}
+
+.discover-type-tv {
+    background: var(--accent-soft);
+    border-color: var(--accent-border);
+    color: var(--accent-hover);
+}
+
+.discover-card-body > img.is-missing {
+    opacity: 0.2;
+}
+
+.discover-trailer-button {
+    background: var(--rose-soft);
+    border-color: var(--rose-border);
+    color: #fda4af;
+}
+
+.discover-trailer-button:hover {
+    background: var(--rose);
+    border-color: var(--rose);
+    color: #fff;
 }
 
 .discover-meta {
@@ -2863,11 +2902,15 @@ button.discover-add-button svg,
 
 .discover-status {
     min-height: 22px;
-    padding-top: 20px;
-    margin-bottom: 14px;
+    padding: 4px 0 14px;
     text-align: center;
-    color: var(--text-muted);
-    font-size: 0.84rem;
+    color: var(--text-secondary);
+    font-size: 0.82rem;
+    font-weight: 500;
+}
+
+.discover-status.is-error {
+    color: #fda4af;
 }
 
 .discover-pagination {
@@ -2875,6 +2918,7 @@ button.discover-add-button svg,
     align-items: center;
     justify-content: center;
     gap: 12px;
+    margin-top: 26px;
     color: var(--text-secondary);
     font-size: 0.84rem;
 }
@@ -2883,9 +2927,85 @@ button.discover-add-button svg,
 
 .discover-empty {
     grid-column: 1 / -1;
-    padding: 48px 0;
+    padding: 56px 20px;
     text-align: center;
     color: var(--text-muted);
+    background: rgba(255, 255, 255, 0.015);
+    border: 1px dashed var(--border-subtle);
+    border-radius: var(--radius-md);
+}
+
+.discover-empty-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    margin: 0 auto 12px;
+    border-radius: var(--radius-pill);
+    background: var(--bg-surface-elevated);
+    border: 1px solid var(--border-subtle);
+    color: var(--accent);
+}
+
+.discover-empty strong {
+    display: block;
+    margin-bottom: 4px;
+    color: var(--text-primary);
+    font-size: 0.95rem;
+}
+
+.discover-empty span {
+    font-size: 0.82rem;
+    color: var(--text-muted);
+}
+
+/* Loading Skeletons */
+@keyframes discoverShimmer {
+    0% { background-position: -200% 0; }
+    100% { background-position: 200% 0; }
+}
+
+.discover-skeleton-card {
+    pointer-events: none;
+}
+
+.discover-skeleton-bar,
+.discover-skeleton-poster {
+    background: linear-gradient(90deg, rgba(255,255,255,0.03) 25%, rgba(255,255,255,0.08) 50%, rgba(255,255,255,0.03) 75%);
+    background-size: 200% 100%;
+    animation: discoverShimmer 1.3s ease-in-out infinite;
+    border-radius: var(--radius-xs);
+}
+
+.discover-skeleton-poster {
+    border-radius: 0;
+}
+
+.discover-skeleton-title {
+    height: 16px;
+    width: 68%;
+}
+
+.discover-skeleton-line {
+    height: 11px;
+    width: 100%;
+    margin-bottom: 8px;
+}
+
+.discover-skeleton-line.is-short {
+    width: 42%;
+}
+
+.discover-skeleton-actions {
+    display: flex;
+    gap: 6px;
+    margin-top: auto;
+}
+
+.discover-skeleton-btn {
+    width: 38px;
+    height: 32px;
 }
 
 /* ==========================================================================
@@ -2905,6 +3025,13 @@ button.discover-add-button svg,
     margin-bottom: 16px;
 }
 
+.agenda-title-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.agenda-heading-title,
 .agenda-heading .modal-title {
     margin: 0;
     padding: 0;
@@ -2914,33 +3041,80 @@ button.discover-add-button svg,
     color: var(--text-primary);
 }
 
-.agenda-header-actions {
-    display: flex;
+.agenda-count-pill {
+    display: inline-flex;
     align-items: center;
-    gap: 10px;
-    flex-wrap: nowrap;
+    height: 24px;
+    padding: 0 10px;
+    border-radius: var(--radius-pill);
+    background: var(--bg-surface-elevated);
+    border: 1px solid var(--border-subtle);
+    color: var(--text-secondary);
+    font-size: 0.72rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
 }
 
-.agenda-header-filters,
-.agenda-filters {
-    display: flex;
-    align-items: center;
-    gap: 5px;
-    flex-wrap: nowrap;
+.agenda-refresh-btn {
+    height: 36px;
+    padding: 0 14px;
+    font-size: 0.82rem;
 }
 
-.agenda-toolbar {
+.agenda-refresh-btn.is-loading svg,
+.agenda-title-run.is-loading svg {
+    animation: spin 0.9s linear infinite;
+}
+
+.agenda-controls-card {
+    margin-bottom: 16px;
+    padding: 12px 14px;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-sm);
+}
+
+.agenda-controls-row {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    margin-bottom: 14px;
+    flex-wrap: wrap;
 }
 
-.agenda-toolbar .schedule-search-input {
-    flex: 1 1 280px;
-    max-width: 420px;
+.agenda-controls-row .schedule-search-input {
+    flex: 1 1 260px;
+    max-width: 400px;
+    height: 34px;
     margin: 0;
+}
+
+.agenda-controls-divider {
+    height: 1px;
+    margin: 10px 0;
+    background: var(--border-subtle);
+}
+
+.agenda-header-filters,
+.agenda-filters,
+.agenda-toggle-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.agenda-skip-complete.active {
+    color: #fef3c7;
+    background: var(--amber-soft);
+    border-color: var(--amber-border);
+}
+
+.agenda-movie-pending.active {
+    color: #e0f2fe;
+    background: var(--blue-soft);
+    border-color: var(--blue-border);
 }
 
 .agenda-filter {
@@ -3023,17 +3197,41 @@ button.discover-add-button svg,
     white-space: nowrap;
 }
 
-.agenda-title > span:first-child {
-    display: inline-block;
+.agenda-title-inner {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
     width: 100%;
+    min-width: 0;
+}
+
+.agenda-type-dot {
+    flex: 0 0 7px;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+}
+
+.agenda-type-dot.is-tv {
+    background: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.agenda-type-dot.is-movie {
+    background: var(--blue);
+    box-shadow: 0 0 0 3px var(--blue-soft);
+}
+
+.agenda-title-label {
+    min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
     font-weight: 600;
 }
 
-.agenda-title-tv { color: #86efac; }
-.agenda-title-movie { color: #93c5fd; }
+.agenda-title-tv .agenda-title-label { color: #d1fae5; }
+.agenda-title-movie .agenda-title-label { color: #e0f2fe; }
 
 .agenda-title-icons {
     display: inline-flex;
@@ -3099,6 +3297,19 @@ button.discover-add-button svg,
     font-variant-numeric: tabular-nums;
 }
 
+.agenda-date-today {
+    color: var(--accent-hover);
+}
+
+.agenda-date-past {
+    color: var(--blue);
+}
+
+.agenda-date-missing {
+    color: var(--text-muted);
+    font-weight: 500;
+}
+
 .agenda-scheduled-text {
     color: var(--text-secondary);
     font-size: 0.8rem;
@@ -3111,9 +3322,22 @@ button.discover-add-button svg,
 }
 
 .agenda-empty {
-    padding: 40px 16px !important;
+    padding: 44px 16px !important;
     color: var(--text-muted);
     text-align: center !important;
+    white-space: normal !important;
+}
+
+.agenda-empty strong {
+    display: block;
+    margin-bottom: 4px;
+    color: var(--text-primary);
+    font-size: 0.92rem;
+}
+
+.agenda-empty span {
+    font-size: 0.8rem;
+    color: var(--text-muted);
 }
 
 .agenda-error {
@@ -3231,18 +3455,13 @@ button.discover-add-button svg,
         grid-template-columns: 1fr;
     }
 
-    .agenda-toolbar {
+    .agenda-controls-row {
         flex-direction: column;
         align-items: stretch;
     }
 
-    .agenda-toolbar .schedule-search-input {
+    .agenda-controls-row .schedule-search-input {
         max-width: none;
-    }
-
-    .agenda-header-filters,
-    .agenda-filters {
-        flex-wrap: wrap;
     }
 
     .show-grid {

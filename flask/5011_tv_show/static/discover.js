@@ -137,14 +137,21 @@ if (dcPresetBtn && dcPresetMenu) {
         } else if (group === 'region' && discoverQuery.value.trim()) {
             performDiscoverSearch(1);
         } else if (isSearchMode && !discoverQuery.value.trim()) {
-            discoverResults.innerHTML = '';
-            discoverStatus.textContent = '';
+            setDiscoverStatus('');
+            renderDiscoverEmptyState('Search TMDb', 'Type a title above or pick a discovery mode and category.');
             discoverPagination.hidden = true;
         }
     });
 
     document.addEventListener('click', (e) => {
         if (!e.target.closest('#dcPresetDropdown')) {
+            dcPresetMenu.classList.remove('open');
+            dcPresetBtn.setAttribute('aria-expanded', 'false');
+        }
+    });
+
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && dcPresetMenu.classList.contains('open')) {
             dcPresetMenu.classList.remove('open');
             dcPresetBtn.setAttribute('aria-expanded', 'false');
         }
@@ -157,24 +164,62 @@ function escapeHtml(value) {
     ));
 }
 
+function setDiscoverStatus(message, isError = false) {
+    discoverStatus.textContent = message;
+    discoverStatus.classList.toggle('is-error', isError);
+}
+
+function renderDiscoverEmptyState(title, subtitle) {
+    discoverResults.innerHTML = `
+        <div class="discover-empty">
+            <span class="discover-empty-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"></circle><line x1="16.5" y1="16.5" x2="21" y2="21"></line></svg>
+            </span>
+            <strong>${escapeHtml(title)}</strong>
+            <span>${escapeHtml(subtitle)}</span>
+        </div>`;
+}
+
+function renderDiscoverSkeletons(count = 8) {
+    discoverResults.innerHTML = Array.from({length: count}, () => `
+        <article class="discover-card discover-skeleton-card" aria-hidden="true">
+            <div class="discover-card-title"><div class="discover-skeleton-bar discover-skeleton-title"></div></div>
+            <div class="discover-card-body">
+                <div class="discover-skeleton-poster" style="flex:0 0 calc(130px * var(--discover-image-scale, 1));height:100%;"></div>
+                <div class="discover-card-content">
+                    <div class="discover-skeleton-bar discover-skeleton-line is-short"></div>
+                    <div class="discover-skeleton-bar discover-skeleton-line"></div>
+                    <div class="discover-skeleton-bar discover-skeleton-line"></div>
+                    <div class="discover-skeleton-bar discover-skeleton-line is-short"></div>
+                    <div class="discover-skeleton-actions">
+                        <div class="discover-skeleton-bar discover-skeleton-btn"></div>
+                        <div class="discover-skeleton-bar discover-skeleton-btn"></div>
+                        <div class="discover-skeleton-bar discover-skeleton-btn"></div>
+                    </div>
+                </div>
+            </div>
+        </article>
+    `).join('');
+}
+
 function renderDiscoverResults(results) {
     if (!results.length) {
-        discoverResults.innerHTML = '<p class="discover-empty">No movies or shows found.</p>';
+        renderDiscoverEmptyState('No matches found', 'Try a different title, media type, or region filter.');
         return;
     }
     discoverResults.innerHTML = results.map(item => `
         <article class="discover-card">
             <h2 class="discover-card-title">${escapeHtml(item.title)}</h2>
             <div class="discover-card-body">
-                <img src="${escapeHtml(item.poster_url)}" alt="${escapeHtml(item.title)} poster" onerror="this.style.visibility='hidden'">
+                <img src="${escapeHtml(item.poster_url)}" alt="${escapeHtml(item.title)} poster" loading="lazy" onerror="this.classList.add('is-missing')">
                 <div class="discover-card-content">
                 <div class="discover-card-topline">
-                    <span class="discover-type">${item.media_type === 'movie' ? 'Movie' : 'TV Show'}</span>
+                    <span class="discover-type ${item.media_type === 'movie' ? 'discover-type-movie' : 'discover-type-tv'}">${item.media_type === 'movie' ? 'Movie' : 'TV Show'}</span>
                 </div>
                 <span class="discover-meta">${item.year ? `${escapeHtml(item.year)} · ` : ''}★ ${item.rating.toFixed(1)}</span>
                 <p class="discover-overview">${escapeHtml(item.overview)}</p>
                 <div class="discover-card-actions">
-                    <button class="modal-btn ${item.media_type === 'movie' ? 'modal-btn-orange' : 'modal-btn-blue'} discover-add-button${item.already_added ? ' discover-added' : ''}" data-tmdb-id="${item.tmdb_id}" data-media-type="${item.media_type}" title="${item.already_added ? 'Already added' : `Add to ${item.media_type === 'movie' ? 'Movies' : 'Shows'}`}" aria-label="${item.already_added ? 'Already added' : `Add to ${item.media_type === 'movie' ? 'Movies' : 'Shows'}`}"${item.already_added ? ' disabled' : ''}>
+                    <button class="modal-btn ${item.media_type === 'movie' ? 'modal-btn-blue' : 'modal-btn-green'} discover-add-button${item.already_added ? ' discover-added' : ''}" data-tmdb-id="${item.tmdb_id}" data-media-type="${item.media_type}" title="${item.already_added ? 'Already added' : `Add to ${item.media_type === 'movie' ? 'Movies' : 'Shows'}`}" aria-label="${item.already_added ? 'Already added' : `Add to ${item.media_type === 'movie' ? 'Movies' : 'Shows'}`}"${item.already_added ? ' disabled' : ''}>
                         ${item.already_added
                             ? '<svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>'
                             : '<svg viewBox="0 0 24 24" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>'}
@@ -182,7 +227,7 @@ function renderDiscoverResults(results) {
                     <a class="modal-btn modal-btn-dark discover-external-button" href="${item.media_type === 'movie' ? `https://www.themoviedb.org/movie/${encodeURIComponent(item.tmdb_id)}` : (item.tvmaze_id ? `https://www.tvmaze.com/shows/${encodeURIComponent(item.tvmaze_id)}` : `https://www.tvmaze.com/search?q=${encodeURIComponent(item.title)}`)}" target="_blank" rel="noopener noreferrer" title="Open ${item.media_type === 'movie' ? 'on TMDb' : 'on TVMaze'}" aria-label="Open ${item.media_type === 'movie' ? 'on TMDb' : 'on TVMaze'}">
                         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3h7v7"></path><path d="M10 14 21 3"></path><path d="M21 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5"></path></svg>
                     </a>
-                    <a class="modal-btn modal-btn-red discover-external-button" href="https://www.youtube.com/results?search_query=${encodeURIComponent(`${item.title} Trailer`)}" target="_blank" rel="noopener noreferrer" title="Search YouTube for ${escapeHtml(item.title)} Trailer" aria-label="Search YouTube for ${escapeHtml(item.title)} Trailer">
+                    <a class="modal-btn discover-trailer-button discover-external-button" href="https://www.youtube.com/results?search_query=${encodeURIComponent(`${item.title} Trailer`)}" target="_blank" rel="noopener noreferrer" title="Search YouTube for ${escapeHtml(item.title)} Trailer" aria-label="Search YouTube for ${escapeHtml(item.title)} Trailer">
                         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22.54 6.42a2.78 2.78 0 0 0-1.94-2C18.88 4 12 4 12 4s-6.88 0-8.6.46a2.78 2.78 0 0 0-1.94 2A29 29 0 0 0 1 11.75a29 29 0 0 0 .46 5.33A2.78 2.78 0 0 0 3.4 19c1.72.46 8.6.46 8.6.46s6.88 0 8.6-.46a2.78 2.78 0 0 0 1.94-2 29 29 0 0 0 .46-5.25 29 29 0 0 0-.46-5.33Z"></path><polygon points="9.75 15.02 15.5 11.75 9.75 8.48 9.75 15.02"></polygon></svg>
                     </a>
                 </div>
@@ -243,12 +288,15 @@ discoverLimit.addEventListener('change', () => {
 
 async function performDiscoverSearch(page = 1) {
     const query = discoverQuery.value.trim();
+    const submitBtn = discoverForm.querySelector('button[type="submit"]');
     if (!query && discoverPreset.value === 'search') {
-        discoverStatus.textContent = 'Enter a title or choose a discovery mode.';
+        setDiscoverStatus('Enter a title or choose a discovery mode.', true);
         return;
     }
-    discoverStatus.textContent = 'Searching TMDb...';
-    discoverResults.innerHTML = '';
+    setDiscoverStatus('Searching TMDb...');
+    if (submitBtn) submitBtn.disabled = true;
+    discoverPagination.hidden = true;
+    renderDiscoverSkeletons(Math.min(12, Math.max(4, Number.parseInt(discoverLimit.value, 10) || 8)));
     try {
         const limit = Math.max(1, Math.min(100, Number.parseInt(discoverLimit.value, 10) || 20));
         discoverLimit.value = limit;
@@ -262,13 +310,15 @@ async function performDiscoverSearch(page = 1) {
         const data = await response.json();
         if (!response.ok || !data.success) throw new Error(data.message || 'Search failed');
         discoverItems = data.results;
-        discoverStatus.textContent = `${data.results.length} result${data.results.length === 1 ? '' : 's'} shown of ${data.total_results} found`;
+        setDiscoverStatus(`${data.results.length} result${data.results.length === 1 ? '' : 's'} shown of ${data.total_results} found`);
         renderDiscoverResults(sortDiscoverResults(discoverItems));
         updateDiscoverPagination(data);
     } catch (error) {
-        discoverStatus.textContent = error.message;
-        discoverResults.innerHTML = '';
+        setDiscoverStatus(error.message, true);
+        renderDiscoverEmptyState('Search failed', error.message);
         discoverPagination.hidden = true;
+    } finally {
+        if (submitBtn) submitBtn.disabled = false;
     }
 }
 
@@ -304,12 +354,22 @@ discoverResults.addEventListener('click', async event => {
         button.title = 'Already added';
         button.setAttribute('aria-label', 'Already added');
         button.classList.add('discover-added');
-        discoverStatus.textContent = data.message;
+        setDiscoverStatus(data.message);
     } catch (error) {
         button.disabled = false;
         button.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>';
         button.title = `Add to ${button.dataset.mediaType === 'movie' ? 'Movies' : 'Shows'}`;
         button.setAttribute('aria-label', button.title);
-        discoverStatus.textContent = error.message;
+        setDiscoverStatus(error.message, true);
     }
 });
+
+// Show a clean initial empty state before any query/browse is run
+if (!discoverResults.children.length) {
+    renderDiscoverEmptyState(
+        discoverPreset.value === 'search' ? 'Discover Movies & TV Shows' : 'Ready to browse',
+        discoverPreset.value === 'search'
+            ? 'Search by title above or open the mode picker to browse Popular, Top Rated, Trending, or Recent releases.'
+            : 'Click Search to load results for your selected discovery mode and category.'
+    );
+}

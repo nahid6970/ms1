@@ -4,6 +4,11 @@ Flask/Python app with server-rendered Jinja templates, vanilla JavaScript, CSS, 
 
 # 2. Latest Implementation
 
+## 2027-01-01
+
+- `templates/agenda.html`, `static/agenda.js`, `static/style.css`: Reworked the Agenda header and filters into a grouped controls panel, added a live visible-item count and refresh loading state, and improved empty, title-type, and release-date presentation. Scheduled Run Now actions now show loading feedback.
+- `templates/discover.html`, `static/discover.js`, `static/style.css`: Added animated loading skeletons and guided empty/error states to Discover, disabled Search while requests run, made poster loading lazy, and refined type/action colors. The discovery preset menu now closes with Escape.
+
 - `static/script.js`, `static/style.css`: Refined TV episode and missing-episode action styling, moved inline presentation into reusable CSS classes, kept the Shows dropdown label intact when switching between normal/completed/archived views, and aligned the library search-clear control with its inline-flex layout. Clearing schedule run stats now leaves layout placeholders in place, copy and Sonarr reset actions use CSS success states, and clicking outside or pressing Escape closes the active modal (including random schedule options).
 
 - `static/style.css`: Replaced the legacy styling with the Cinema Obsidian design system: dark Inter typography, reusable surface/border/accent tokens, glassy sticky navigation, compact search and toolbar controls, and consistent dropdown, button, modal, and motion styling across the app.

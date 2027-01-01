@@ -52,7 +52,7 @@
                 <button class="dc-preset-btn" id="dcPresetBtn" type="button" title="Discovery mode" aria-haspopup="listbox" aria-expanded="false">
                     <span id="dcPresetModeIcon" class="dc-preset-mode-icon" aria-hidden="true"></span>
                     <span id="dcPresetLabel" class="dc-preset-mode-label">Search</span>
-                    <span class="dc-preset-plus" aria-hidden="true">+</span>
+                    <span class="dc-preset-plus" aria-hidden="true">·</span>
                     <span id="dcPresetRegionLabel">All</span>
                 </button>
                 <div class="dc-preset-menu" id="dcPresetMenu" aria-label="Discovery mode">
@@ -83,11 +83,11 @@
                 <option value="rating">Rating</option>
             </select>
             <input id="discoverLimit" class="discover-limit" type="number" min="1" max="100" value="20" aria-label="Number of results" title="Number of results" placeholder="20">
-            <button type="submit" class="modal-btn modal-btn-blue">Search</button>
+            <button type="submit" class="modal-btn modal-btn-green discover-submit-btn">Search</button>
         </form>
 
-        <section id="discoverResults" class="discover-results" aria-live="polite"></section>
         <div id="discoverStatus" class="discover-status"></div>
+        <section id="discoverResults" class="discover-results" aria-live="polite"></section>
         <div id="discoverPagination" class="discover-pagination" hidden>
             <button id="discoverPrevious" class="modal-btn modal-btn-dark" type="button">Previous</button>
             <span id="discoverPageLabel"></span>

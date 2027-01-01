@@ -22,35 +22,55 @@
     </div>
     <main class="agenda-shell">
         <div class="agenda-heading">
-            <div>
-                <h1 class="modal-title">Agenda</h1>
+            <div class="agenda-title-wrap">
+                <h1 class="agenda-heading-title">Agenda</h1>
+                <span id="agendaCount" class="agenda-count-pill">0 items</span>
             </div>
-            <div class="agenda-header-actions">
+            <button id="agendaRefresh" class="modal-btn modal-btn-dark agenda-refresh-btn" type="button" aria-label="Refresh agenda">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg>
+                <span>Refresh</span>
+            </button>
+        </div>
+
+        <section class="agenda-controls-card" aria-label="Agenda filters">
+            <div class="agenda-controls-row">
+                <input id="agendaSearch" class="schedule-search-input" type="search" placeholder="Search shows or movies..." aria-label="Search agenda">
+                <div class="agenda-filters" role="group" aria-label="Type and status filters">
+                    <button class="agenda-filter active" data-filter="all" type="button">ALL</button>
+                    <button class="agenda-filter" data-filter="tv" type="button">TV</button>
+                    <button class="agenda-filter" data-filter="movie" type="button">MOVIES</button>
+                    <button class="agenda-filter" data-filter="scheduled" type="button">UPCOMING</button>
+                    <button class="agenda-filter" data-filter="complete" type="button">COMPLETED</button>
+                </div>
+            </div>
+            <div class="agenda-controls-divider"></div>
+            <div class="agenda-controls-row agenda-controls-row-secondary">
                 <div class="agenda-header-filters" role="group" aria-label="Date filters">
-                    <button class="agenda-filter agenda-time-filter active" data-time-filter="all">ALL DATES</button>
-                    <button class="agenda-filter agenda-time-filter" data-time-filter="yesterday">YESTERDAY</button>
-                    <button class="agenda-filter agenda-time-filter" data-time-filter="today">TODAY</button>
-                    <button class="agenda-filter agenda-time-filter" data-time-filter="afterwards">AFTERWARDS</button>
+                    <button class="agenda-filter agenda-time-filter active" data-time-filter="all" type="button">ALL DATES</button>
+                    <button class="agenda-filter agenda-time-filter" data-time-filter="yesterday" type="button">YESTERDAY</button>
+                    <button class="agenda-filter agenda-time-filter" data-time-filter="today" type="button">TODAY</button>
+                    <button class="agenda-filter agenda-time-filter" data-time-filter="afterwards" type="button">AFTERWARDS</button>
+                </div>
+                <div class="agenda-toggle-group" role="group" aria-label="Quick filters">
                     <button class="agenda-filter agenda-skip-complete" type="button" aria-pressed="false">SKIP COMPLETE</button>
                     <button class="agenda-filter agenda-movie-pending" data-filter="movie-pending" type="button" aria-pressed="false">MOVIES PENDING</button>
                 </div>
-                <button id="agendaRefresh" class="modal-btn modal-btn-blue" type="button">REFRESH</button>
             </div>
-        </div>
-        <div class="agenda-toolbar">
-            <input id="agendaSearch" class="schedule-search-input" type="search" placeholder="Search title..." aria-label="Search agenda">
-            <div class="agenda-filters" role="group" aria-label="Agenda filters">
-                <button class="agenda-filter active" data-filter="all">ALL</button>
-                <button class="agenda-filter" data-filter="tv">TV</button>
-                <button class="agenda-filter" data-filter="movie">MOVIES</button>
-                <button class="agenda-filter" data-filter="scheduled">UPCOMING</button>
-                <button class="agenda-filter" data-filter="complete">COMPLETED</button>
-            </div>
-        </div>
+        </section>
+
         <div class="agenda-table-wrap">
             <table class="agenda-table">
-            <thead><tr><th>TITLE</th><th>ACTIONS</th><th>NEXT RELEASE</th><th>SCHEDULING</th></tr></thead>
-                <tbody id="agendaTableBody"><tr><td colspan="4" class="agenda-empty">Loading agenda...</td></tr></tbody>
+                <thead>
+                    <tr>
+                        <th>TITLE</th>
+                        <th>ACTIONS</th>
+                        <th>NEXT RELEASE</th>
+                        <th>SCHEDULING</th>
+                    </tr>
+                </thead>
+                <tbody id="agendaTableBody">
+                    <tr><td colspan="4" class="agenda-empty">Loading agenda...</td></tr>
+                </tbody>
             </table>
         </div>
     </main>
