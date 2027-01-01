@@ -1171,6 +1171,73 @@ body.completed-show-card-tint-enabled .show-card.completed .img-wrapper::after {
     white-space: nowrap;
 }
 
+.modal-header-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+}
+
+.modal-header .close,
+.modal-header-actions .schedule-top-save,
+.modal-header-actions .schedule-top-clear,
+.modal-header-actions .schedule-top-options,
+.modal-header-actions .schedule-sort-wrap {
+    position: static;
+    top: auto;
+    right: auto;
+}
+
+.modal-header .close {
+    flex: 0 0 30px;
+}
+
+.modal-submit-wrap {
+    margin-top: 16px;
+}
+
+.episode-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+}
+
+.edit-dot.is-copied {
+    background: var(--accent) !important;
+    opacity: 1;
+    transform: scale(1.25);
+}
+
+.missing-episode-actions button svg {
+    margin-right: 5px;
+    flex-shrink: 0;
+}
+
+.missing-episode-actions .btn-sync.is-success {
+    background: var(--accent) !important;
+    border-color: var(--accent-hover) !important;
+    color: #052e16 !important;
+}
+
+.episode-airdate svg {
+    flex-shrink: 0;
+}
+
+.edit-dot {
+    background: var(--blue);
+    cursor: pointer;
+}
+
+.delete-dot {
+    background: var(--rose);
+    cursor: pointer;
+}
+
+#settingsModal .settings-footer {
+    gap: 8px;
+}
+
 .close,
 .random-schedule-close {
     position: absolute;

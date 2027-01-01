@@ -32,12 +32,6 @@
             <button onclick="openScheduledUpdatesModal()" class="add-button schedule-button" title="Scheduled episode updates" aria-label="Scheduled episode updates">
                 <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line><circle cx="12" cy="15" r="3"></circle><path d="M12 13.5v1.7l1.1.7"></path></svg>
             </button>
-            <a href="{{ url_for('index') }}" class="add-button" title="Home">
-                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>
-            </a>
-            <a href="{{ url_for('movies_page') }}" class="add-button" title="Movies">
-                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="2.18" ry="2.18"></rect><line x1="7" y1="2" x2="7" y2="22"></line><line x1="17" y1="2" x2="17" y2="22"></line><line x1="2" y1="12" x2="22" y2="12"></line><line x1="2" y1="7" x2="7" y2="7"></line><line x1="2" y1="17" x2="7" y2="17"></line><line x1="17" y1="17" x2="22" y2="17"></line><line x1="17" y1="7" x2="22" y2="7"></line></svg>
-            </a>
             <a href="javascript:void(0)" onclick="scanForEpisodes(event)" class="add-button scan-button" title="Scan for episodes and auto-add missing shows">
                 <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 18 10"></polyline><polyline points="1 20 1 14 6 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
             </a>
@@ -103,51 +97,45 @@
     <div class="show-grid">
         {% for show in shows %}
             <div class="show-card{% if show.watched_count >= show.released_count and show.released_count > 0 %} completed{% endif %}{% if show.status == 'Ended' and show.watched_total_count == show.total_count and show.total_count > 0 %} ended-completed{% endif %}{% if show.archived %} archived{% endif %}" data-show-id="{{ show.id }}" data-title="{{ show.title }}" data-year="{{ show.year }}" data-status="{{ show.status or 'Continuing' }}" data-released-count="{{ show.released_count }}" data-watched-count="{{ show.watched_count }}" data-watched-total-count="{{ show.watched_total_count }}" data-total-count="{{ show.total_count }}" data-archived="{{ 'true' if show.archived else 'false' }}">
-                <div class="library-card-title" title="{{ show.title }}">
-                    <span class="library-card-title-text">{{ show.title }}</span>
-                    <button class="copy-card-title-button" type="button" title="Copy show title" aria-label="Copy show title" onclick="copyLibraryCardTitle(event, this)">
-                        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"></path></svg>
-                    </button>
-                </div>
                 <div class="img-wrapper">
-                    <img src="{{ show.cover_image }}" alt="{{ show.title }}">
+                    <img src="{{ show.cover_image }}" alt="{{ show.title }}" loading="lazy">
                     <div class="hover-controls">
+                        <button onclick="openEpisodesPopup(event, {{ show.id }}, this.closest('.show-card').dataset.title)" class="hover-btn btn-list" title="View Episodes">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"></line><line x1="8" y1="12" x2="21" y2="12"></line><line x1="8" y1="18" x2="21" y2="18"></line><line x1="3" y1="6" x2="3.01" y2="6"></line><line x1="3" y1="12" x2="3.01" y2="12"></line><line x1="3" y1="18" x2="3.01" y2="18"></line></svg>
+                        </button>
                         <div class="hover-btn-row">
-                        <button onclick="syncShow(event, {{ show.id }}, this)" class="hover-btn btn-sync" title="Sync Files">
-                            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 4v6h-6"></path><path d="M1 20v-6h6"></path><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
-                        </button>
-                        <button onclick="updateShowEpisodes(event, {{ show.id }}, this)" class="hover-btn btn-episodes-update" title="Update episode information">
-                            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M8 2v4M16 2v4M3 9h18M8 13h.01M12 13h.01M16 13h.01M8 17h.01M12 17h.01M16 17h.01"></path></svg>
-                        </button>
+                            <button onclick="syncShow(event, {{ show.id }}, this)" class="hover-btn btn-sync" title="Sync Files">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 4v6h-6"></path><path d="M1 20v-6h6"></path><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
+                            </button>
+                            <button onclick="updateShowEpisodes(event, {{ show.id }}, this)" class="hover-btn btn-episodes-update" title="Update episode information">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M8 2v4M16 2v4M3 9h18M8 13h.01M12 13h.01M16 13h.01M8 17h.01M12 17h.01M16 17h.01"></path></svg>
+                            </button>
+                            <a href="javascript:void(0)" onclick="openFolderViaServer(event, {{ show.id }})" class="hover-btn btn-folder" title="Open Folder">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>
+                            </a>
+                            <button onclick="openEditShowModal({{ show.id }})" class="hover-btn btn-edit" title="Edit">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
+                            </button>
                         </div>
-                        <a href="javascript:void(0)" onclick="openFolderViaServer(event, {{ show.id }})" class="hover-btn btn-folder" title="Open Folder">
-                            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>
-                        </a>
-                        <button onclick="openEpisodesPopup(event, {{ show.id }}, '{{ show.title | replace("'", "\\'") }}')" class="hover-btn btn-list" title="View Episodes">
-                            <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"></line><line x1="8" y1="12" x2="21" y2="12"></line><line x1="8" y1="18" x2="21" y2="18"></line><line x1="3" y1="6" x2="3.01" y2="6"></line><line x1="3" y1="12" x2="3.01" y2="12"></line><line x1="3" y1="18" x2="3.01" y2="18"></line></svg>
-                        </button>
-                        <button onclick="openEditShowModal({{ show.id }})" class="hover-btn btn-edit" title="Edit">
-                            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
-                        </button>
                         {% set sonarr_url = show.sonarr_url if show.sonarr_url else 'http://192.168.0.101:8989/series/' ~ show.title.lower().replace(' ', '-').replace(':', '').replace('!', '').replace('?', '').replace(',', '').replace('(', '').replace(')', '').replace('[', '').replace(']', '').replace('&', 'and').replace('.', '') %}
                         <div class="hover-btn-row">
-                        <a href="{{ sonarr_url }}" target="_blank" class="hover-btn btn-sonarr" title="Sonarr">
-                            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
-                        </a>
-                        {% if show.tmdb_id %}
-                        <a href="https://www.themoviedb.org/tv/{{ show.tmdb_id }}" target="_blank" class="hover-btn btn-tmdb" title="TMDb">
-                            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="2" y1="12" x2="22" y2="12"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path></svg>
-                        </a>
-                        {% endif %}
-                        {% if show.tvmaze_id %}
-                        <a href="https://www.tvmaze.com/shows/{{ show.tvmaze_id }}" target="_blank" class="hover-btn btn-tvmaze" title="TVmaze">
-                            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="15" rx="2"></rect><polyline points="17 2 12 7 7 2"></polyline></svg>
-                        </a>
-                        {% endif %}
+                            <a href="{{ sonarr_url }}" target="_blank" class="hover-btn btn-sonarr" title="Sonarr">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
+                            </a>
+                            {% if show.tmdb_id %}
+                            <a href="https://www.themoviedb.org/tv/{{ show.tmdb_id }}" target="_blank" class="hover-btn btn-tmdb" title="TMDb">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="2" y1="12" x2="22" y2="12"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path></svg>
+                            </a>
+                            {% endif %}
+                            {% if show.tvmaze_id %}
+                            <a href="https://www.tvmaze.com/shows/{{ show.tvmaze_id }}" target="_blank" class="hover-btn btn-tvmaze" title="TVmaze">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="15" rx="2"></rect><polyline points="17 2 12 7 7 2"></polyline></svg>
+                            </a>
+                            {% endif %}
+                            <a href="{{ url_for('delete_show', show_id=show.id) }}" class="hover-btn btn-delete" title="Delete" onclick="return confirm('Are you sure you want to delete this show?')">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg>
+                            </a>
                         </div>
-                        <a href="{{ url_for('delete_show', show_id=show.id) }}" class="hover-btn btn-delete" title="Delete" onclick="return confirm('Are you sure you want to delete this show?')">
-                            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg>
-                        </a>
                     </div>
                     <div class="card-overlay">
                         <div class="stars-container{% if show.rating %} rating-{{ show.rating | int }}{% endif %}">
@@ -168,6 +156,12 @@
                             <p class="show-status {% if show.status == 'Ended' %}status-ended{% else %}status-continuing{% endif %}">{{ show.status or 'Continuing' }}</p>
                         </div>
                     </div>
+                </div>
+                <div class="library-card-title" title="{{ show.title }}">
+                    <span class="library-card-title-text">{{ show.title }}</span>
+                    <button class="copy-card-title-button" type="button" title="Copy show title" aria-label="Copy show title" onclick="copyLibraryCardTitle(event, this)">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"></path></svg>
+                    </button>
                 </div>
             </div>
         {% endfor %}
@@ -208,8 +202,10 @@
                     <label><input type="radio" name="rating" value="3"> <span>3</span></label>
                     <label><input type="radio" name="rating" value="4"> <span>4</span></label>
                     <label><input type="radio" name="rating" value="5"> <span>5</span></label>
-                </div><br>
-                <button type="submit" class="modal-btn modal-btn-green modal-btn-block">Add Show</button>
+                </div>
+                <div class="modal-submit-wrap">
+                    <button type="submit" class="modal-btn modal-btn-green modal-btn-block">Add Show</button>
+                </div>
             </form>
         </div>
     </div>
@@ -217,47 +213,46 @@
     <!-- The Edit Show Modal -->
     <div id="editShowModal" class="modal">
         <div class="modal-content">
-            <span class="close" onclick="closeEditShowModal()">&times;</span>
+            <button type="button" class="close" onclick="closeEditShowModal()" aria-label="Close edit show modal">&times;</button>
             <h2 class="modal-title">Edit Show</h2>
             <form id="editShowForm" action="/edit_show" method="post" class="modal-form">
                 <input type="hidden" id="editShowId" name="id">
                 <div class="modal-form-row">
                     <div class="modal-form-col">
-                        <label for="editShowTitle">Title:</label>
+                        <label for="editShowTitle">Title</label>
                         <input type="text" id="editShowTitle" name="title" class="modal-input" required>
                     </div>
                     <div class="modal-form-col modal-form-col-narrow">
-                        <label for="editShowYear">Year:</label>
+                        <label for="editShowYear">Year</label>
                         <input type="number" id="editShowYear" name="year" class="modal-input">
                     </div>
                 </div>
-                <label for="editShowCoverImage">Cover Image URL:</label>
+                <label for="editShowCoverImage">Cover Image URL</label>
                 <input type="url" id="editShowCoverImage" name="cover_image" class="modal-input">
-                <label for="editShowDirectoryPath">Directory Path (Optional):</label>
+                <label for="editShowDirectoryPath">Directory Path (Optional)</label>
                 <input type="text" id="editShowDirectoryPath" name="directory_path" class="modal-input">
-                <label for="editShowFilePattern">File Pattern (Optional):</label>
+                <label for="editShowFilePattern">File Pattern (Optional)</label>
                 <input type="text" id="editShowFilePattern" name="episode_file_pattern" class="modal-input" placeholder="Leave blank for default SxxExx pattern">
-                <small class="modal-help" style="margin-top:-8px;">Custom regex to match episode files. Leave blank to use default S01E02 matching.</small>
-                <label for="editShowScanMode">File Scan Mode:</label>
+                <small class="modal-help">Custom regex to match episode files. Leave blank for default S01E02 matching.</small>
+                <label for="editShowScanMode">File Scan Mode</label>
                 <select id="editShowScanMode" name="scan_mode" class="modal-input" title="How episode files are matched when syncing storage">
                     <option value="sxxexx">SxxExx pattern (default)</option>
                     <option value="date">Air date match (YYYY-MM-DD in filename)</option>
                     <option value="title">Title match (raw filename)</option>
                 </select>
-                <small class="modal-help" style="margin-top:-8px;">Date mode: YYYY-MM-DD filenames · Title mode: raw filenames</small>
                 <div class="modal-form-row edit-show-episode-settings-row">
                     <div class="modal-form-col modal-form-col-narrow">
-                        <label for="editShowSeasonOffset">OFFSET SEASON:</label>
+                        <label for="editShowSeasonOffset">Offset Season</label>
                         <input type="number" id="editShowSeasonOffset" name="season_offset" class="modal-input" min="-20" max="20" step="1" value="0" placeholder="0">
                     </div>
                     <div class="modal-form-col modal-form-col-narrow">
-                        <label for="editShowKeepReleased">KEEP RELEASED:</label>
+                        <label for="editShowKeepReleased">Keep Released</label>
                         <input type="number" id="editShowKeepReleased" name="keep_released_episodes" class="modal-input" min="0" max="10000" step="1" value="0" placeholder="0 = all">
                     </div>
                 </div>
-                <label for="editShowSonarrUrl">Sonarr Link:</label>
+                <label for="editShowSonarrUrl">Sonarr Link</label>
                 <input type="url" id="editShowSonarrUrl" name="sonarr_url" class="modal-input">
-                <label for="editShowStatus">Status:</label>
+                <label for="editShowStatus">Status</label>
                 <div class="status-lock-row">
                     <select id="editShowStatus" name="status" class="modal-input">
                         <option value="Continuing">Continuing</option>
@@ -274,28 +269,34 @@
                     <label><input type="radio" name="rating" value="3"> <span>3</span></label>
                     <label><input type="radio" name="rating" value="4"> <span>4</span></label>
                     <label><input type="radio" name="rating" value="5"> <span>5</span></label>
-                </div><br>
-                <button type="submit" class="modal-btn modal-btn-green modal-btn-block">SAVE</button>
+                </div>
+                <div class="modal-submit-wrap">
+                    <button type="submit" class="modal-btn modal-btn-green modal-btn-block">Save Changes</button>
+                </div>
             </form>
         </div>
     </div>
 
     <div id="scheduledUpdatesModal" class="modal">
         <div class="modal-content scheduled-updates-content">
-            <span class="close" onclick="closeScheduledUpdatesModal()">&times;</span>
-            <button id="applyBulkScheduleBtn" class="schedule-top-save" type="button" onclick="applyBulkSchedule()">RESCHEDULE</button>
-            <button id="clearAllRunStatsTop" class="schedule-top-clear" type="button" onclick="clearAllRunStats(this)" hidden>CLEAR</button>
-            <button class="schedule-top-options" type="button" onclick="openRandomScheduleOptions()" title="Random schedule options" aria-label="Open random schedule options">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3m5 0h8M13 4v6M7 14v6"/></svg>
-            </button>
-            <div class="schedule-sort-wrap">
-                <button id="scheduledSortBtn" class="schedule-top-sort" type="button" onclick="toggleScheduledSortMenu(event)">SORT</button>
-                <div id="scheduledSortMenu" class="schedule-sort-menu" hidden>
-                    <button type="button" data-sort="name" onclick="setScheduledSort('name')">Name</button>
-                    <button type="button" data-sort="period" onclick="setScheduledSort('period')">Cadence</button>
+            <div class="modal-header schedule-modal-header">
+                <h2 class="modal-title">Scheduled Episode Updates</h2>
+                <div class="modal-header-actions">
+                    <button class="schedule-top-options" type="button" onclick="openRandomScheduleOptions()" title="Random schedule options" aria-label="Open random schedule options">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3m5 0h8M13 4v6M7 14v6"/></svg>
+                    </button>
+                    <div class="schedule-sort-wrap">
+                        <button id="scheduledSortBtn" class="schedule-top-sort" type="button" onclick="toggleScheduledSortMenu(event)">SORT</button>
+                        <div id="scheduledSortMenu" class="schedule-sort-menu" hidden>
+                            <button type="button" data-sort="name" onclick="setScheduledSort('name')">Name</button>
+                            <button type="button" data-sort="period" onclick="setScheduledSort('period')">Cadence</button>
+                        </div>
+                    </div>
+                    <button id="clearAllRunStatsTop" class="schedule-top-clear" type="button" onclick="clearAllRunStats(this)" hidden>CLEAR</button>
+                    <button id="applyBulkScheduleBtn" class="schedule-top-save" type="button" onclick="applyBulkSchedule()">RESCHEDULE</button>
+                    <button type="button" class="close" onclick="closeScheduledUpdatesModal()" aria-label="Close scheduled updates">&times;</button>
                 </div>
             </div>
-            <h2 class="modal-title">Scheduled Episode Updates</h2>
             <input id="scheduledUpdatesSearch" class="schedule-search-input" type="search" placeholder="Search shows..." aria-label="Search scheduled shows" oninput="filterScheduledUpdates(this.value)">
             <p id="bulkScheduleStatus" class="schedule-bulk-status" aria-live="polite"></p>
             <div id="scheduledUpdatesList" class="scheduled-updates-list">
@@ -328,10 +329,12 @@
     <!-- Scan Missing Episodes Modal -->
     <div id="scanMissingModal" class="modal">
         <div class="modal-content missing-modal-content">
-            <span class="close" onclick="closeScanMissingModal()">&times;</span>
-            <div class="modal-header" style="padding-right: 30px;">
-                <h2 class="modal-title" style="margin: 0;">Missing Episodes</h2>
-                <input type="text" id="missingEpisodesSearch" class="modal-search" placeholder="Search missing episodes...">
+            <div class="modal-header">
+                <h2 class="modal-title">Missing Episodes</h2>
+                <div class="modal-header-actions">
+                    <input type="text" id="missingEpisodesSearch" class="modal-search" placeholder="Search missing episodes...">
+                    <button type="button" class="close" onclick="closeScanMissingModal()" aria-label="Close missing episodes">&times;</button>
+                </div>
             </div>
             <div id="missingEpisodesList" class="missing-episodes-list">
                 <p>Scanning...</p>
@@ -342,7 +345,7 @@
     <!-- Episodes List Modal -->
     <div id="episodesModal" class="modal">
         <div class="modal-content episodes-modal-content">
-            <div class="modal-header" style="padding-right: 30px;">
+            <div class="modal-header">
                 <div class="episode-modal-title-group">
                     <h2 id="episodesModalTitle" class="modal-title"></h2>
                     <button id="copyShowTitleButton" class="copy-show-title-button" type="button" title="Copy show title" aria-label="Copy show title" onclick="copyShowTitle(this)">
@@ -388,6 +391,7 @@
                     <button id="refreshOpenEpisodes" class="episode-bulk-btn episode-refresh-btn" type="button" title="Update episode information" aria-label="Update episode information">
                         <svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg>
                     </button>
+                    <button type="button" class="close" onclick="closeEpisodesModal()" aria-label="Close episodes modal">&times;</button>
                 </div>
             </div>
             <div id="episodesListContainer" class="episode-list">

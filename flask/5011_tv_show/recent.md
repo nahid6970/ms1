@@ -4,6 +4,8 @@ Flask/Python app with server-rendered Jinja templates, vanilla JavaScript, CSS, 
 
 # 2. Latest Implementation
 
+- `static/script.js`, `static/style.css`: Refined TV episode and missing-episode action styling, moved inline presentation into reusable CSS classes, kept the Shows dropdown label intact when switching between normal/completed/archived views, and aligned the library search-clear control with its inline-flex layout. Clearing schedule run stats now leaves layout placeholders in place, copy and Sonarr reset actions use CSS success states, and clicking outside or pressing Escape closes the active modal (including random schedule options).
+
 - `static/style.css`: Replaced the legacy styling with the Cinema Obsidian design system: dark Inter typography, reusable surface/border/accent tokens, glassy sticky navigation, compact search and toolbar controls, and consistent dropdown, button, modal, and motion styling across the app.
 
 - `templates/index.html`, `templates/movies.html`, `static/script.js`, `static/style.css`: Added copy icons beside TV show and movie card titles; each copies its title and briefly shows copied feedback. The Episodes modal title copy button remains available too.

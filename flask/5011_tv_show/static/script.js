@@ -17,10 +17,15 @@ function closeShowsNavDropdown() {
     document.getElementById('showsNavMenu').classList.remove('show');
 }
 
+function setShowsNavLabel(label) {
+    const navSpan = document.querySelector('#navShows span');
+    if (navSpan) navSpan.textContent = label;
+}
+
 function toggleCompletedView() {
     const isCompleted = document.body.classList.toggle('view-completed');
     if (isCompleted) document.body.classList.remove('view-archived');
-    document.getElementById('navShows').textContent = isCompleted ? 'Shows ✅ ▾' : 'Shows ▾';
+    setShowsNavLabel(isCompleted ? 'Shows ✅ ▾' : 'Shows ▾');
     document.getElementById('navDropdownShows').classList.toggle('active-item', !isCompleted && !document.body.classList.contains('view-archived'));
     document.getElementById('navShowsCompleted').classList.toggle('active-item', isCompleted);
     document.getElementById('navShowsArchived').classList.remove('active-item');
@@ -29,7 +34,7 @@ function toggleCompletedView() {
 function toggleArchivedView() {
     const isArchived = document.body.classList.toggle('view-archived');
     if (isArchived) document.body.classList.remove('view-completed');
-    document.getElementById('navShows').textContent = isArchived ? 'Archived 📦 ▾' : 'Shows ▾';
+    setShowsNavLabel(isArchived ? 'Archived 📦 ▾' : 'Shows ▾');
     document.getElementById('navDropdownShows').classList.toggle('active-item', !isArchived && !document.body.classList.contains('view-completed'));
     document.getElementById('navShowsCompleted').classList.remove('active-item');
     document.getElementById('navShowsArchived').classList.toggle('active-item', isArchived);
@@ -81,7 +86,7 @@ function applyShowFilters(query) {
         card.style.display = matchesSearch ? (searchQuery ? 'flex' : '') : 'none';
     });
     const searchClear = document.getElementById('searchClear');
-    if (searchClear) searchClear.style.display = searchQuery ? 'block' : 'none';
+    if (searchClear) searchClear.style.display = searchQuery ? 'inline-flex' : 'none';
 }
 
 function resetLibraryFilters() {
@@ -196,9 +201,9 @@ async function openScanMissingModal() {
                         <span class="missing-episode-title">${ep.episode_title}</span>
                     </div>
                     <div class="missing-episode-actions">
-                        <button onclick="resetSonarrEpisode(${ep.show_id}, ${ep.episode_id}, this)" class="btn-sync" title="Reset and Search in Sonarr" style="background-color: #0084ff; color: white;"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right: 4px;"><path d="M23 4v6h-6"></path><path d="M1 20v-6h6"></path><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg> Sonarr</button>
-                        <button onclick="checkMissingEpisode(${ep.show_id}, ${ep.episode_id}, this)" class="btn-check" title="Mark as Watched"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right: 4px;"><polyline points="20 6 9 17 4 12"></polyline></svg> Check</button>
-                        <button onclick="deleteMissingEpisode(${ep.show_id}, ${ep.episode_id}, this)" class="btn-delete" title="Delete from JSON"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right: 4px;"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg> Del</button>
+                        <button onclick="resetSonarrEpisode(${ep.show_id}, ${ep.episode_id}, this)" class="btn-sync" title="Reset and Search in Sonarr"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 4v6h-6"></path><path d="M1 20v-6h6"></path><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg> Sonarr</button>
+                        <button onclick="checkMissingEpisode(${ep.show_id}, ${ep.episode_id}, this)" class="btn-check" title="Mark as Watched"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg> Check</button>
+                        <button onclick="deleteMissingEpisode(${ep.show_id}, ${ep.episode_id}, this)" class="btn-delete" title="Delete from JSON"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg> Del</button>
                     </div>
                 `;
                 list.appendChild(item);
@@ -521,7 +526,12 @@ async function clearAllRunStats(btn) {
     try {
         await fetch('/api/shows/clear_all_run_stats', { method: 'POST' });
         document.querySelectorAll('.schedule-last-run').forEach(el => el.remove());
-        document.querySelectorAll('.schedule-clear-btn').forEach(el => el.remove());
+        document.querySelectorAll('.schedule-clear-btn').forEach(el => {
+            const placeholder = document.createElement('span');
+            placeholder.className = 'schedule-clear-placeholder';
+            placeholder.setAttribute('aria-hidden', 'true');
+            el.replaceWith(placeholder);
+        });
         btn.hidden = true;
         btn.disabled = false;
     } catch(e) { btn.disabled = false; }
@@ -598,9 +608,9 @@ function copyEpisodeLabel(showId, episodeId, dotEl) {
     // try modern clipboard API first, fall back to execCommand
     const flash = () => {
         if (!dotEl) return;
-        dotEl.style.background = '#27ae60';
+        dotEl.classList.add('is-copied');
         dotEl.title = 'Copied!';
-        setTimeout(() => { dotEl.style.background = '#3498db'; dotEl.title = 'Copy episode label'; }, 1200);
+        setTimeout(() => { dotEl.classList.remove('is-copied'); dotEl.title = 'Copy episode label'; }, 1200);
     };
 
     if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -689,8 +699,6 @@ function renderEpisodes(episodes, showId, fileSet, scanMode, centerWatchedBounda
     }
 
     const ul = document.createElement('ul');
-    ul.style.listStyle = 'none';
-    ul.style.padding = '0';
     
     episodes.forEach(ep => {
         const li = document.createElement('li');
@@ -729,12 +737,12 @@ function renderEpisodes(episodes, showId, fileSet, scanMode, centerWatchedBounda
                     <span class="episode-number">${episodeNumber}</span>
                     <span class="episode-title">${escapeEpisodeText(ep.title)}</span>
                     ${fileIconHtml}
-                    ${airDate ? `<span class="episode-airdate"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="position:relative;top:1px;flex-shrink:0;margin-right:3px"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>${airDate}${airTime ? ' · ' + airTime : ''}</span>` : ''}
+                    ${airDate ? `<span class="episode-airdate"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>${airDate}${airTime ? ' · ' + airTime : ''}</span>` : ''}
                 </div>
             </div>
-            <div style="display: flex; gap: 8px;">
-                <div class="edit-dot" onclick="copyEpisodeLabel(${showId}, ${ep.id}, this)" title="Copy episode label" style="width: 10px; height: 10px; border-radius: 50%; background: #3498db; cursor: pointer;"></div>
-                <div class="delete-dot" onclick="deleteEpisode(${showId}, ${ep.id})" style="width: 10px; height: 10px; border-radius: 50%; background: #e74c3c; cursor: pointer;"></div>
+            <div class="episode-actions">
+                <div class="edit-dot" onclick="copyEpisodeLabel(${showId}, ${ep.id}, this)" title="Copy episode label"></div>
+                <div class="delete-dot" onclick="deleteEpisode(${showId}, ${ep.id})" title="Delete episode"></div>
             </div>
         `;
         ul.appendChild(li);
@@ -1274,10 +1282,10 @@ async function resetSonarrEpisode(showId, episodeId, button) {
         });
         const data = await response.json();
         if (data.success) {
-            button.style.backgroundColor = '#4ade80';
+            button.classList.add('is-success');
             button.innerHTML = 'Success!';
             setTimeout(() => {
-                button.style.backgroundColor = '#0084ff';
+                button.classList.remove('is-success');
                 button.innerHTML = originalContent;
                 button.disabled = false;
             }, 2000);
@@ -1331,7 +1339,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (searchInput) {
         // Initial check for clear button visibility (e.g. on page reload with query)
         if (searchClear) {
-            searchClear.style.display = searchInput.value.length > 0 ? 'block' : 'none';
+            searchClear.style.display = searchInput.value.length > 0 ? 'inline-flex' : 'none';
         }
 
         searchInput.addEventListener('input', function(e) {
@@ -1754,26 +1762,35 @@ window.onclick = function(event) {
     const scanMissingModal = document.getElementById('scanMissingModal');
     const episodesModal = document.getElementById('episodesModal');
     const scheduledUpdatesModal = document.getElementById('scheduledUpdatesModal');
+    const randomScheduleModal = document.getElementById('randomScheduleOptionsModal');
 
     if (event.target == addModal) {
-        addModal.style.display = 'none';
-        document.body.classList.remove('modal-open');
+        closeAddShowModal();
     } else if (event.target == editShowModal) {
-        editShowModal.style.display = 'none';
-        document.body.classList.remove('modal-open');
+        closeEditShowModal();
     } else if (event.target == settingsModal) {
-        settingsModal.style.display = 'none';
-        document.body.classList.remove('modal-open');
+        closeSettingsModal();
     } else if (event.target == scanMissingModal) {
-        scanMissingModal.style.display = 'none';
-        document.body.classList.remove('modal-open');
+        closeScanMissingModal();
     } else if (event.target == episodesModal) {
-        episodesModal.style.display = 'none';
-        document.body.classList.remove('modal-open');
+        closeEpisodesModal();
+    } else if (event.target == randomScheduleModal) {
+        closeRandomScheduleOptions();
     } else if (event.target == scheduledUpdatesModal) {
         closeScheduledUpdatesModal();
     }
 }
+
+document.addEventListener('keydown', function(event) {
+    if (event.key !== 'Escape') return;
+    if (document.getElementById('randomScheduleOptionsModal')?.style.display === 'block') return closeRandomScheduleOptions();
+    if (document.getElementById('scheduledUpdatesModal')?.style.display === 'block') return closeScheduledUpdatesModal();
+    if (document.getElementById('episodesModal')?.style.display === 'block') return closeEpisodesModal();
+    if (document.getElementById('editShowModal')?.style.display === 'block') return closeEditShowModal();
+    if (document.getElementById('addShowModal')?.style.display === 'block') return closeAddShowModal();
+    if (document.getElementById('scanMissingModal')?.style.display === 'block') return closeScanMissingModal();
+    if (document.getElementById('settingsModal')?.style.display === 'block') return closeSettingsModal();
+});
 
 function showAppToast(message, type = 'success') {
     let toast = document.getElementById('appToast');
