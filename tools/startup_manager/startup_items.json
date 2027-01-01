@@ -2233,7 +2233,7 @@
     "run_as_admin": true,
     "hide_terminal": true,
     "skip_if_running": false,
-    "log_output": false,
+    "log_output": true,
     "script_enabled": true,
     "added_at": 1798643987.9967077
   },
