@@ -4,6 +4,8 @@ Flask/Python app with server-rendered Jinja templates, vanilla JavaScript, CSS, 
 
 # 2. Latest Implementation
 
+- `static/style.css`: Replaced the legacy styling with the Cinema Obsidian design system: dark Inter typography, reusable surface/border/accent tokens, glassy sticky navigation, compact search and toolbar controls, and consistent dropdown, button, modal, and motion styling across the app.
+
 - `templates/index.html`, `templates/movies.html`, `static/script.js`, `static/style.css`: Added copy icons beside TV show and movie card titles; each copies its title and briefly shows copied feedback. The Episodes modal title copy button remains available too.
 
 - `templates/index.html`, `templates/movies.html`, `static/script.js`, `static/movies.js`, `static/style.css`, `app.py`: Added random schedule controls in the TV episode and movie metadata windows. Continuing and ended TV shows can each be randomized at a selected weekly/monthly cadence. Movies awaiting digital release use a selected weekly/monthly cadence; digitally released movies are unscheduled. Random times use the configured Auto Schedule window.

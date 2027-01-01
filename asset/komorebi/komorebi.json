@@ -504,6 +504,11 @@
             "kind": "Title",
             "id": "NetGuard",
             "matching_strategy": "Equals"
+        },
+        {
+            "kind": "Exe",
+            "id": "Gemini.exe",
+            "matching_strategy": "Equals"
         }
     ],
     "tray_and_multi_window_applications": [
