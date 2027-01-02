@@ -198,5 +198,59 @@
             }
         ],
         "copy_mode": false
+    },
+    {
+        "name": "Codex Profiles",
+        "items": [
+            {
+                "type": "folder",
+                "target": "C:\\Users\\nahid\\.codex\\packages",
+                "fakes": [
+                    "C:\\Users\\nahid\\.codex-others\\.codex-01\\packages",
+                    "C:\\Users\\nahid\\.codex-others\\.codex-02\\packages",
+                    "C:\\Users\\nahid\\.codex-others\\.codex-03\\packages",
+                    "C:\\Users\\nahid\\.codex-others\\.codex-04\\packages",
+                    "C:\\Users\\nahid\\.codex-others\\.codex-05\\packages",
+                    "C:\\Users\\nahid\\.codex-others\\.codex-06\\packages",
+                    "C:\\Users\\nahid\\.codex-others\\.codex-07\\packages",
+                    "C:\\Users\\nahid\\.codex-others\\.codex-08\\packages",
+                    "C:\\Users\\nahid\\.codex-others\\.codex-bs\\packages",
+                    "C:\\Users\\nahid\\.codex-others\\.codex-du\\packages"
+                ]
+            },
+            {
+                "type": "folder",
+                "target": "C:\\Users\\nahid\\.codex\\plugins",
+                "fakes": [
+                    "C:\\Users\\nahid\\.codex-others\\.codex-01\\plugins",
+                    "C:\\Users\\nahid\\.codex-others\\.codex-02\\plugins",
+                    "C:\\Users\\nahid\\.codex-others\\.codex-03\\plugins",
+                    "C:\\Users\\nahid\\.codex-others\\.codex-04\\plugins",
+                    "C:\\Users\\nahid\\.codex-others\\.codex-05\\plugins",
+                    "C:\\Users\\nahid\\.codex-others\\.codex-06\\plugins",
+                    "C:\\Users\\nahid\\.codex-others\\.codex-07\\plugins",
+                    "C:\\Users\\nahid\\.codex-others\\.codex-08\\plugins",
+                    "C:\\Users\\nahid\\.codex-others\\.codex-bs\\plugins",
+                    "C:\\Users\\nahid\\.codex-others\\.codex-du\\plugins"
+                ]
+            },
+            {
+                "type": "folder",
+                "target": "C:\\Users\\nahid\\.codex\\skills",
+                "fakes": [
+                    "C:\\Users\\nahid\\.codex-others\\.codex-01\\skills",
+                    "C:\\Users\\nahid\\.codex-others\\.codex-02\\skills",
+                    "C:\\Users\\nahid\\.codex-others\\.codex-03\\skills",
+                    "C:\\Users\\nahid\\.codex-others\\.codex-04\\skills",
+                    "C:\\Users\\nahid\\.codex-others\\.codex-05\\skills",
+                    "C:\\Users\\nahid\\.codex-others\\.codex-06\\skills",
+                    "C:\\Users\\nahid\\.codex-others\\.codex-07\\skills",
+                    "C:\\Users\\nahid\\.codex-others\\.codex-08\\skills",
+                    "C:\\Users\\nahid\\.codex-others\\.codex-bs\\skills",
+                    "C:\\Users\\nahid\\.codex-others\\.codex-du\\skills"
+                ]
+            }
+        ],
+        "copy_mode": false
     }
 ]
